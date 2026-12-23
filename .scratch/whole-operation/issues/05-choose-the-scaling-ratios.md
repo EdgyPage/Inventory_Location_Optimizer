@@ -88,3 +88,9 @@ gets it, and any extra packing is charged separately.
 skew), restock ordering and goods in transit counted for the site, packing after the channel is chosen, and
 mixed loading. It breaks the present rule that an item, order and bin belong to exactly one channel; the
 spec must say so. Today's skew and today's store-first loading are comparisons.
+
+## Amended 2026-12-23
+
+By [Model the system's limits and steady states](17-model-the-limits-and-steady-states.md): fulfillment shelf space is a seventh ratio; skew carries a second number (top 1% of items, about 21%
+of lines); stock gives every item the same number of orders; "emptier shelf" is two rules. The starred
+values stand.

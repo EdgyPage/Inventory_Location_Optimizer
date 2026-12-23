@@ -11,3 +11,6 @@ answer key, or by refactoring what is there?
 
 Decide on the audit's verdicts and the slice's result: what carries over untouched, what is
 rewritten, what the answer key must agree on and to what tolerance, and when the old path may go.
+
+From [Model the system's limits and steady states](17-model-the-limits-and-steady-states.md): an independent check now exists, which weakens the strongest argument for a new core (a driver on
+the engine cannot catch the engine's mistakes). Weigh that against the larger build that shared items need.

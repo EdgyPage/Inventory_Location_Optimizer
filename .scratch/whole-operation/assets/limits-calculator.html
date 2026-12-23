@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>PROTOTYPE: What breaks first in the warehouse?</title>
+<style>
+.viz-root{color-scheme:light;--bg:#f7f7f6;--surface-1:#fff;--text-primary:#191919;--text-secondary:#666;--line:#e2e2df;--series-1:#257de0;--soft:#e9f2fd;--bad:#b3261e;--good:#0b6b1c}
+@media (prefers-color-scheme:dark){.viz-root{color-scheme:dark;--bg:#111;--surface-1:#191919;--text-primary:#efefef;--text-secondary:#9c9c9c;--line:#333;--series-1:#338ced;--soft:#14283d;--bad:#ff8a80;--good:#6fd181}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text-primary);font:16px/1.5 system-ui,sans-serif}
+main{max-width:1080px;margin:0 auto;padding:32px 20px 60px}h1{font-size:28px;line-height:1.2;margin:0 0 8px}h2{font-size:18px;margin:0 0 12px}p{margin:0 0 10px;max-width:72ch}
+.sub{color:var(--text-secondary);font-size:14px}.card{background:var(--surface-1);border:1px solid var(--line);border-radius:10px;padding:18px;margin-top:16px}
+.grid{display:grid;grid-template-columns:340px minmax(0,1fr);gap:16px;align-items:start}@media(max-width:820px){.grid{grid-template-columns:minmax(0,1fr)}}
+button{font:inherit;font-size:14px;padding:7px 12px;border:1px solid var(--line);border-radius:7px;background:var(--surface-1);color:inherit;cursor:pointer}button[aria-pressed=true],button[aria-selected=true]{background:var(--soft);border-color:var(--series-1)}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--series-1);outline-offset:2px}.row{display:flex;flex-wrap:wrap;gap:8px}
+label{display:block;font-size:14px;margin-top:12px}label b{float:right;font-weight:600;font-variant-numeric:tabular-nums}input[type=range]{width:100%;accent-color:var(--series-1);margin:4px 0 0}select{font:inherit;font-size:14px;width:100%;padding:6px;margin-top:4px;background:var(--surface-1);color:inherit;border:1px solid var(--line);border-radius:6px}
+.lim{margin:12px 0}.lim .t{display:flex;justify-content:space-between;gap:12px;font-size:14px}.bar{position:relative;height:12px;background:var(--line);border-radius:4px;margin-top:4px}.bar i{display:block;height:100%;background:var(--series-1);border-radius:0 4px 4px 0;min-width:2px}.bar u{position:absolute;top:-4px;bottom:-4px;width:2px;background:var(--text-primary)}
+.over{color:var(--bad);font-weight:600}.ok{color:var(--good)}.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:14px}.tile b{display:block;font-size:24px;line-height:1.2;font-variant-numeric:tabular-nums}.tile span{font-size:13px;color:var(--text-secondary)}
+.verdict{font-size:18px;font-weight:600;margin-bottom:4px}svg{display:block;width:100%;height:auto}svg text{fill:var(--text-secondary);font-size:12px}.tip{min-height:22px;font-size:14px}
+table{border-collapse:collapse;width:100%;font-size:14px;font-variant-numeric:tabular-nums}th,td{text-align:right;padding:6px 8px;border-bottom:1px solid var(--line)}th:first-child,td:first-child{text-align:left}.scroll{overflow-x:auto}details summary{cursor:pointer}
+</style></head><body class="viz-root"><main>
+<h1>What breaks first in the warehouse?</h1>
+<p>Change how busy the site is, how much stock it plans and how much room it has. See which limit gives way, how many units customers find missing, and how long a dock slowdown takes to clear.</p>
+<p class="sub">Prototype. These are formulas, not a simulation. They cover 400,000 items, and labour hours are not included. "Today" is today's demand with small items shared between channels.</p>
+<section class="card"><h2>Guided tours</h2><div class="row" role="tablist" id="tabs"></div><p id="tourText" style="margin-top:12px"></p><div class="row" id="steps"></div><p id="watch" style="margin-top:12px" aria-live="polite"></p></section>
+<div class="grid"><section class="card"><h2>The warehouse</h2><div class="row" id="presets"></div><div id="controls"></div></section>
+<div><section class="card" aria-live="polite"><div class="verdict" id="verdict"></div><p class="sub" id="verdict2"></p><div id="limits"></div></section>
+<section class="card"><h2>Units missing on an ordinary day</h2><div class="tiles" id="miss"></div><p class="sub" id="missNote" style="margin-top:12px"></p></section>
+<section class="card"><h2>The dock slowdown</h2><div class="tiles" id="spell"></div><div id="chart" style="margin-top:14px"></div><div class="tip sub" id="tip"></div><p class="sub" id="spellNote"></p></section></div></div>
+<section class="card"><h2>The three warehouses side by side</h2><p class="sub">Uses your settings on the left, changing only demand.</p><div class="scroll"><table id="table"></table></div></section>
+<section class="card"><details><summary>What this leaves out</summary><ul><li>Labour hours for any policy.</li><li>Part-filled shelves, which use up some of the spare room.</li><li>How far the same items sell well in both channels. The page assumes 0.7 on a scale from 0 (unrelated) to 1 (identical); no real figure was found.</li><li>The shape of demand beyond the top 20% of items.</li><li>The aisle curve summarises an earlier calculation. One recorded aisle was 25 to 35% busier.</li><li>The store's miss rate under each receiving rule reads up to 25% low at the parts site.</li></ul></details></section>
+</main>
+<script>
+// Pure model: no page code. Equations E1-E13 of the limits note, at 400,000 items.
+const Limits=(()=>{
+const N=400000,LS=588.65,LF=2903.19,NM=45,TM=420,NQ=56,DAY=28800,TEAM=10,C10=10;
+const erf=x=>{const t=1/(1+.5*Math.abs(x)),y=1-t*Math.exp(-x*x-1.26551223+t*(1.00002368+t*(.37409196+t*(.09678418+t*(-.18628806+t*(.27886807+t*(-1.13520398+t*(1.48851587+t*(-.82215223+t*.17087277)))))))));return x>=0?y:-y};
+const cdf=z=>z<-38?0:z>38?1:.5*(1+erf(z/Math.SQRT2));
+const ppf=p=>{let lo=-9,hi=9;for(let i=0;i<60;i++){const m=(lo+hi)/2;cdf(m)<p?lo=m:hi=m}return(lo+hi)/2};
+const E1=[],G=[],EMIN=[];
+for(let l=1;l<=20;l++){
+  E1.push(l+Math.exp(-l));const f=new Float64Array(TM+1);let p=Math.exp(-l);for(let x=0;x<=TM;x++){f[x]=p;p*=l/(x+1)}f[1]+=f[0];f[0]=0;
+  const g0=new Float64Array(TM+1);let c=0,a=E1[l-1],em=0;for(let T=0;T<=TM;T++){g0[T]=Math.max(0,a);c+=f[T];a-=1-c;const s=1-c;em+=s>0?s*s:0}EMIN.push(em);
+  let top=TM;while(top>1&&f[top]<1e-14)top--;let gt=TM;while(gt>1&&g0[gt]<1e-13)gt--;
+  let d=new Float64Array(TM+1);d[0]=1;const rows=[];
+  for(let n=0;n<=NM;n++){const o=new Float64Array(TM+1);let cum=0;
+    for(let T=0;T<=TM;T++){cum+=d[T];let s=0;for(let k=0;k<=Math.min(T,gt);k++)s+=d[T-k]*g0[k];o[T]=s+Math.max(0,1-cum)*E1[l-1]}
+    rows.push(o);const e=new Float64Array(TM+1);for(let T=0;T<=TM;T++){let s=0;for(let k=1;k<=Math.min(T,top);k++)s+=d[T-k]*f[k];e[T]=s}d=e}
+  G.push(rows)}
+const SUM=E1.reduce((a,b)=>a+b,0);
+const KP=[];{let q=0;for(let k=1;k<=40;k++){const c=k==40?1:cdf(Math.log(k)/.7);KP.push(c-q);q=c}}
+const ELL=KP.reduce((s,p,i)=>s+p*(i+1),0),SV=KP.map((_,i)=>KP.slice(i).reduce((a,b)=>a+b,0));
+let KAPPA=0;KP.forEach((p,i)=>{KAPPA+=p*(i+1)*(i+2)/2;KP.forEach((q,j)=>{KAPPA-=p*q*Math.max(0,i-j)})});
+const ZE=[-9];for(let i=0;i<NQ-1;i++)ZE.push(-3+7*i/(NQ-2));ZE.push(9);
+const CE=ZE.map(cdf),PW=[];for(let i=0;i<NQ;i++)PW.push(CE[i+1]-CE[i]);
+const QZ=PW.map((w,i)=>Array.from({length:60},(_,k)=>ppf(Math.min(1-1e-9,Math.max(1e-12,CE[i]+w*(k+.5)/60)))));
+const dot=(a,b)=>a.reduce((s,x,i)=>s+x*b[i],0);
+function rates(mean,top20){const s=ppf(top20)+ppf(.8);let r=QZ.map(z=>z.reduce((a,x)=>a+Math.exp(s*x),0)/60);let m=dot(r,PW);r=r.map(x=>x/m*mean);
+  for(let i=0;i<30;i++){r=r.map(x=>Math.min(x,.9));m=dot(r,PW);r=r.map(x=>x*mean/m)}return r.map(x=>Math.min(x,.9))}
+function prior(r,A){const out=new Float64Array(NM+1),a0=Math.floor(A+1e-9),f=A-a0;for(const[a,q]of[[a0,1-f],[a0+1,f]]){if(q<1e-9)continue;let w=new Float64Array(NM+1);w[0]=1;
+  for(let u=1;u<=40+a;u++){const z=r*(u<=a?1:SV[u-a-1]);if(z<1e-12)continue;for(let n=NM;n>0;n--)w[n]=w[n]*(1-z)+w[n-1]*z;w[0]*=1-z}for(let n=0;n<=NM;n++)out[n]+=q*w[n]}return out}
+const jn=(i,l)=>i*20+l;
+class Channel{
+  constructor(items,lines,top20,plan,rule){this.n=items;this.r=rates(lines/items,top20);this.w={};this.den=dot(this.r,PW)*SUM;this.setStock(plan,rule)}
+  pw(A){return this.w[A]??=this.r.map(r=>prior(r,A))}
+  cell(i,l,T,A){const w=this.pw(A)[i],g=G[l];let s=0;for(let n=0;n<=NM;n++)if(w[n]>1e-13)s+=w[n]*g[n][T];return s}
+  miss(T,A=0){let s=0;for(let i=0;i<NQ;i++)for(let l=0;l<20;l++)s+=PW[i]*this.r[i]*this.cell(i,l,T[jn(i,l)],A);return s/this.den}
+  units(T){let s=0;for(let i=0;i<NQ;i++)for(let l=0;l<20;l++)s+=PW[i]*this.shelf(i,l,T)/20;return s*this.n}
+  shelf(i,l,T){const t=T[jn(i,l)];return t>0?Math.max(0,t-Math.round(this.r[i]*E1[l]*ELL)):0}
+  bins(T){let s=0;for(let i=0;i<NQ;i++)for(let l=0;l<20;l++){const q=this.shelf(i,l,T);for(const[m,p]of[[1,.187],[2,.422],[3,.266],[4,.114],[6,.011]])s+=PW[i]*p*Math.ceil(q/m)/20}return s*this.n}
+  empty(T){let s=0;for(let i=0;i<NQ;i++)for(let l=0;l<20;l++)if(!T[jn(i,l)])s+=PW[i]/20;return s}
+  equal(f){const T=new Int32Array(NQ*20);for(let i=0;i<NQ;i++)for(let l=0;l<20;l++){const d=this.r[i]*E1[l];T[jn(i,l)]=Math.min(TM,Math.max(1,Math.ceil(f*E1[l]-1e-9),Math.round(C10*d))+Math.round(d*ELL))}return T}
+  values(){if(this.V)return this.V;this.V=[];for(let i=0;i<NQ;i++)for(let l=0;l<20;l++){const v=new Float64Array(TM);let a=this.cell(i,l,0,0),m=1e9;for(let T=0;T<TM;T++){const b=this.cell(i,l,T+1,0);m=Math.min(m,this.r[i]*Math.max(0,a-b));v[T]=m;a=b}this.V.push(v)}return this.V}
+  bySales(ok,low=false){const V=this.values();let lo=-30,hi=0,best;const at=x=>{const c=Math.exp(x);return Int32Array.from(V,v=>{let a=0,b=TM;while(a<b){const m=(a+b)>>1;v[m]>c?a=m+1:b=m}return a})};
+    for(let i=0;i<28;i++){const m=(lo+hi)/2;ok(at(m))!=low?lo=m:hi=m}return at(low?hi:lo)}
+  setStock(plan,rule){if(rule=='sales'){this.T=this.bySales(T=>this.miss(T)<=1-plan)}else{let lo=.3,hi=9;for(let i=0;i<20;i++){const f=(lo+hi)/2;this.miss(this.equal(f))<=1-plan?hi=f:lo=f}this.f=hi;this.T=this.equal(hi)}}
+  fit(room){return this.bySales(T=>this.bins(T)<=room,true)}
+}
+function joint(rho){return PW.map((w,i)=>{const o=new Float64Array(NQ);const s=Math.sqrt(1-rho*rho);for(let k=0;k<40;k++){const z=ppf(Math.min(1-1e-14,Math.max(1e-14,CE[i]+w*(k+.5)/40)));let a=0;for(let j=0;j<NQ;j++){const b=j==NQ-1?1:cdf((ZE[j+1]-rho*z)/s);o[j]+=w*(b-a)/40;a=b}}return o})}
+let J07;
+function steady(S,F,share,phi){J07??=joint(.7);const Ag=[0,.25,.5,1,2,4,8],m0=S.miss(S.T);if(!phi)return{store:m0,ff:F.miss(F.T)};
+  const tab=Ag.map(a=>{const t=new Float64Array(NQ*20);for(let i=0;i<NQ;i++)for(let l=0;l<20;l++)t[jn(i,l)]=S.r[i]*S.cell(i,l,S.T[jn(i,l)],a);return t});let ex=0;
+  for(let j=0;j<NQ;j++)for(let l=0;l<20;l++){const A=phi*KAPPA*(1+.47*F.r[j])*F.r[j]*EMIN[l]/E1[l];let k=0;while(k<5&&Ag[k+1]<=A)k++;const v=(A-Ag[k])/(Ag[k+1]-Ag[k]);
+    for(let i=0;i<NQ;i++){const c=jn(i,l);ex+=J07[i][j]*((1-v)*tab[k][c]+v*tab[k+1][c]-tab[0][c])}}
+  return{store:m0+share*ex/S.den,ff:F.miss(F.T)}}
+function spell(rho,cut,days){if(rho>=1)return{never:true};const over=rho-1+cut;if(over<=0)return{none:true,backlog:0,wait:0,recovery:0,p90:0};
+  const b=days*over,mu=1-rho,s=.24*rho,z=1.2816;return{backlog:b,wait:days*(1-(1-cut)/rho),recovery:b/mu,p90:((z*s+Math.sqrt(z*z*s*s+4*mu*cut*days))/(2*mu))**2-days}}
+const memo={};
+function chan(k,make){return memo[k]??=make()}
+function run(p){
+  const S=chan(['S',p.kS,p.top20,p.plan,p.rule],()=>new Channel(N,LS*p.kS,p.top20,p.plan,p.rule)),F=chan(['F',p.kF,p.share,p.top20,p.plan,p.rule],()=>new Channel(p.share*N,LF*p.kF,p.top20,p.plan,p.rule));
+  const e=SUM/20,US=LS*p.kS*9.91,UF=LF*p.kF*e,work=12.1*(UF+p.share*US)+112.5*(1-p.share)*US;
+  const doorsLoad=work/(4*TEAM*DAY),load=p.dock=='today'?doorsLoad:p.load,o={work,load,doors:work/(load*TEAM*DAY)};
+  o.stockS=S.units(S.T);o.stockF=F.units(F.T);o.emptyF=F.empty(F.T);o.emptyS=S.empty(S.T);
+  o.needF=F.bins(F.T)/1182349;o.needS=(.30*N*(1-o.emptyS)+.245*.95*o.stockS)/1.079e6;
+  o.limits={ff:o.needF/p.roomF,store:o.needS/p.roomS,dock:load,aisle:Math.max(.06*p.kS**.74,.012*p.kF**.70)};
+  if(o.limits.ff>1){const key=['fit',p.kF,p.share,p.top20,p.roomF].join();const T=chan(key,()=>F.fit(1182349*p.roomF));o.short={miss:F.miss(T),empty:F.empty(T)};o.short.move=o.short.miss*UF;if(o.short.miss<=F.miss(F.T)){o.short=null;o.replace=true}}
+  Object.assign(o,{steady:steady(S,F,p.share,p.phi)});
+  o.spell=spell(load,p.cut,p.days);
+  if(o.spell.backlog>0){const H=Math.ceil(p.days+o.spell.recovery-1e-9),g=[0,1,2,3,4,6,8],W=o.spell.wait,m=c=>g.map(a=>c.miss(c.T,a)),mS=m(S),mF=m(F),ip=(A,y)=>{let k=0;while(k<5&&g[k+1]<=A)k++;const v=Math.min(1,(A-g[k])/(g[k+1]-g[k]));return y[k]+v*(y[k+1]-y[k])};
+    let a=0,b=0;for(let t=1;t<=H;t++){const A=t<=p.days?W*t/p.days:Math.max(0,W*(1-(t-p.days)/o.spell.recovery));a+=ip(A,mS)-mS[0];b+=ip(A,mF)-mF[0]}o.extra={store:a/H,ff:b/H,outside:W>8}}
+  return o}
+return{run,KAPPA,ELL}})();
+if(typeof module!=='undefined')module.exports=Limits;
+
+</script>
+<script>
+const $=i=>document.getElementById(i),pct=(x,d=1)=>(100*x).toFixed(d)+'%',WH={"Today's":[1,1],'Slow commercial':[3.3,4],'Parts site':[7,8]};
+const base={kF:1,kS:1,plan:.99,share:.57,top20:.75,rule:'lines',phi:1,roomF:1,roomS:1,dock:'today',load:.75,cut:.5,days:10};let s={...base},prev=null;
+const C=[['kF','Fulfillment demand',.5,10,.1,v=>v.toFixed(1)+'x today'],['kS','Store demand',.5,12,.1,v=>v.toFixed(1)+'x today'],['plan','Planned availability',.95,.999,.001,v=>pct(v)],['rule','How stock is placed',{lines:'Same number of orders for every item',sales:'Where it sells most'}],['roomF','Fulfillment shelf space',.5,4,.1,v=>v.toFixed(1)+'x today'],['roomS','Store shelf space',.5,4,.1,v=>v.toFixed(1)+'x today'],['phi','Receiving, for a shared item',{1:'Top off fulfillment, rest to the store',.2:'Even out the two gaps',0:'Split in proportion to each gap'}],['dock','Dock size',{today:"Today's four doors",sized:'Sized for the load below'}],['load','Normal dock load',.5,1.05,.01,v=>pct(v,0)],['cut','Dock capacity lost in the slowdown',.1,.9,.05,v=>pct(v,0)],['days','Length of the slowdown',2,25,1,v=>v+' days'],['top20','Orders going to the top 20% of items',.5,.85,.01,v=>pct(v,0)],['share','Items small enough for both channels',.4,.7,.01,v=>pct(v,0)]];
+$('controls').innerHTML=C.map(c=>c.length==3?`<label>${c[1]}<select data-k="${c[0]}">${Object.entries(c[2]).map(([v,t])=>`<option value="${v}">${t}</option>`).join('')}</select></label>`:`<label>${c[1]} <b id="v_${c[0]}"></b><input type="range" data-k="${c[0]}" min="${c[2]}" max="${c[3]}" step="${c[4]}"></label>`).join('');
+$('controls').addEventListener('input',e=>{const k=e.target.dataset.k;s={...s,[k]:e.target.tagName=='SELECT'&&k!='phi'?e.target.value:+e.target.value};$('watch').textContent='';draw()});
+$('presets').innerHTML=Object.keys(WH).map(n=>`<button data-w="${n}">${n}</button>`).join('');$('presets').onclick=e=>{const w=WH[e.target.dataset.w];if(w){s={...s,kF:w[0],kS:w[1]};draw()}};
+const T=[['The building as it is','Sharing small items means more items want a fulfillment shelf. Watch whether the dock or the shelves give way first as demand grows.',[["Today's demand",{},'Fulfillment shelves are already more than twice full, while the dock copes.'],['Slow commercial demand',{kF:3.3,kS:4},'Now the dock is over too. The shelves barely changed, because they depend on how many items there are, not how fast they sell.'],['Parts site demand',{kF:7,kS:8},'The dock is now the worst limit.']]],
+['Making room','What would it take to fit? Two ways: build more shelves, or place stock more cleverly.',[['Size the dock',{kF:3.3,kS:4,dock:'sized'},'The dock now runs at 75%. Shelves are still far over.'],['Add shelves to fit',{roomF:2.4,roomS:1.9},'Everything fits, with about 2.4 times today\u2019s fulfillment shelves.'],['Place stock where it sells',{rule:'sales',roomF:1.7,roomS:1.4},'The same availability with fewer shelves. The price: some items hold no stock at all.'],['Keep today\u2019s shelves',{roomF:1},'Now fulfillment cannot reach its plan alone. The page shows how many units a day the store would have to pass across.']]],
+['A slowdown at the dock','The dock loses half its capacity for 10 days. Watch the recovery time.',[['Normal load 75%',{kF:3.3,kS:4,dock:'sized',roomF:2.4,roomS:1.9},'About 10 days to recover, and within 15 nine times in ten.'],['Normal load 85%',{load:.85},'Only a little busier, but recovery takes more than twice as long.'],['Twice as long',{load:.75,days:20},'Twice the length, but far more than twice the missing units.'],['Normal load 100%',{load:1,days:10},'It never recovers. This should not be allowed as a setting for the experiment.']]],
+['Who gets the shared goods','Compare your top-off rule with two others on an ordinary day.',[['Top off fulfillment',{kF:7,kS:8,dock:'sized',roomF:2.5,roomS:2},'Fulfillment meets its plan. The store stays short, because its goods keep covering fulfillment first.'],['Even out the two gaps',{phi:.2},'The store\u2019s shortage shrinks but does not vanish.'],['Split in proportion',{phi:0},'Both channels meet the plan. This makes it the toughest rule to beat on the store.']]]];
+let tab=0;function tours(){$('tabs').innerHTML=T.map((t,i)=>`<button role="tab" aria-selected="${i==tab}" data-i="${i}">${t[0]}</button>`).join('');$('tourText').textContent=T[tab][1];$('steps').innerHTML=T[tab][2].map((x,i)=>`<button data-i="${i}">${i+1}. ${x[0]}</button>`).join('');$('watch').textContent=''}
+$('tabs').onclick=e=>{if(e.target.dataset.i){tab=+e.target.dataset.i;tours()}};$('steps').onclick=e=>{const i=e.target.dataset.i;if(i==null)return;s={...base};for(let j=0;j<=i;j++)Object.assign(s,T[tab][2][j][1]);draw();$('watch').textContent=T[tab][2][i][2];[...$('steps').children].forEach((b,j)=>b.setAttribute('aria-pressed',j==i))};
+const NAMES={ff:'Fulfillment shelves',store:'Store shelves',dock:'Dock',aisle:'Busiest aisle, for one picker'},tile=(v,t)=>`<div class="tile"><b>${v}</b><span>${t}</span></div>`,big=x=>Math.round(x/100)*100;
+const over=([k,v])=>k=='dock'?v>=.9999:v>1.0001;
+function draw(){const o=Limits.run(s);for(const c of C){const el=document.querySelector(`[data-k=${c[0]}]`);el.value=s[c[0]];if(c.length>3)$('v_'+c[0]).textContent=c[5](s[c[0]])}document.querySelector('[data-k=load]').disabled=s.dock=='today';
+[...$('presets').children].forEach(b=>{const w=WH[b.dataset.w];b.setAttribute('aria-pressed',w[0]==s.kF&&w[1]==s.kS)});
+const L=Object.entries(o.limits).sort((a,b)=>b[1]-a[1]),mx=Math.max(1.5,L[0][1]),n=L.filter(over).length;$('verdict').textContent=n?`${NAMES[L[0][0]]} ${L[0][0]=='dock'||L[0][0]=='aisle'?'is':'are'} the tightest limit, at ${pct(L[0][1],0)} of the limit`:'Everything fits';$('verdict2').textContent=n>1?`${n} limits are over. The line marks 100%.`:n?'One limit is over. The line marks 100%.':`Closest to its limit: ${NAMES[L[0][0]].toLowerCase()}. The line marks 100%.`;
+$('limits').innerHTML=L.map(([k,v])=>`<div class="lim" title="${NAMES[k]}: ${pct(v,0)}"><div class="t"><span>${NAMES[k]}</span><span class="${over([k,v])?'over':'ok'}">${over([k,v])?'\u2715 Over: ':'\u2713 Fits: '}${pct(v,0)}</span></div><div class="bar"><i style="width:${100*v/mx}%"></i><u style="left:${100/mx}%"></u></div></div>`).join('');
+const sh=o.short;$('miss').innerHTML=tile(pct(o.steady.store,2),'missing in the store')+tile(sh?pct(sh.miss,1):pct(o.steady.ff,2),'missing in fulfillment')+tile(((o.stockS+o.stockF)/1e6).toFixed(1)+'M','units of stock planned');
+$('missNote').textContent=(sh?`Fulfillment shelves are too small for the plan. Even with the best use of the space, ${pct(sh.miss,1)} of units would be missing and ${pct(sh.empty,0)} of items would have no fulfillment stock. Moving about ${big(sh.move).toLocaleString()} units a day from the store, the same day, would cover it. `:'')+(o.replace?'Fulfillment shelves are over with stock placed this way, but the plan would fit if stock were placed where it sells. ':'')+(s.rule=='sales'?`Placing stock where it sells leaves ${pct(o.emptyS,0)} of store items and ${pct(o.emptyF,0)} of fulfillment items with no planned stock.`:'');
+const p=o.spell;if(p.never){$('spell').innerHTML=tile('Never','time to recover');$('chart').innerHTML='';$('tip').textContent='';$('spellNote').textContent='The dock gets at least as much work every day as it can do, so the backlog grows for ever, with or without a slowdown.'}
+else if(p.none){$('spell').innerHTML=tile('None','backlog');$('chart').innerHTML='';$('tip').textContent='';$('spellNote').textContent='Even with the lost capacity, the dock keeps up with an average day.'}
+else{$('spell').innerHTML=tile(p.recovery.toFixed(0)+' days','to recover, on average')+tile(p.p90.toFixed(0)+' days','or sooner, nine times in ten')+tile(p.wait.toFixed(1)+' days','longest wait for a trailer')+tile('+'+pct(o.extra.store),'extra missing in the store')+tile('+'+pct(o.extra.ff),'extra missing in fulfillment');
+$('spellNote').textContent='Extra missing units are averages from the start of the slowdown to recovery, unloading in arrival order with enough shelf space.'+(o.extra.outside?' The wait is longer than the 8 days these formulas cover, so the missing units are understated.':'');chart(p)}
+table()}
+function chart(p){const W=640,H=200,l=44,b=30,D=Math.ceil(s.days+p.recovery)+1,M=p.backlog*1.15,x=d=>l+(W-l-14)*d/D,y=v=>H-b-(H-b-14)*v/M,at=d=>d<=s.days?p.backlog*d/s.days:Math.max(0,p.backlog*(1-(d-s.days)/p.recovery));
+const st=Math.max(1,Math.ceil(D/8)),tk=[0,p.backlog/2,p.backlog];$('chart').innerHTML=`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Backlog rises to ${p.backlog.toFixed(1)} days of dock work, then clears after ${p.recovery.toFixed(0)} days">${tk.map(v=>`<line x1="${l}" x2="${W-14}" y1="${y(v)}" y2="${y(v)}" stroke="var(--line)"/><text x="${l-8}" y="${y(v)+4}" text-anchor="end">${v.toFixed(1)}</text>`).join('')}${Array.from({length:Math.floor(D/st)+1},(_,i)=>`<text x="${x(i*st)}" y="${H-8}" text-anchor="${i*st>D*.95?'end':'middle'}">${i?'day '+i*st:'start'}</text>`).join('')}<path d="M${x(0)},${y(0)}L${x(s.days)},${y(p.backlog)}L${x(s.days+p.recovery)},${y(0)}" fill="none" stroke="var(--series-1)" stroke-width="2"/><line id="cx" y1="10" y2="${H-b}" stroke="var(--text-secondary)" visibility="hidden"/><circle id="cd" r="5" fill="var(--series-1)" stroke="var(--surface-1)" stroke-width="2" visibility="hidden"/><rect x="${l}" y="0" width="${W-l-14}" height="${H-b}" fill="transparent"/></svg>`;
+const def='Backlog, in days of dock work. Point at the chart for a day.';$('tip').textContent=def;const v=$('chart').firstChild;v.onpointermove=e=>{const r=v.getBoundingClientRect(),d=Math.max(0,Math.min(D,Math.round(((e.clientX-r.left)/r.width*W-l)/(W-l-14)*D)));for(const[i,a]of[['cx',{x1:x(d),x2:x(d)}],['cd',{cx:x(d),cy:y(at(d))}]]){for(const k in a)$(i).setAttribute(k,a[k]);$(i).setAttribute('visibility','visible')}$('tip').textContent=`Day ${d}: ${at(d).toFixed(1)} days of dock work waiting`};v.onpointerleave=()=>{$('cx').setAttribute('visibility','hidden');$('cd').setAttribute('visibility','hidden');$('tip').textContent=def}}
+function table(){const R=Object.entries(WH).map(([n,w])=>[n,Limits.run({...s,kF:w[0],kS:w[1]})]),rows=[['Fulfillment shelves',o=>pct(o.limits.ff,0)],['Store shelves',o=>pct(o.limits.store,0)],['Dock',o=>pct(o.limits.dock,0)],['Busiest aisle',o=>pct(o.limits.aisle,0)],['Missing in the store',o=>pct(o.steady.store,2)],['Missing in fulfillment',o=>o.short?pct(o.short.miss,1):pct(o.steady.ff,2)],['Stock planned, million units',o=>((o.stockS+o.stockF)/1e6).toFixed(1)],['Doors at this load',o=>o.doors.toFixed(1)],['Recovery, days',o=>o.spell.never?'never':o.spell.recovery.toFixed(0)]];
+$('table').innerHTML=`<thead><tr><th></th>${R.map(r=>`<th>${r[0]}</th>`).join('')}</tr></thead><tbody>${rows.map(r=>`<tr><td>${r[0]}</td>${R.map(x=>`<td>${r[1](x[1])}</td>`).join('')}</tr>`).join('')}</tbody>`}
+tours();draw();
+</script></body></html>

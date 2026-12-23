@@ -77,6 +77,8 @@ department's hours picks the wrong one.
     every unit on the shelf. The hypothesis answers this with one planned spell and time to recover.
 - **The dock figures above are one ratio.** k = 2.31 and 29.6 are both a dock load of about 1, because both
   sizes had four doors ([facts](assets/ratio-facts.md)).
+- **The simulation is there to test the maths** (user's direction, 2026-12-23): predict with the calculator
+  first, then run. A run may refute a formula, never tune it.
 - **Practices borrowed from EDA_Helper and SQL-Composer** (`origin/dev` of each, 2026-12-21): test
   levels `near` / `standard` / `full` with `near` read off the import graph; one test registry;
   shards balanced by measured file seconds; a nightly for what a push leaves out, and a test that
@@ -115,6 +117,10 @@ department's hours picks the wrong one.
 - [Choose the ratios that define a warehouse](issues/05-choose-the-scaling-ratios.md): six ratios and three
   warehouses from today's demand to a parts site, 99% planned availability, a dock normally 75% busy that
   halves for 10 days; items small enough for both channels are shared, and unloading decides who gets them.
+- [Model the system's limits and steady states](issues/17-model-the-limits-and-steady-states.md): shelves bind
+  before the dock at today's demand, 75% dock load recovers in about 10 days, and the claim can hold on
+  misses in a rough model; [a calculator](assets/limits-calculator.html) now states what the simulation is
+  to test. Labour hours are still missing.
 
 ## Not yet specified
 
@@ -122,7 +128,7 @@ department's hours picks the wrong one.
   turned into a recommendation. No crew is declared now; hours per department are the raw split. Hangs
   on 10.
 - **What the store channel is for** beyond its own sales. It also stores overflow for fulfillment; whether
-  it is a second regime worth sweeping hangs on 06 and 17.
+  it is a second regime worth sweeping hangs on 06.
 - **The rebuild's order and its answer-key protocol** -- hangs on 09.
 - **Later tooling** -- shards, nightly, fingerprinted fixtures, phased builds. Hangs on 09, since
   the suite it would shard may not survive.

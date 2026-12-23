@@ -95,3 +95,7 @@ By [Choose the ratios that define a warehouse](05-choose-the-scaling-ratios.md),
 - **Evidence:** the channel choice is the first lever with a clear lead in a rough model, mostly in
   fulfillment against the emptier-shelf rule. Some versions took goods from the store, which the rule that
   neither channel may get worse forbids.
+
+**Amended again 2026-12-23** by [Model the system's limits and steady states](17-model-the-limits-and-steady-states.md): the shared-item department rules are the proportional split and evening
+out the gaps, with the top-off rule reported. In each channel the comparison is with the best of them there.
+First-half evidence now exists on misses in a rough model, and none on hours.

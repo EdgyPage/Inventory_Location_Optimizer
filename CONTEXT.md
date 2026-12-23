@@ -243,6 +243,11 @@ The department rule that fills fulfillment to its planned availability and sends
 item to the store.
 _Avoid_: fair share, fixed split
 
+**Shelf gap**:
+How far a channel's shelf stock of an item is below its planned level. The emptier-shelf rules divide
+goods by it, either in proportion to the two gaps or so as to even them out.
+_Avoid_: shortage, missed units (demand not met)
+
 **Overflow**:
 Goods of a shared item held on store shelves because fulfillment has no room or no need for them yet.
 _Avoid_: excess freight, backlog (goods not yet unloaded)

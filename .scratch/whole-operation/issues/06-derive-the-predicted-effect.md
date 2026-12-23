@@ -40,3 +40,14 @@ choices separately, which is trailer and pallet order, which channel gets a shar
 rough model the channel choice did nearly all the work, and most of the fulfillment gain also came from
 splitting better when ordering, so predict that control too. Predict against both department rules, at 99%
 planned availability; the gain shrinks as that level rises. Hours have not been estimated for shared items.
+
+From [Model the system's limits and steady states](17-model-the-limits-and-steady-states.md), which answered part of this. What is left, in order:
+
+1. **Hours.** Nothing yet says whether the cross-department rule needs more. Splitting goods adds put-away
+   trips, about 0.2% to 0.4% of put and pick hours in one estimate; moves and longer walks come on top.
+2. **The size of the lead,** as a formula with an error band, at three demand levels and three shelf sizes,
+   with same-day moves. Only a throwaway model has it now.
+3. **The weight that protects the store:** a closed form or a direct floor, not a tuned number.
+4. **Where the lead starts.** The rough model shows it already at today's demand; lower demand is untested.
+
+Add each to the calculator, so that it states every prediction the experiment will test.

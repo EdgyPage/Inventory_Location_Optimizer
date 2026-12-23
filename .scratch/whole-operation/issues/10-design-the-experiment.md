@@ -30,3 +30,26 @@ From [Choose the ratios that define a warehouse](05-choose-the-scaling-ratios.md
 (97.5%, 99%, 99.9%; the user named it), lost orders, today's skew, store-first loading, no shared items, and
 no later moves. **Control:** an equally good split made when ordering, or the unloading decision takes credit
 for better stock splitting. Compare the cost of extra stock with the cost of better decisions.
+
+## The user's direction, 2026-12-23
+
+"I'm kind of at a loss for how to design the experiement that meaningfully tests the constraints of the
+system, but a calculator gives us something to test against. maybe the simulationscan be used to test our
+mathematical models."
+
+**A frame to put to the user:** the experiment tests the maths. Each run presses one limit, the calculator
+writes down its prediction and error band first, and the run can prove it wrong.
+
+| stage | question | what is pressed | predicted first |
+|---|---|---|---|
+| 1. calm | does it settle where the formulas say? | nothing | stock, misses per channel, dock load |
+| 2. one limit at a time | does each limit give way where predicted? | dock load near 1; shelf space at 1, 1.7, 2.4; demand | when it breaks and by how much |
+| 3. the spell | does it recover as predicted? | half the dock for 10 days | backlog, recovery, extra misses |
+| 4. the claim | does the cross-department rule win? | the policy, under 2 and 3 | its lead in each channel, and hours |
+
+- A later stage runs only if the earlier one agrees within its band. If not, the maths is wrong somewhere and
+  finding out where is the result. That keeps a policy win from resting on a model nobody checked.
+- Standing rule kept: a run may refute a formula, never tune it. A corrected formula needs a new derivation
+  and fresh seeds.
+- Settle here: the error bands, repeats per stage, what "agrees" means, and the tie margin per channel.
+- Known from [Model the system's limits and steady states](17-model-the-limits-and-steady-states.md): count at least 20 days after the spell; every policy sees the same demand.

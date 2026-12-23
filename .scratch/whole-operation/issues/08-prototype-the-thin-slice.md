@@ -30,3 +30,7 @@ From [Choose the ratios that define a warehouse](05-choose-the-scaling-ratios.md
 does not test what now separates the two routes. Check by hand that no goods vanish or count twice: removing
 today's ownership checks alone makes the store under-order with no error. The new work falls on receiving,
 reordering and goods in transit, which weakens the lean to extend the driver without reversing it.
+
+From [Model the system's limits and steady states](17-model-the-limits-and-steady-states.md): **the calculator is the slice's independent check.** The driver cannot catch the engine's own
+mistakes; formulas derived without it can. Run one small case and compare stock, misses and backlog recovery
+with the calculator before trusting any policy comparison.

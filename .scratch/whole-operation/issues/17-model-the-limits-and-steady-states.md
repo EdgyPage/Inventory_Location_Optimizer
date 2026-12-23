@@ -1,7 +1,7 @@
 # Model the system's limits and steady states
 
 Type: prototype
-Status: open
+Status: resolved
 Blocked by: 05
 
 ## Question
@@ -33,3 +33,48 @@ It confirms or corrects 0.75 load, 10 days at half capacity and 75/20 skew. Stil
 the same items are popular in both channels, which moved the gain about threefold in the rough model.
 
 Output: the equations with a rough calculator to react to, and a table of limits for the three warehouses.
+
+## Answer
+
+Resolved 2026-12-23 with the user, who accepted every recommendation. Prototype:
+[the calculator](../assets/limits-calculator.html). Equations, test values and evidence:
+[Limits and steady states](../assets/limits-equations.md). Labour hours are NOT in either.
+
+**What the maths says** (today, slow commercial, parts site)
+
+- **Shelves bind first at today's demand.** At 99% and an equal number of orders per item, fulfillment needs
+  2.2, 2.3, 2.5 times today's space and the store 1.6 to 1.9. It follows the number of items, hardly their
+  speed. On four doors the dock is at about 0.6, 2.2, 4.4, so at the parts site it is the worst limit.
+- **The busiest aisle never binds** in these three warehouses.
+- **It settles whenever dock load is below 1.** The top-off rule does not make the store drift; it leaves it
+  short by a fixed amount, about 1.1%, 1.4%, 1.7 to 2.3% missed instead of 1%.
+- **The spell:** backlog peaks at 2.5 days of dock work, recovery takes 10 to 11 days, 15 at the 90th
+  percentile. At 0.85 load that is about 23 and 35 days. 0.75, half capacity and 10 days stand.
+- **The channel choice does most of the work;** choosing pallets inside docked trailers adds almost nothing,
+  since the doors hold 0.17 days of work against a 3.3-day backlog.
+- **The first half of the hypothesis can hold on misses** in a rough model, from today's demand up. It is
+  fragile: with stock placed by sales the store gain disappears, and the weight protecting the store has no
+  formula and a narrow useful range.
+
+**Decided**
+
+1. **Stock placement:** the same number of orders for every item. Placing it where it sells is a comparison,
+   reported with the note that the main choice favours the claim.
+2. **Fulfillment shelf space is a seventh ratio,** tested at today's size, about 1.7 times, and about 2.4
+   times (enough for everything).
+3. **Moves from store to fulfillment:** the same day, before picking, only when fulfillment is short, with
+   the labour charged.
+4. **"Emptier shelf" is two department rules:** split in proportion to each gap, and even out the two gaps.
+   The user's top-off rule is reported beside them.
+5. **Unload time:** a shared item keeps the time it has today, wherever it goes.
+6. **"Neither channel worse"** compares with the best department rule in each channel separately. [Design the experiment](10-design-the-experiment.md) sets
+   what counts as a tie.
+7. **Skew needs a second number:** the top 1% of items take about 21% of lines, beside 75% on the top 20%. No
+   source was found; a flatter pattern is a comparison.
+
+**Conditions the build must meet, or these formulas do not apply:** reorders follow demand, not picks as the
+code does now; the dock limit is declared in seconds, since whole doors cannot give 0.75 at today's demand;
+items wanting more than one line a day are capped by the present sampler.
+
+**The user's next idea,** carried to [Design the experiment](10-design-the-experiment.md): "a calculator gives us something to test against. maybe the
+simulationscan be used to test our mathematical models."
