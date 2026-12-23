@@ -204,6 +204,17 @@ The order in which one trailer's items are unloaded and packed. v1: FIFO.
 The expected put and pick hours a drain's placements will generate — what inbound ordering
 minimizes. Unload hours are order-invariant and excluded.
 
+**Necessary hours**:
+The labour a set of policies needs to do a stated amount of work: unloading, put-away and picking
+added together, plus the calculated hours for anything left unfinished. Time on tasks only, with no
+crew assumed, so it holds no idle time.
+_Avoid_: paid hours, staffed hours, future work (put and pick only, for one drain)
+
+**On-shelf availability**:
+The share of ordered units that are on the shelf the day they are ordered. Supply alone: it says
+nothing about whether anyone had time to pick them.
+_Avoid_: first-time completion (that also needs the crew to reach the pick), service level
+
 **Unload plan**:
 The ordered list a yard or dock policy emits for one drain: a priority over which standing
 loads meet this drain's bin pool. The clocks cut it into the served set; within the served

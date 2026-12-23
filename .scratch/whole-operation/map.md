@@ -21,7 +21,7 @@ that each make their locally optimal decision do not necessarily reduce labour g
     stay live as candidates. No ticket here closes, deletes or supersedes one of them except by
     putting it to the user. inbound-optimization 20, 24 and 29 keep their state.
   - **The warehouse is declared by ratios** -- turnover, order lines per SKU per day, days of stock,
-    crew load -- and SKU count and demand follow from them.
+    dock limit -- and SKU count and demand follow from them.
   - **No experiment runs unless the maths predicts an effect large enough to detect.**
   - **Rebuild or refactor is decided by a thin slice**, not argued. The lean is a small new core in
     THIS repo with the existing simulator kept as the answer key until the two agree.
@@ -31,7 +31,8 @@ that each make their locally optimal decision do not necessarily reduce labour g
 - **Standing rules that bind the maths:** staffing constants are closed-form expectations, never
   measured by a calibration run; a finished run is only a one-time check of a formula's residual
   (memory `no-calibration-simulations`). Size every crew on demanded units (memory
-  `nothing-is-lost-under-the-era`).
+  `nothing-is-lost-under-the-era`); that rule holds for the calibrated era, as this map declares no
+  crew.
 - **Starting facts, measured or read 2026-12-22:**
   - Unit tier: 2,362 passed, 0 failed on Python 3.11 at `c1683caa`, in 4 processes, under 2 min.
     No other tier was run; memory `arch-tier-is-red-on-head` lists the architecture tier's reds.
@@ -82,11 +83,15 @@ that each make their locally optimal decision do not necessarily reduce labour g
   separate from the harness, but its unload rule ignores availability and unloading has no travel to
   save; about 1,500 new lines (estimate) against about 5,500 kept, to be settled by first driving the
   existing engine in memory.
+- [Define the whole-operation objective](issues/03-define-the-whole-operation-objective.md): keep
+  goods on the shelf first, then the fewest necessary hours across unloading, put-away and picking; no
+  crew is declared, the dock limits unloading, and unfinished work is charged.
 
 ## Not yet specified
 
 - **The staffing split as an output** -- whether the best split of pickers, put-away and receiving is
-  reported per policy, or is itself a lever. Hangs on the objective (03) and the hypothesis (04).
+  turned into a recommendation. No crew is declared now; hours per department are the raw split. Hangs
+  on 04 and 10.
 - **What the store channel is for** once demand follows from ratios: a second regime, a control, or
   something else. Hangs on 05 and 06.
 - **The rebuild's order and its answer-key protocol** -- hangs on 09.

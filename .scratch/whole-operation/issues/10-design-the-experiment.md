@@ -11,3 +11,7 @@ is declared a win before it runs?
 
 Uses the predicted effect to size each comparison, excludes any the maths says cannot be detected,
 and fixes the decision rule, the controls and the disk and wall budget in advance.
+
+From [Define the whole-operation objective](03-define-the-whole-operation-objective.md): the main condition aims at every ordered unit being on the shelf. Fix here the stock level
+that stands for it, how much difference in misses disqualifies a policy from winning on hours, and the
+lower availability levels for the ablation.

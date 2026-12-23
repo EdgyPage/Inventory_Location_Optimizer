@@ -22,3 +22,7 @@ From [Audit what code is essential](02-audit-what-code-is-essential.md): unloadi
 and put-away never overlaps picking, so receiving has almost nothing to optimize locally today. Say
 which costs the model must gain for the comparison to be fair, and why each is real, not added to
 produce the effect.
+
+From [Define the whole-operation objective](03-define-the-whole-operation-objective.md): no crew is declared, so crew time cannot be the scarce resource. The candidates left are the
+daily dock limit and near locations. Also settle whether a missed unit is re-offered next day, as the
+simulator does now, or lost: the user speaks of a "rejected order", and the two cost labour differently.

@@ -13,3 +13,6 @@ Candidates: stock turnover per day, order lines per SKU per day, demand skew acr
 stock, share of bins in use, each crew's load, trailers per door per day. The set must let demand
 scale with warehouse size, stock held and variety without a hand-tuned number, and must say which
 ratio the recorded reference pair violates (one line per store SKU every ~408 days).
+
+From [Define the whole-operation objective](03-define-the-whole-operation-objective.md): crew load is no longer a ratio, because no crew is declared. The daily dock limit relative to
+arrivals takes its place, and its range is set here.
