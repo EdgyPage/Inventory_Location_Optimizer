@@ -20,3 +20,8 @@ unfinished work.
 - Report how much was added, what fought back (byte-identity, the mandatory crew object), and whether
   the dock limit separates the two policies at all.
 - If it does not come out small and trustworthy, that is the evidence for a new core.
+
+From [State the local-versus-global hypothesis](04-state-the-hypothesis.md): the policy pair is one department combination against one cross-department policy, through a
+dock spell with recovery. New pieces to expect: a per-day dock limit, a rule for the order inside a
+trailer (the slot exists, only arrival order is built), put-away in arrival order, and shelf stock in the
+unloading rule.

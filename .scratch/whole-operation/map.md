@@ -8,9 +8,10 @@ A decision-ready spec for the redesigned project: the question it answers, the m
 the answer before any run, the experiment that can detect it, and the architecture that carries it.
 The rebuild and the campaign each get their own map afterwards.
 
-**The claim it is built to test** (user, 2026-12-22): choosing what to unload so as to optimize pick
-availability and picking time together lowers the whole operation's labour hours, and departments
-that each make their locally optimal decision do not necessarily reduce labour globally.
+**The claim it is built to test** (user, 2026-12-22, restated with the user the same day in
+[State the local-versus-global hypothesis](issues/04-state-the-hypothesis.md)): choosing across
+departments keeps more goods on the shelf without using more hours, and judging a policy by one
+department's hours picks the wrong one.
 
 ## Notes
 
@@ -56,7 +57,7 @@ that each make their locally optimal decision do not necessarily reduce labour g
 
   | finding | size |
   |---|---|
-  | unloading order at reference demand, 400,000 SKUs, ten rules | site labour within 0.15%; what differs is trailer waiting |
+  | unloading order at reference demand, 400,000 SKUs, ten rules | picking hours within 0.15% (put-away hours per rule were not totalled); what differs is trailer waiting |
   | picks an inbound decision can reach in 40 days (the fresh-bin law) | about 8% store, 24% fulfillment |
   | where order starts to move picking labour | only past dock load 1: k = 2.31 at 400k, 29.6 on the 40k grid |
   | last in, first out against first in, first out, at 400k | 0 of 8 arms significant at load 0.85 and 0.96; 5 of 8 at 1.07, all cheaper, 0.4% to 0.9% |
@@ -66,13 +67,14 @@ that each make their locally optimal decision do not necessarily reduce labour g
 
   The laws behind these are in `Optimization/simconfig/models/` and were checked against runs.
 - **Three warnings about reading them under this map's objective:**
-  - Hours alone did reward empty shelves. The best "smart" rule left 170 to 250 more order lines a day
-    unservable; charging for them cut its already small lead from 0.143% to 0.118%
-    ([inbound-throughput](../inbound-throughput/map.md)).
+  - Hours alone flattered a rule that left goods off the shelf. The forecast rule left about 4 to 6 more
+    order lines a day unservable (the recorded "170 to 250 a batch" weights each empty SKU by its lines
+    in the whole 40-day script); charging for them cut its lead from 0.143% to 0.118%. Not every smart
+    rule did this ([facts](assets/hypothesis-facts.md)).
   - Past the gate, goods wait days and about 200 trailers were never unloaded by day 40. Those hours
     were not charged, so the gain above may shrink or vanish once unfinished work is charged.
   - Order matters only when the dock cannot keep up, and a dock that cannot keep up cannot also keep
-    every unit on the shelf. The claim and the 100% aim pull against each other; ticket 04 settles it.
+    every unit on the shelf. The hypothesis answers this with one planned spell and time to recover.
 - **Practices borrowed from EDA_Helper and SQL-Composer** (`origin/dev` of each, 2026-12-21): test
   levels `near` / `standard` / `full` with `near` read off the import graph; one test registry;
   shards balanced by measured file seconds; a nightly for what a push leaves out, and a test that
@@ -104,19 +106,23 @@ that each make their locally optimal decision do not necessarily reduce labour g
 - [Define the whole-operation objective](issues/03-define-the-whole-operation-objective.md): keep
   goods on the shelf first, then the fewest necessary hours across unloading, put-away and picking; no
   crew is declared, the dock limits unloading, and unfinished work is charged.
+- [State the local-versus-global hypothesis](issues/04-state-the-hypothesis.md): against the best
+  department rules, a cross-department policy must miss fewer units for no more hours during one planned
+  dock spell, and one department's hours must pick the wrong winner; ties refute, and the demand level
+  where it starts to hold is predicted first.
 
 ## Not yet specified
 
 - **The staffing split as an output** -- whether the best split of pickers, put-away and receiving is
   turned into a recommendation. No crew is declared now; hours per department are the raw split. Hangs
-  on 04 and 10.
-- **What the store channel is for** once demand follows from ratios: a second regime, a control, or
-  something else. Hangs on 05 and 06.
+  on 10.
+- **What the store channel is for** once demand follows from ratios. It is judged on its own and may not
+  get worse; whether it is also a second regime worth sweeping hangs on 05 and 06.
 - **The rebuild's order and its answer-key protocol** -- hangs on 09.
 - **Later tooling** -- shards, nightly, fingerprinted fixtures, phased builds. Hangs on 09, since
   the suite it would shard may not survive.
 - **Who the evidence is for**, and what they must see to believe it: the site, the reader personas
-  and the narrative. Hangs on 04 and 10.
+  and the narrative. Hangs on 10.
 - **The published archive** -- which existing results still stand beside a redesigned model.
 
 ## Out of scope

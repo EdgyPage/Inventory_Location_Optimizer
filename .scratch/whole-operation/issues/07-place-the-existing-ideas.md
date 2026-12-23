@@ -17,3 +17,5 @@ Revised 2026-12-22: the campaign's unloading phase has run and is published as
 [Experiment 9](../../../docs/experiments/experiment-9/index.md). Also place its unrun confirmation
 phase, the fill trial (start empty, fill through the dock), the futuresight arms, the sort-match
 placement rule and the within-trailer order. For each, say what its existing results already settle.
+
+From [State the local-versus-global hypothesis](04-state-the-hypothesis.md): a futuresight arm is a ceiling only. The restock families serve the placement lever.

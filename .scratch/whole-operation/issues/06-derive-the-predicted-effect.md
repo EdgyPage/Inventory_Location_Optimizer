@@ -27,3 +27,10 @@ and extends them; it does not start over. What they were not built for:
 
 Output: a rough calculator to react to, giving the predicted difference between two policies and the
 run length needed to see it. If the data drive is attached, check it once against an archived run.
+
+From [State the local-versus-global hypothesis](04-state-the-hypothesis.md): the main output is now the **demand level at which the cross-department policy starts to beat
+the best department rules** on misses. Existing laws treat unloading order as interchangeable and say
+nothing about misses during a spell, so this needs a new one. Compare against fastest-sellers-first as
+well: a rough model tied with it at today's demand
+([facts](../assets/hypothesis-facts.md)). If no level in the realistic range is predicted, that refutes
+the first half before any simulation.

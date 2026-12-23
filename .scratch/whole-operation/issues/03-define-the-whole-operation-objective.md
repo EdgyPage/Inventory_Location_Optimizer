@@ -68,3 +68,8 @@ Follow-up, 2026-12-22, for the user to settle with
 [Derive the predicted effect of a policy](06-derive-the-predicted-effect.md): point 8 charges unfinished
 work but says nothing about goods already on the shelf that will cost more or less to pick after the run
 ends. That is where most of an unloading choice's effect falls.
+
+Correction, 2026-12-22: "the fact that settled 1" is too strong. Most misses are partial, so the picker
+visits, takes what is there, and someone returns: a miss usually ADDS a little work, about 1% of pick
+hours in all at today's stock (estimate). Hours alone reward an empty shelf mainly when a run ends
+before the return visit. The decision stands, since the user put availability first on its own merits.

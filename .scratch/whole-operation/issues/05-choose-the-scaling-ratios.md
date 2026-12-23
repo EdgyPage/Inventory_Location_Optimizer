@@ -27,3 +27,9 @@ defines a warehouse should put both at the same value.
 **The choice to make:** the known demand levels where decisions matter are several times the reference.
 Is a warehouse with one line per store SKU every ~408 days still the one to study, or does the
 reference itself move?
+
+From [State the local-versus-global hypothesis](04-state-the-hypothesis.md): demand per SKU is the ratio the first half of the claim is swept over, so its realistic range
+decides whether the claim can fail. Also set here: ordinary dock load, and the depth, length and
+recovery time of the dock spell. Public sources give no typical size for a spell, so say how it is
+chosen. Settle what the daily dock limit counts (seconds, packs or trailers), since receiving's best
+rule depends on it.

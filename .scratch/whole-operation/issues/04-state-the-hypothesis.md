@@ -1,7 +1,7 @@
 # State the local-versus-global hypothesis
 
 Type: grilling
-Status: open
+Status: resolved
 Blocked by: 01, 03
 
 ## Question
@@ -35,3 +35,49 @@ declared, so the scarce things are the dock limit and near locations);
 [Survey models of integrated warehouse labour](01-survey-integrated-labour-models.md). Prior framing:
 decision 14 of
 [Design the standing-dock mechanics](../../inbound-optimization/issues/01-design-the-standing-dock-mechanics.md).
+
+## Answer
+
+Resolved 2026-12-22 in two rounds with the user, who accepted every recommendation. Evidence:
+[Facts behind the local-versus-global hypothesis](../assets/hypothesis-facts.md).
+
+**The hypothesis, in two halves:**
+
+- **A. Goods on the shelf.** Choosing across departments keeps more goods on the shelf than the best
+  combination of department rules, without using more necessary hours.
+- **B. Misleading measures.** Judging a policy by one department's hours picks a different winner than
+  judging it by the whole operation, and the wrong one.
+
+This restates the user's first wording, which led with lower hours. Unloading choice alone was found to
+move hours by about 0.1%, so a claim that it lowers them would probably fail. Hours are still measured.
+
+**What is compared**
+
+1. **Levers:** the unloading rule and the placement rule, varied separately and together.
+2. **The dock:** one planned spell at reduced capacity, then time to recover. A demand peak is a second
+   condition, because it also causes misses no unloading rule can prevent.
+3. **The unloading choice:** which trailer, and the order of goods inside it. Not any pallet in the yard.
+4. **Department rules:** receiving has two, first come first served and most units per dock hour;
+   put-away takes the nearest, lowest bin; picking has no real choice, and the write-up says so.
+5. **Put-away works in the order goods come off the trailers**, give or take a few, for every policy. Any
+   benefit from ordering belongs to the unloading rule.
+6. **The cross-department policy may know** each trailer's contents, shelf stock, free bins, usual sales
+   rates and yesterday's misses. A version that sees future orders is a ceiling only, never recommended.
+7. **A missed unit is retried the next day.** Each first-time miss counts once, and its delay is reported.
+   Lost orders are part of the ablation.
+8. **The channels are judged separately and neither may get worse.**
+
+**What proves it wrong**
+
+- **A** is wrong if the cross-department policy does not beat the BEST department combination on misses by
+  a margin set before the run, or needs more hours to do it. A tie counts as wrong.
+- **B** is wrong if every single department's hours pick the same winner as the whole operation. A tie
+  counts as wrong.
+- **A need not hold at today's demand.** The formulas must predict beforehand the demand level where it
+  starts to hold; one level below and one above are then tested. If that level lies nowhere in a
+  realistic range, A is wrong.
+
+**Known risks.** In a rough model, need-first tied simple rules at today's demand, so A may fail there.
+Its lead over them at higher demand is untested at this warehouse's stock. B already has support from one
+fulfillment placement rule (0.07% on picking, 6.2% in total with a range of 0.3% to 13.3%), but put-away's
+own hours find that rule too, so B is about measuring by one department, not proof of a conflict.

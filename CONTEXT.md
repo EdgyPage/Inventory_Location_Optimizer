@@ -215,6 +215,20 @@ The share of ordered units that are on the shelf the day they are ordered. Suppl
 nothing about whether anyone had time to pick them.
 _Avoid_: first-time completion (that also needs the crew to reach the pick), service level
 
+**Dock spell**:
+A run of days on which the dock passes less than arrives, followed by enough slack to clear the
+backlog. Overload that never clears is not a spell.
+_Avoid_: peak, surge (those raise demand), binding cut (one drain)
+
+**Department rule**:
+The rule a department would follow to do best by its own measure, using only what it can see.
+_Avoid_: local priority (the order inside one trailer), baseline
+
+**Cross-department policy**:
+A combination of unloading and placement choices judged by on-shelf availability first and necessary
+hours second, using only what the warehouse can lawfully know.
+_Avoid_: global policy (the registry name for a dock ranking), optimal policy
+
 **Unload plan**:
 The ordered list a yard or dock policy emits for one drain: a priority over which standing
 loads meet this drain's bin pool. The clocks cut it into the served set; within the served

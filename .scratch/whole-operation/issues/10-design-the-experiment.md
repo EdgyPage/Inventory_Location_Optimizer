@@ -19,3 +19,9 @@ lower availability levels for the ablation.
 Revised 2026-12-22: start from what is measured. Below the dock gate the order comparison has been run
 at full size and is null, so repeating it needs a reason. The aisle-churn sessions registered their
 predictions before each run; keep that practice.
+
+From [State the local-versus-global hypothesis](04-state-the-hypothesis.md), to fix before any run: the margin on misses; the two demand levels, either side of the
+predicted start; the two-by-two of unloading and placement rules; the demand-peak condition; the ablation
+(lower availability, lost orders); and the channel rule that neither gets worse. State that turning
+trucks away and extra shifts, which real sites use to relieve a dock, are left out on purpose. Report
+hours per unit picked beside the total.
