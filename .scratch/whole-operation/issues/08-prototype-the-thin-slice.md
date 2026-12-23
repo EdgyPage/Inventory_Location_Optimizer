@@ -6,17 +6,17 @@ Blocked by: 02, 04
 
 ## Question
 
-HITL. How small can a core be that unloads, puts away and picks for one small declared warehouse and
-agrees with the existing simulator on it?
+HITL. Can the existing in-memory driver be extended to answer the claim on one small declared
+warehouse, in a few hundred lines, and are its hours right?
 
-Throwaway code. Choose one path through all three departments, one policy pair and a warehouse small
-enough to check by hand, and compare hours per department against the existing simulator. What
-matters is what the slice had to know, where the two disagree and why, and how the size compares.
+Throwaway code, revised 2026-12-22 after [the second audit](02-audit-what-code-is-essential.md). Start
+from `run_meso` in `Tests/calltree/calltree_scenarios.py`, which already has the yard, doors, unload
+rules and the production sampler. Add only what one policy pair needs: hours per department, unmet
+demand carried and each miss counted once, a daily dock limit without a crew, and a charge for
+unfinished work.
 
-From [Audit what code is essential](02-audit-what-code-is-essential.md): start with a thin in-memory
-driver over the existing engine that returns unload, put-away and pick hours. It is the answer key,
-and its size is evidence for refactoring. `run_meso` in `Tests/calltree/calltree_scenarios.py` is the
-nearest start; it lacks the yard, demand carry-over and simulated hours, and uses the v1 sampler.
-
-From [Define the whole-operation objective](03-define-the-whole-operation-objective.md): no crew clock cuts the work here; the daily dock limit does. The existing engine cuts by crew
-time, so the slice must say how it is made to run under a dock limit alone before it can be an answer key.
+- Use a warehouse small enough to check by hand, and check the hours by hand: the driver cannot catch
+  the engine's own mistakes.
+- Report how much was added, what fought back (byte-identity, the mandatory crew object), and whether
+  the dock limit separates the two policies at all.
+- If it does not come out small and trustworthy, that is the evidence for a new core.

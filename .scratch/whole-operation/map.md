@@ -19,43 +19,60 @@ that each make their locally optimal decision do not necessarily reduce labour g
     that a staffing split lead was replaced by it; the split stays in play as a consequence.
   - **Nothing is retired yet** (user). The inbound campaign, both channels and every policy family
     stay live as candidates. No ticket here closes, deletes or supersedes one of them except by
-    putting it to the user. inbound-optimization 20, 24 and 29 keep their state.
+    putting it to the user.
   - **The warehouse is declared by ratios** -- turnover, order lines per SKU per day, days of stock,
     dock limit -- and SKU count and demand follow from them.
   - **No experiment runs unless the maths predicts an effect large enough to detect.**
-  - **Rebuild or refactor is decided by a thin slice**, not argued. The lean is a small new core in
-    THIS repo with the existing simulator kept as the answer key until the two agree.
+  - **Rebuild or refactor is decided by a thin slice**, not argued. The lean accepted while charting was
+    a small new core in THIS repo with the existing simulator as answer key; the second audit leans to
+    extending the existing driver. The user decides in ticket 09, after the slice.
   - **Tooling is split.** Now: a pinned environment, tests chosen from the import graph, basic CI,
     the slow end-of-turn hook out. After the redesign: shards, nightly runs, phased builds.
 - **Execution override: ON for the four tooling tasks only** (12 to 15). Everything else decides.
+- **This map was first charted from a checkout that stopped at 2026-09-12.** On 2026-12-22 the 361
+  missing commits were merged (`9c0bb4f8`) and the facts below rewritten. The earlier statement that
+  the inbound sweep never ran was wrong. Fetch and compare with the remote before charting or auditing.
+- **The user's decisions of 2026-09-23 that still bind here** (memory
+  `unloading-order-is-the-turnover-lever`): put-away runs in arrival order, give or take a few, so
+  unloading order is the way to get fast goods into good bins; more than one picker in an aisle is not
+  simulated now, so demand stays below that ceiling.
 - **Standing rules that bind the maths:** staffing constants are closed-form expectations, never
   measured by a calibration run; a finished run is only a one-time check of a formula's residual
   (memory `no-calibration-simulations`). Size every crew on demanded units (memory
   `nothing-is-lost-under-the-era`); that rule holds for the calibrated era, as this map declares no
   crew.
-- **Starting facts, measured or read 2026-12-22:**
-  - Unit tier: 2,362 passed, 0 failed on Python 3.11 at `c1683caa`, in 4 processes, under 2 min.
-    No other tier was run; memory `arch-tier-is-red-on-head` lists the architecture tier's reds.
-  - The default `python` is now 3.13 with no scipy, pandas, matplotlib or pytest; 3.11 has them all.
-  - The architecture stop hook takes 53 s when run alone.
-  - 38,800 executable lines outside `Tests/`, `context/` and `docs/`; about 10,000 are `Warehouse/`
-    and `Inbound/`, about 22,000 are `Optimization/`.
+- **Starting facts, at `9c0bb4f8`:**
+  - Unit tier: 3,667 passed, 1 skipped, 0 failed on Python 3.11, in 4 processes, slowest 222 s. Six
+    quick gates pass. No other test tier was run on the merge.
+  - The default `python` is 3.13 with no scipy, pandas, matplotlib or pytest; 3.11 has them all.
+  - The architecture stop hook took 53 s when run alone, before the merge.
   - Agent files name model aliases, not dated model ids, so none is pinned to an old model.
-  - The run-data drive was not attached.
-- **Why no effect could show (an ESTIMATE, to be redone properly by
-  [Derive the predicted effect of a policy](issues/06-derive-the-predicted-effect.md)).** From the
-  recorded reference pair, assuming every SKU in a section sells at one rate:
+- **What the campaign and its follow-up measured** (2026-09-20 to 24, all with STAFFED crews; k is
+  demand as a multiple of the reference). Sources:
+  [Experiment 9](../../docs/experiments/experiment-9/index.md),
+  [churn synthesis](../aisle-churn/whiteboard/S13-synthesis.md),
+  [the 400k confirmation](../aisle-churn/whiteboard/S16-400k-confirmation-measured.md),
+  [what an order can win](../aisle-churn/whiteboard/S17-velocity-aware-order.md).
 
-  | | store | fulfillment |
-  |---|---|---|
-  | order lines a day / SKUs | 588.7 / 239,938 | 2,903.2 / 160,062 |
-  | mean days between lines for one SKU | 408 | 55 |
-  | stock turned over in 40 days | 8% | 42% |
-  | day 20-39 lines on a SKU already restocked in the run | ~7% | ~41% |
+  | finding | size |
+  |---|---|
+  | unloading order at reference demand, 400,000 SKUs, ten rules | site labour within 0.15%; what differs is trailer waiting |
+  | picks an inbound decision can reach in 40 days (the fresh-bin law) | about 8% store, 24% fulfillment |
+  | where order starts to move picking labour | only past dock load 1: k = 2.31 at 400k, 29.6 on the 40k grid |
+  | last in, first out against first in, first out, at 400k | 0 of 8 arms significant at load 0.85 and 0.96; 5 of 8 at 1.07, all cheaper, 0.4% to 0.9% |
+  | order of whole trailers below the gate | wins nothing at any demand; order WITHIN a trailer wins about 0.07% at k = 1, 0.7% at k = 10 (predicted from run data, not simulated) |
+  | placement rule on the store | -1.1% at k = 1, growing to about -1.9% near k = 10 |
+  | ceiling from one picker per aisle | store k = 12.8 on the 40k grid, 10.1 at 400k |
 
-  A restock policy only acts on goods it placed. Real rates are skewed, so these shares are a
-  first reading, not a result. Units and stock levels come from records on either side of the v3
-  sampler change.
+  The laws behind these are in `Optimization/simconfig/models/` and were checked against runs.
+- **Three warnings about reading them under this map's objective:**
+  - Hours alone did reward empty shelves. The best "smart" rule left 170 to 250 more order lines a day
+    unservable; charging for them cut its already small lead from 0.143% to 0.118%
+    ([inbound-throughput](../inbound-throughput/map.md)).
+  - Past the gate, goods wait days and about 200 trailers were never unloaded by day 40. Those hours
+    were not charged, so the gain above may shrink or vanish once unfinished work is charged.
+  - Order matters only when the dock cannot keep up, and a dock that cannot keep up cannot also keep
+    every unit on the shelf. The claim and the 100% aim pull against each other; ticket 04 settles it.
 - **Practices borrowed from EDA_Helper and SQL-Composer** (`origin/dev` of each, 2026-12-21): test
   levels `near` / `standard` / `full` with `near` read off the import graph; one test registry;
   shards balanced by measured file seconds; a nightly for what a push leaves out, and a test that
@@ -66,7 +83,9 @@ that each make their locally optimal decision do not necessarily reduce labour g
 - Skills: `grilling` + `domain-modeling` on every grilling ticket; `codebase-design` on 08 and 09;
   `prototype` on 06 and 08.
 - Prior maps: [inbound-optimization](../inbound-optimization/map.md),
-  [department-calibration](../department-calibration/map.md), [site-dock](../site-dock/map.md).
+  [department-calibration](../department-calibration/map.md), [site-dock](../site-dock/map.md),
+  [phase-2-campaign](../phase-2-campaign/map.md), [inbound-throughput](../inbound-throughput/map.md),
+  [aisle-churn](../aisle-churn/map.md), [architecture-deepening](../architecture-deepening/map.md).
 - Glossary: root `CONTEXT.md`. Tracker conventions: `docs/agents/issue-tracker.md`.
 - Research findings are written to this map's `assets/`, as the prior maps do, rather than to a
   pushed `research/` branch: this repo does not push unless asked.
@@ -76,13 +95,12 @@ that each make their locally optimal decision do not necessarily reduce labour g
 <!-- one line per closed ticket: gist + link -->
 
 - [Survey models of integrated warehouse labour](issues/01-survey-integrated-labour-models.md): no
-  published test of the claim; gains appear only where departments compete for a scarce resource, the
-  store's rate is not a plausible site average, and placement alone caps near 0.5% (store) and 3%
-  (fulfillment) of cost over 40 days at equal SKU rates.
-- [Audit what code is essential](issues/02-audit-what-code-is-essential.md): the engine is already
-  separate from the harness, but its unload rule ignores availability and unloading has no travel to
-  save; about 1,500 new lines (estimate) against about 5,500 kept, to be settled by first driving the
-  existing engine in memory.
+  published test of the claim; gains appear only where departments compete for a scarce resource, and the
+  store's rate is not a plausible site average. Its own ceilings (0.5% store, 3% fulfillment) are
+  replaced by the measured shares in Notes.
+- [Audit what code is essential](issues/02-audit-what-code-is-essential.md): the evidence now favours
+  extending the existing in-memory driver (about 200 to 320 new lines, estimate) before any new core
+  (about 1,400); availability, a crew-free dock limit and a charge for unfinished work are missing.
 - [Define the whole-operation objective](issues/03-define-the-whole-operation-objective.md): keep
   goods on the shelf first, then the fewest necessary hours across unloading, put-away and picking; no
   crew is declared, the dock limits unloading, and unfinished work is charged.

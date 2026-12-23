@@ -9,10 +9,21 @@ Blocked by: 01
 HITL. Which few ratios define a warehouse here, what range does each take, and which quantities are
 derived from them?
 
-Candidates: stock turnover per day, order lines per SKU per day, demand skew across SKUs, days of
-stock, share of bins in use, each crew's load, trailers per door per day. The set must let demand
-scale with warehouse size, stock held and variety without a hand-tuned number, and must say which
-ratio the recorded reference pair violates (one line per store SKU every ~408 days).
+**Candidates, starting from what the measured laws depend on** (map Notes; revised 2026-12-22):
 
-From [Define the whole-operation objective](03-define-the-whole-operation-objective.md): crew load is no longer a ratio, because no crew is declared. The daily dock limit relative to
-arrivals takes its place, and its range is set here.
+- demand per SKU, today the multiple k of the reference;
+- lead time and run length, both counted in order lines per SKU, which set the share of picks an
+  inbound decision can reach;
+- dock load: arrivals over what the doors can pass in a day, where 1 is the gate. It was measured with
+  a crew and door teams, so it needs restating for a dock limit without a crew;
+- days of stock, or how far above the one-line floor stock sits, which decides whether bins free up;
+- demand skew as the sampler delivers it, which differs from the declared one by up to about 2.7 times;
+- busiest-aisle load, which must stay under the one-picker ceiling.
+
+The set must let demand scale with warehouse size, stock held and variety without a hand-tuned number.
+It must also explain why the gate sits at k = 2.31 for 400,000 SKUs and 29.6 for 40,000: a ratio that
+defines a warehouse should put both at the same value.
+
+**The choice to make:** the known demand levels where decisions matter are several times the reference.
+Is a warehouse with one line per store SKU every ~408 days still the one to study, or does the
+reference itself move?

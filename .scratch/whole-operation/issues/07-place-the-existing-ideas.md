@@ -11,5 +11,9 @@ arms, the restock families, both channels, the coupled dock, the calibrated era 
 play under the hypothesis, and does the maths say it can show an effect?
 
 The user has said nothing is retired yet, so the output is a placement for each, with any proposal
-to drop one put as its own question. Includes whether to finish the one remaining reading on
-[Re-run the gate and fix the fee threshold](../../inbound-optimization/issues/29-rerun-the-gate-and-fix-the-threshold.md).
+to drop one put as its own question.
+
+Revised 2026-12-22: the campaign's unloading phase has run and is published as
+[Experiment 9](../../../docs/experiments/experiment-9/index.md). Also place its unrun confirmation
+phase, the fill trial (start empty, fill through the dock), the futuresight arms, the sort-match
+placement rule and the within-trailer order. For each, say what its existing results already settle.

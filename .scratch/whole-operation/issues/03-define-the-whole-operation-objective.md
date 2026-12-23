@@ -63,3 +63,8 @@ campaign, which is not retired. The calibrated crews also stay as they are there
 stock level that serves as the main condition, how much difference in misses counts as "more", and the
 ablation levels go to [Design the experiment](10-design-the-experiment.md). Whether a missed unit is
 re-offered or lost goes to [State the local-versus-global hypothesis](04-state-the-hypothesis.md).
+
+Follow-up, 2026-12-22, for the user to settle with
+[Derive the predicted effect of a policy](06-derive-the-predicted-effect.md): point 8 charges unfinished
+work but says nothing about goods already on the shelf that will cost more or less to pick after the run
+ends. That is where most of an unloading choice's effect falls.

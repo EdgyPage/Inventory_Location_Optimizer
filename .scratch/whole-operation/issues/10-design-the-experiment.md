@@ -15,3 +15,7 @@ and fixes the decision rule, the controls and the disk and wall budget in advanc
 From [Define the whole-operation objective](03-define-the-whole-operation-objective.md): the main condition aims at every ordered unit being on the shelf. Fix here the stock level
 that stands for it, how much difference in misses disqualifies a policy from winning on hours, and the
 lower availability levels for the ablation.
+
+Revised 2026-12-22: start from what is measured. Below the dock gate the order comparison has been run
+at full size and is null, so repeating it needs a reason. The aisle-churn sessions registered their
+predictions before each run; keep that practice.

@@ -40,3 +40,7 @@ Resolved 2026-12-22. Full findings, sources and read marks:
 Checked on receipt: the 19.7% / 20.1% totals and the 5.6 points reproduce only if the relocation
 moves themselves cost about 3.8 points, which the table does not show. The sources were not re-read.
 Snippet-only figures (skew, industry benchmarks) and the fill-rate formula need checking before use.
+
+Superseded in part, 2026-12-22: the survey's rough ceilings used this map's one-rate estimate. The
+measured shares of picks an inbound decision reaches, about 8% store and 24% fulfillment over 40 days,
+replace the 7% and 41% behind them. The published sources and their reading are unaffected.

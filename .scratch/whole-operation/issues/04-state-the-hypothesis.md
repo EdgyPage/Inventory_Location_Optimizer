@@ -8,21 +8,30 @@ Blocked by: 01, 03
 
 HITL. What exactly is compared, and what result would prove the claim wrong?
 
-Settle: what "locally optimal" means for each department (receiving, put-away, picking), written as
-a rule each could really follow; what the globally aware policy knows that they do not; which levers
-move and which are held; the direction and mechanism expected; and the result that would refute it.
-Prior framing: decision 14 of
-[Design the standing-dock mechanics](../../inbound-optimization/issues/01-design-the-standing-dock-mechanics.md),
-"two departments greedily optimizing vs a globally cost-aware policy".
+**What is already known** (map Notes; revised 2026-12-22 after the merge). Under staffed crews, the
+order trailers are unloaded in changes labour only when the dock is overloaded. That sharpens the
+claim and also threatens it: an overloaded dock leaves goods standing, and the objective puts goods on
+the shelf first.
 
-From [Survey models of integrated warehouse labour](01-survey-integrated-labour-models.md): also name
-the scarce resource the departments compete for, and what is expected when it does not bind.
+Settle:
 
-From [Audit what code is essential](02-audit-what-code-is-essential.md): unloading has no travel term
-and put-away never overlaps picking, so receiving has almost nothing to optimize locally today. Say
-which costs the model must gain for the comparison to be fair, and why each is real, not added to
-produce the effect.
+1. **When is the dock overloaded?** Always (then misses grow without end), or in spells such as a peak
+   week, with slack enough over the run to catch up. Only the second lets both the claim and the
+   availability aim hold.
+2. **What is chosen?** Whole trailers, or also the order within one. Below the gate only the second was
+   predicted to win anything.
+3. **What does "locally optimal" mean** for receiving, put-away and picking, as a rule each could
+   really follow? Unloading has no travel cost in the model, so receiving has little to optimize in
+   hours; its natural local goal may be trailer waiting.
+4. **What does the globally aware policy know** that they do not, and which levers are held still?
+5. **Is a missed unit re-offered or lost?** The simulator re-offers it; the user speaks of a "rejected
+   order". The two cost labour differently.
+6. **Which result refutes the claim?** Earlier results already refute it at reference demand.
 
-From [Define the whole-operation objective](03-define-the-whole-operation-objective.md): no crew is declared, so crew time cannot be the scarce resource. The candidates left are the
-daily dock limit and near locations. Also settle whether a missed unit is re-offered next day, as the
-simulator does now, or lost: the user speaks of a "rejected order", and the two cost labour differently.
+Any cost added to the model must be real, not added to produce the effect.
+
+Inputs: [Define the whole-operation objective](03-define-the-whole-operation-objective.md) (no crew is
+declared, so the scarce things are the dock limit and near locations);
+[Survey models of integrated warehouse labour](01-survey-integrated-labour-models.md). Prior framing:
+decision 14 of
+[Design the standing-dock mechanics](../../inbound-optimization/issues/01-design-the-standing-dock-mechanics.md).
