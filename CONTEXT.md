@@ -227,6 +227,10 @@ The record of where a number came from: its equation, the inputs used, each inpu
 run has confirmed it.
 _Avoid_: log, citation
 
+**Report line**:
+One named number in a report, with its unit and its trace. A page shows nothing else.
+_Avoid_: metric, KPI
+
 **Assumed**:
 Said of an input whose value has no measurement or source. It may be used as long as the trace shows it.
 _Avoid_: default, placeholder

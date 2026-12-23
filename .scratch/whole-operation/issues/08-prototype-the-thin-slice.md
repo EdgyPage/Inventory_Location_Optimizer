@@ -55,3 +55,6 @@ Reorders must follow demand and count units owed; the code now checks after a pi
 
 From [Model the cart swap](18-model-the-cart-swap.md) and [Design the core modelling module](22-design-the-core-modelling-module.md): the slice starts with the cart swap, since its count is what a run can really test, and it
 must show the full trace of one number from report to source.
+
+From [Design the core modelling module](22-design-the-core-modelling-module.md): first change the simulator to one continuous cart in a fixed order and to charge from the equations, then
+check the number of swaps against the formula, band set beforehand. Show the full trace of that number.

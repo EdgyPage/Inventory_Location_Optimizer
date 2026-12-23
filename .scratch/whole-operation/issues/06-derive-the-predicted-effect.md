@@ -75,3 +75,6 @@ shelf; a one-day slip in that meaning broke the first comparison. Same-day moves
 
 From [Model the cart swap](18-model-the-cart-swap.md): the cart swap formula is ready. It replaces the fixed charge everywhere that charge is used, not only
 in picking time.
+
+From [Design the core modelling module](22-design-the-core-modelling-module.md): write every hour as an equation in the module, with its test kind, the range it holds in and a few
+hand-worked examples.

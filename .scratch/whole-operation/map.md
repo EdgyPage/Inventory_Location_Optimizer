@@ -30,7 +30,8 @@ Redrawn from the first destination, which was built to test that claim.
     extending the existing driver. The user decides in ticket 09, after the slice.
   - **Tooling is split.** Now: a pinned environment, tests chosen from the import graph, basic CI,
     the slow end-of-turn hook out. After the redesign: shards, nightly runs, phased builds.
-- **Execution override: ON for the four tooling tasks only** (12 to 15). Everything else decides.
+- **Execution override: ON for the four tooling tasks** (12 to 15) **and the equations parser** (user, 2026-12-23).
+  Everything else decides.
 - **This map was first charted from a checkout that stopped at 2026-09-12.** On 2026-12-22 the 361
   missing commits were merged (`9c0bb4f8`) and the facts below rewritten. The earlier statement that
   the inbound sweep never ran was wrong. Fetch and compare with the remote before charting or auditing.
@@ -141,6 +142,9 @@ Redrawn from the first destination, which was built to test that claim.
 - [Model the cart swap](issues/18-model-the-cart-swap.md): swap time is built from walking, climbing, drop and
   collect; how full carts get follows from pick sizes; fulfillment swaps cost about 8% more of its picking hours
   than the fixed charge, the store 3% less; [a calculator](assets/cart-swap-calculator.html) shows it.
+- [Design the core modelling module](issues/22-design-the-core-modelling-module.md): equation, model, report line,
+  page; a number exists only with its trace; the simulator charges from the equations; old results need not
+  match; an equations parser is built now.
 
 ## Not yet specified
 

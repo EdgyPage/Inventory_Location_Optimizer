@@ -19,3 +19,6 @@ the engine cannot catch the engine's mistakes). Weigh that against the larger bu
 
 The question is now which simulator can confirm the formulas, and where the formulas, solvers and report
 live in the repo. The report does not need the engine at run time.
+
+From [Design the core modelling module](22-design-the-core-modelling-module.md): old results need not match, and the simulator charges from the equations. That removes the main reason the
+engine was hard to change, so weigh the two routes again on that footing.
