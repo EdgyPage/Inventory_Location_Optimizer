@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import json
 import logging
+import math
 import os
 from dataclasses import replace as _dc_replace
 
@@ -19,6 +20,7 @@ from Optimization.config.sim_config import (
     crew_cost_spec,
     channel_pickers, staffing_spec, _PICKERS_KEY, CALIBRATION_KEYS, era_on,
     couple_channels,
+    fill_spec,
     inbound_spec,
     recv_crew_spec,
     work_day_spec,
@@ -129,14 +131,18 @@ def _plan_strategy_start(ch_run_dir, s, n_batches, db_path, run_params, identity
                     f'[{s.key}] refusing to create a second run in {db_path}: it already holds '
                     f'run_id={existing} (run dir {ch_run_dir}). The caller was expected to have '
                     f"reset this arm's DB (reset_strategy_db) before planning a fresh start.")
-        init_run_db(db_path)
+        # DEFERRED: this arm runs to a `_finish()` that calls `build_run_indices`.  Maintaining
+        # thirteen indexes across fifteen checkpoints costs more than building them once at the
+        # end, because an index keyed on anything but insertion order is rewritten in full every
+        # time rather than appended to.
+        init_run_db(db_path, defer_indices=True)
         return create_run(db_path, s.run_type, run_params,
                           identity={**identity, 'strategy_key': s.key}), 0
     ckpt = _arm_position(ch_run_dir, s.key, prev_start)
     if 0 < ckpt < n_batches:
         if granularity == 'strategy':
             reset_strategy_db(ch_run_dir, db_path, s.key)
-            init_run_db(db_path)
+            init_run_db(db_path, defer_indices=True)   # same arm, same run end
             log.info(f'  [{s.key}] strategy-level reset -> batch 0 (bit-identical)')
             return create_run(db_path, s.run_type, run_params,
                               identity={**identity, 'strategy_key': s.key}), 0
@@ -247,7 +253,6 @@ def _prepare_channel_run(
 
     inventory          = shared['inventory']
     batch_cfg          = shared['batch_cfg']
-    load_params        = shared['load_params']
     warehouse_cfg      = shared['warehouse_cfg']
     total_aisles       = shared['total_aisles']
     total_bins         = shared['total_bins']
@@ -295,9 +300,6 @@ def _prepare_channel_run(
         'x_speed'         : pick_cfg.x_speed,
         'y_speed'         : pick_cfg.y_speed,
         'num_pickers'     : pick_cfg.num_pickers,
-        'load_lambda'     : load_params.lambda_,
-        'load_k'          : load_params.k,
-        'load_gamma'      : load_params.gamma,
         'total_aisles'    : total_aisles,
         'total_bins'      : total_bins,
         'n_skus'          : len(inventory.orders),
@@ -387,7 +389,10 @@ def _prepare_channel_run(
     ch = channel
     # This channel's strategy arms — a restock subset (e.g. store: fifo + rank_labor) or the
     # full grid (fulfillment).  All per-channel work below iterates ch_strategies.
-    ch_strategies = strategies_for(ch.restocks)
+    ch_strategies = _channel_strategies(ch)
+    if len(ch_strategies) != len(strategies_for(ch.restocks)):
+        log.info(f'  [{ch.name}] fill trial: the uniform-stock arms are not run (a fill has no '
+                 f'initial stock for that mode to place; inbound-throughput 05)')
     ch_run_dir = os.path.join(run_dir, ch.name) if mixed else run_dir
     os.makedirs(ch_run_dir, exist_ok=True)
     ch_db_path = {s.key: _arm_db_path(ch_run_dir, s.key) for s in ch_strategies}
@@ -484,7 +489,6 @@ def _prepare_channel_run(
         warehouse_cfg       = warehouse_cfg,
         pick_cfg            = ch_pick_cfg,
         wp                  = ch_wp,
-        load_params         = load_params,
         batch_cfg           = ch_batch_cfg,
         channel_regime      = ch_regime,      # worker filters inventory to this regime
         channel_name        = ch.name,
@@ -517,8 +521,14 @@ def _prepare_channel_run(
         # worker handed a wrong crew refuses rather than running under one its run spec
         # never declared or derived.
         staffing            = _staffing_payload,
-        velocity_zoning     = CONFIG['channels'].get(ch.name, {}).get('velocity_zoning'),
-        # log_queue is NOT set here — injected by the flat pool (_run_workers_flat)
+        # A COPY, never CONFIG's own dict.  Under the flat pool a unit is pickled only when a
+        # worker slot frees -- hours later, from the pool's own queue -- and the cell that
+        # built it has long since exited its `cell_scope`.  The scope restores by rebinding,
+        # so CONFIG's dict is untouched either way; the copy is the second half of that
+        # guarantee, so no future restore that refills a dict in place can reach a payload.
+        velocity_zoning     = (dict(_vz) if (_vz := CONFIG['channels'].get(ch.name, {})
+                                             .get('velocity_zoning')) is not None else None),
+        # log_queue is NOT set here — injected by the driver at submit (scenario._setup_cell)
     )
     strategy_args = [{**_shared, 'strategy': s.key, 'run_id': run_ids[s.key],
                       'start_i': starts[s.key], 'db_path': ch_db_path[s.key],
@@ -537,6 +547,11 @@ def _prepare_channel_run(
         optimal_work     = ch_optimal_work,
         inv_db     = shared['inv_db'],
         aff_db     = shared['aff_db'],
+        # WHICH batch list this leaf's arms scored against (`batches_cache`, one per channel
+        # in the pair directory), so a reader that needs the script's planned weight -- the
+        # unload ranking pricing the unservable census -- can pick the right pickle without
+        # matching it to the channel by its SKUs.  None when the workers sampled inline.
+        batches_fingerprint = ch_batches_fp,
         # The shape every sim_<arm>.db in this directory was written with (Schema/identity.py).
         # It is stamped into simulation_runs.sim_schema_id too, but the docs site opens NO
         # database — docs/macros.py and docs/experiments/ingest.py read committed JSON only —
@@ -558,7 +573,7 @@ _SITE_CREW_KEYS = ('put_crew', 'recv_crew')
 
 def _prepare_site_run(channel_runs, mixed: bool, shared: dict, pair_dir: str,
                       log: logging.Logger, workers: int = 1,
-                      resume_granularity: str = 'strategy') -> tuple[list, list]:
+                      resume_granularity: str = 'strategy', pump=None) -> tuple[list, list]:
     """Pre-initialise ONE pair's COUPLED runs: two channel leaves per work unit.
 
     `_prepare_channel_run` survives unforked and is called once per channel (site-dock 02
@@ -606,6 +621,11 @@ def _prepare_site_run(channel_runs, mixed: bool, shared: dict, pair_dir: str,
                                         coupled=True)
         leaves.append((_config_name(cfg), ch, _sa))
         skeletons.extend(_sk)
+        # Each leaf's prepare builds its run dir, batch stream and DB -- minutes of parent
+        # work with the pool unable to refill (`WorkPool.pump`).  Between the two, not after
+        # both, because this loop is the longest uninterrupted stretch of a cell's setup.
+        if pump is not None:
+            pump()
 
     (_cfg_s, _ch_s, _sa_s), (_cfg_f, _ch_f, _sa_f) = leaves
     # THE DIAGONAL BY RANK. Both channels sweep an ORDERED arm list (`strategies_for`), and a
@@ -648,10 +668,73 @@ def _prepare_site_run(channel_runs, mixed: bool, shared: dict, pair_dir: str,
             # torn-pair reconciler removes it with -- one spelling, so a repair and a write
             # cannot disagree about which file they mean.
             'site_db'  : _site_db_path(pair_dir, _ls['strategy'], _lf['strategy']),
+            # The plan-trace probe's sidecar, when this cell's inbound record arms it
+            # (`INBOUND_PLAN_TRACE`); None -- every production cell -- writes nothing.
+            'plan_trace_path': (
+                _site_trace_path(_site_db_path(pair_dir, _ls['strategy'], _lf['strategy']))
+                if (_ls.get('inbound') or {}).get('plan_trace') else None),
             'leaves'   : [_ls, _lf],
+            # THE FILL TRIAL (inbound-throughput 05): the fill's crews, dispatch rate and
+            # length cap, or None -- every run that is not one.
+            'fill'     : _fill_payload(_ls),
             # log_queue is NOT set here -- injected by the flat pool, as for a leaf unit.
         })
     return unit_args, skeletons
+
+
+def _channel_strategies(ch) -> list:
+    """The arms one channel runs: its restock subset, less the uniform-stock arms in a FILL
+    TRIAL.  A fill has no initial stock, so the one thing that mode governs does not exist,
+    and the worker refuses it (`_build_arm`); dropping them HERE keeps a fill matrix from
+    planning units it knows will fail.  One helper, because the arm list is read twice -- by
+    the prepare and by the coupled-pair reconciler -- and two spellings could disagree about
+    which arms a pair holds."""
+    arms = strategies_for(ch.restocks)
+    if fill_spec() is None:
+        return arms
+    return [s for s in arms if s.stock_mode == 'policy']
+
+
+def _fill_payload(leaf: dict) -> dict | None:
+    """A coupled unit's FILL record: `staffing.derive_fill`'s crews plus the dispatch rate
+    this CELL's dock implies (`staffing.fill_dispatch_rate`), or None when the cell declares
+    no fill.
+
+    Computed here, per cell, rather than in the per-pair derivation: the rate is priced off
+    the SEATED receiving crew, and the seats are the cell's door count times its door team --
+    which the door-scarcity axis varies across the cells of one pair.  `max_days` is the
+    fill's length cap -- twice the dispatch span plus ten days -- AND the declared batch the
+    pick stage starts at in every cell, whichever day that cell's fill settled on, so the
+    pick stage's batch ids align across the cells of a run at one door count.  At a declared ratio below one
+    the yard is a queue and clears within days of the last dispatch, so a fill that has not
+    settled by then is a fill that CANNOT (a unit no bin will take), and the worker raises
+    with the census rather than running a pick stage that never starts.
+    """
+    spec = (leaf.get('inbound') or {}).get('fill')
+    if spec is None:
+        return None
+    fill = ((leaf.get('staffing') or {}).get('derived') or {}).get('fill')
+    if not fill:
+        raise ValueError(
+            'the cell declares a FILL TRIAL but its staffing record derived no fill crews; '
+            'the fill derives its crews from the declaration (ADR-0004), so there is nothing '
+            'to receive it with')
+    _inb = leaf['inbound']
+    day_s = float(work_day_spec()['seconds'])
+    rate = _staffing.fill_dispatch_rate(fill, doors=_inb['doors'],
+                                        door_team=_inb.get('door_team'), day_seconds=day_s)
+    cap = int(math.ceil(2.0 * rate['dispatch_days'])) + 10
+    # ON A KEYFRAME.  The pick stage's first batch is where the fill's placement is read by
+    # the keyframe-cadence closed form (`pick_owed_exact_s`: the arm's expected day over the
+    # placement, by CATALOGUE frequency) -- ticket 06's future-work diagnostic, taken "once at
+    # the fill's end and at each keyframe of the pick stage".  Keyframes fire at batch ids
+    # divisible by the interval, so the start is rounded up to one.
+    k = int(leaf.get('keyframe_interval') or 0)
+    if k > 0:
+        cap = int(math.ceil(cap / k)) * k
+    return {'span_days': fill['span_days'], 'ratio': fill['ratio'],
+            'put_crew': int(fill['put']['crew']), 'recv_crew': int(fill['receiving']['crew']),
+            'units': int(fill['units']), **rate, 'max_days': cap}
 
 
 # ── the coupled pair's completeness, and the torn-pair repair ──────────────────
@@ -709,6 +792,16 @@ def _site_db_path(pair_dir: str, arm_store: str, arm_ful: str) -> str:
     two of the three.
     """
     return os.path.join(pair_dir, '_site', f'inbound_{arm_store}__{arm_ful}.db')
+
+
+def _site_trace_path(site_db: str) -> str:
+    """The plan-trace sidecar beside a unit's site DB -- the contract's
+    `site_plan_trace`, same directory, same arm-pair stem.  Derived FROM the site DB path
+    so the two cannot name different arm pairs; the same parent-builds-under-its-own-
+    directory rule `_site_db_path` states.  Only a probe cell's payload carries it."""
+    d, base = os.path.split(site_db)
+    stem = os.path.splitext(base)[0].split('inbound_', 1)[-1]
+    return os.path.join(d, 'plan_trace_' + stem + '.jsonl')
 
 
 def _forget_arms(run_dir: str, arms) -> None:
@@ -1063,6 +1156,32 @@ def _derive_staffing_for_pair(shared: dict, channel_runs: list, mixed: bool, pai
                   for n, a in stage_a.items()},
         scripts=scripts,
         pricing_names={n: a['pricing'].name for n, a in stage_a.items()})
+    # THE FILL TRIAL'S CREWS (inbound-throughput 05), derived beside the steady state's and
+    # never instead of them: the fill stage fields these, the pick stage the ones above.  The
+    # declaration is priced off the SAME per-channel orders and pricing stage A read, and
+    # put-away at the SAME `s_put` stage B recorded, so the two blocks differ only in the
+    # quantity received.  Absent unless a fill is declared -- a run that is not one records
+    # nothing new.
+    _fs = fill_spec()
+    if _fs is not None:
+        if not couple_channels():
+            raise ValueError('a FILL TRIAL fills through the site one yard; it needs '
+                             'coupled channels (COUPLE_CHANNELS)')
+        declared = {n: _staffing.declared_work(
+                        a['orders'], a['pricing'],
+                        put_intercept_scale=cc['put_intercept_scale'],
+                        put_item_ratio=cc['put_item_ratio'],
+                        recv_intercept_scale=cc['recv_intercept_scale'])
+                    for n, a in stage_a.items()}
+        derived['fill'] = _staffing.derive_fill(
+            declared=declared, s_put=constants['s_put'], span_days=_fs['span_days'],
+            ratio=_fs['ratio'], day_seconds=S, rho_put=float(inputs['rho_put']),
+            rho_recv=float(inputs['rho_recv']))
+        _f = derived['fill']
+        log.info(f"  [staffing] FILL over {_f['span_days']:g} site day(s): "
+                 f"{_f['units']:,} declared unit(s), "
+                 f"put crew={_f['put']['crew']}, receiving crew={_f['receiving']['crew']} "
+                 f"(ratio {_f['ratio']:g})")
     calibration = {
         'method': 'expected_travel', 'placement': 'uniform',
         'geometry_fingerprint': geometry_fp,
@@ -1101,6 +1220,45 @@ def _run_root_spec(base_dir: str) -> tuple:
     return None, None
 
 
+def _check_campaign_pin(pin: dict | None, label: str, derived: dict) -> None:
+    """Refuse a pair whose fresh derivation is not the one the campaign pinned.
+
+    `pin` is `run_spec['staffing']['pin']` -- `whatif_config.PHASE2_STAFFING_PIN`, stamped on
+    the run at launch, and None on every run that is not a phase-2 campaign, which is the
+    no-op path.  The digest is `staffing.pin_digest` over a rounded projection of the derived
+    block ("Re-size the funnel in site days").
+
+    THIS IS THE HALF `validate_spec` CANNOT DO.  The spec check fires before a directory
+    exists, so all it can see is that a pin was declared; the derivation is per pair and only
+    exists once the catalogue is read, the warehouse built and the script precomputed -- here.
+    Two refusals, one question: is phase 2 running the warehouse phase 1 ranked?
+
+    A pin that names no labels at all, or does not name THIS one, is a refusal too. Phase 1
+    ranked the pairs it ran; a pair phase 2 adds afterwards was never ranked, and letting it
+    through unchecked is the silent case the pin exists to end.
+    """
+    if not pin:
+        return
+    want = pin.get(label) if isinstance(pin, dict) else None
+    got = _staffing.pin_digest(derived)
+    if want == got:
+        return
+    if want is None:
+        raise RuntimeError(
+            f'[staffing] this run carries a campaign staffing pin, and it does not name the '
+            f'pair {label!r} (it names {sorted(pin) if isinstance(pin, dict) else pin!r}). '
+            f'Phase 1 ranked the pairs it ran; a pair phase 2 adds afterwards was never '
+            f'ranked. Point the run at phase 1 catalogue, or re-run phase 1 for this pair.')
+    raise RuntimeError(
+        f'[staffing] the derivation for pair {label!r} hashes to {got!r}, and this run was '
+        f'launched against the campaign pin {want!r}. Phase 1 ranked ONE warehouse and this '
+        f'is a different one -- the crews, the day’s demand, one of the two '
+        f'expected-travel prices or the script depth has moved since the ranking was taken. '
+        f'Diff this run derived block against `staffing.projection[{label!r}]` in the '
+        f'phase-1 run restock_selection.json to see which. Re-run phase 1 under the current '
+        f'derivation, or roll the change back; do not re-copy the pin to make this pass.')
+
+
 def _record_derived(base_dir: str, label: str, derived: dict, calibration: dict,
                     log: logging.Logger) -> None:
     """Write this pair's `derived` and `calibration` blocks into the run spec's `staffing`
@@ -1119,6 +1277,7 @@ def _record_derived(base_dir: str, label: str, derived: dict, calibration: dict,
                     'carried in the payload but not recorded')
         return
     st = spec.setdefault('staffing', {})
+    _check_campaign_pin(st.get('pin'), label, derived)
     prev = (st.get('derived') or {}).get(label)
     if prev is not None:
         diffs = _staffing.derived_differs(prev, derived)
@@ -1291,8 +1450,14 @@ def _stamp_site_identity(ua: dict, label: str, cfg_names: dict) -> tuple:
 
 
 def _build_work_units(pairs, base_dir, shared_by_pair, log, log_queue, max_workers,
-                      skip_completed, resume_granularity, mid_flight=False):
+                      skip_completed, resume_granularity, mid_flight=False, failed=None,
+                      pump=None):
     """(Re-)prepare all work units from on-disk state.
+
+    `failed`, when a list is handed in, collects the tag of every leaf or coupled pair whose
+    PREPARE raised: such a leaf becomes no unit at all, so nothing downstream could report it
+    -- the run finished, exited 0 and simply lacked an arm.  The driver reports them as
+    unfinished (`scenario._run_cells`), which is what turns the silence into exit 1.
 
     Returns (work_units, meta):
       work_units : list of (uid, args) where uid = (label, cfg_name, channel, strategy) and
@@ -1327,6 +1492,11 @@ def _build_work_units(pairs, base_dir, shared_by_pair, log, log_queue, max_worke
         # can never have its warehouse reproduced from its catalogue again.  Under the era the
         # line above already wrote it, and this is a no-op.
         _record_coverage(base_dir, label, shared.get('coverage'), log)
+        # The staffing derivation above is minutes of PARENT work, and finished workers hold
+        # their slots until someone absorbs (`WorkPool.pump`).  One call here, one between the
+        # two channel prepares below.
+        if pump is not None:
+            pump()
         # THE COUPLED PAIR.  One work unit finalizes two channel leaves, so the site's dock,
         # receiving crew and putters are fielded ONCE rather than once per leaf.  Declared per
         # run (`couple_channels`), never inferred: site-dock 06 couples every cell of the
@@ -1352,7 +1522,7 @@ def _build_work_units(pairs, base_dir, shared_by_pair, log, log_queue, max_worke
             # question cannot be asked inside a one-leaf prepare, and the reset must happen
             # parent-side before any worker reopens a file (`reset_strategy_db`, Windows).
             _leaves = [(os.path.join(pair_dir, _cfg_names[ch.name], ch.name),
-                        [s.key for s in strategies_for(ch.restocks)])
+                        [s.key for s in _channel_strategies(ch)])
                        for ch, _ in channel_runs]
             if skip_completed and _reconcile_coupled_unit(
                     pair_dir, _leaves, CONFIG['global']['n_batches'], log,
@@ -1362,9 +1532,11 @@ def _build_work_units(pairs, base_dir, shared_by_pair, log, log_queue, max_worke
             try:
                 unit_args, sim_skeletons = _prepare_site_run(
                     channel_runs, mixed, shared, pair_dir, log, workers=max_workers,
-                    resume_granularity=resume_granularity)
+                    resume_granularity=resume_granularity, pump=pump)
             except Exception as exc:
                 log.error(f'  [{label}/coupled] prepare FAILED: {exc}', exc_info=True)
+                if failed is not None:
+                    failed.append(f'{label}/coupled')
                 continue
             for ua in unit_args:
                 ua['log_queue'] = log_queue
@@ -1402,4 +1574,6 @@ def _build_work_units(pairs, base_dir, shared_by_pair, log, log_queue, max_worke
                     meta[gk] = {'sim_skeleton': sk, 'members': members}
             except Exception as exc:
                 log.error(f'  [{label}/{cfg_name}/{ch.name}] prepare FAILED: {exc}', exc_info=True)
+                if failed is not None:
+                    failed.append(f'{label}/{cfg_name}/{ch.name}')
     return work_units, meta

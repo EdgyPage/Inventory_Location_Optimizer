@@ -30,48 +30,122 @@ import pytest
 from Optimization.persistence import Picking_Data as pd
 
 
-def _inserted_columns(fn_name: str) -> set:
-    """The column names an `INSERT INTO <t> (a,b,c) VALUES` writer names, from its source.
+#: THE REGEX IS GONE. It recovered a writer's column list with
+#: `re.findall(r"\'([^\']*)\'", inspect.getsource(fn))`, covered 1 writer of 16, and four of
+#: the sixteen defeated it -- three of those for a reason no amount of regex fixes: an
+#: APOSTROPHE in their docstring ("strategy_runner\'s close-out row") shifts the quote pairing
+#: and garbles everything after it. `Picking_Data.WRITE_SURFACES` is the declaration each
+#: writer's INSERT is now BUILT FROM, so there is nothing left to recover.
 
-    Parsed out of the SQL text rather than out of the DDL on purpose: the question is what the
-    WRITER writes, and a column can exist in the table while no writer ever sets it (which is
-    fine and not what this file is about).
+
+def _inserted_columns(table: str) -> set:
+    """The columns the writer for `table` writes, off its declaration."""
+    return set(pd.WRITE_SURFACES[table])
+
+
+def test_every_written_column_can_be_read_back_for_every_table():
+    """THE regression, now for all nineteen tables instead of one.
+
+    `work_day` and `released_late` were written and unreadable for three days; this is the
+    assertion that would have failed on the commit that did it. `items_realized` and
+    `bins_realized` were the third instance and were found by exactly this check, on its first
+    run -- 7 and 2 went into the file and 0 and 0 came back out.
     """
-    src = inspect.getsource(getattr(pd, fn_name))
-    # The SQL is assembled from adjacent string literals, so recover it by unparsing.
-    sql = ' '.join(re.findall(r"'([^']*)'", src))
-    m = re.search(r'INSERT (?:OR REPLACE )?INTO \w+\s*\(([^)]*)\)', sql, re.I)
-    assert m, f'{fn_name}: no INSERT column list found — this test cannot see the writer'
-    return {c.strip() for c in m.group(1).split(',') if c.strip()}
-
-
-def test_every_batch_stats_column_written_can_be_read_back():
-    """THE regression. `work_day` and `released_late` were written and unreadable for three
-    days; this is the assertion that would have failed on the commit that did it."""
-    written = _inserted_columns('_insert_batch_stats')
-    readable = set(pd._BATCH_COLS)
-    # `run_id` is the query's WHERE parameter rather than an output column, and `is_outlier`
-    # is set by the outlier pass rather than carried on the frame — both are read through
-    # their own paths, so they are named here rather than silently tolerated by a loose rule.
-    exempt = {'is_outlier'}
-    missing = written - readable - exempt
-    assert not missing, (
-        f'batch_stats columns are WRITTEN but never SELECTed: {sorted(missing)}. '
-        f'They read back as their Python default on every run, including runs that '
-        f'recorded a real value. Add them to _BATCH_OPTIONAL (the optional-fill route, '
-        f'which is also what keeps them legal on vintages that predate them).')
+    checked = 0
+    for table, read in pd._READ_SURFACES.items():
+        written = _inserted_columns(table)
+        missing = written - set(read) - pd._WRITE_ONLY_BY_DESIGN
+        assert not missing, (
+            f'{table} columns are WRITTEN but never SELECTed: {sorted(missing)}. They read '
+            f'back as their Python default on every run, including runs that recorded a real '
+            f'value. Add them to the read surface with the pre-column TRUE value as the '
+            f'optional fill, or stop writing them.')
+        checked += 1
+    assert checked >= 9, f'only {checked} tables have a read surface to check against'
 
 
 def test_the_ratchet_can_actually_fail():
-    """Non-vacuity. If `_inserted_columns` silently returned an empty set — a regex that
-    stopped matching after a reformat, say — the test above would pass forever while checking
-    nothing. This repo once had 57 tests that could not fail."""
-    written = _inserted_columns('_insert_batch_stats')
-    assert len(written) > 20, f'only {len(written)} columns parsed; the writer scan is broken'
-    assert 'work_day' in written, 'the scan lost the very column that motivated this file'
-    assert not (written - set(pd._BATCH_COLS) - {'is_outlier'}), 'sanity'
-    # and prove the comparison bites on a column the reader really does not have
+    """Non-vacuity. A scan that silently returned an empty set would pass forever while
+    checking nothing; this repo once had 57 tests that could not fail."""
+    written = _inserted_columns('batch_stats')
+    assert len(written) > 20, f'only {len(written)} columns declared; the surface is empty'
+    assert 'work_day' in written, 'the declaration lost the column that motivated this file'
+    # and the comparison bites on a column no reader has
     assert 'no_such_column' not in set(pd._BATCH_COLS)
+    assert ({'no_such_column'} - set(pd._BATCH_COLS) - pd._WRITE_ONLY_BY_DESIGN
+            == {'no_such_column'}), 'the set difference is not doing what the check relies on'
+
+
+def test_every_declaration_is_the_sql_its_writer_uses():
+    """A declaration nobody exercises is a second list, not one list.
+
+    The check above trusts `WRITE_SURFACES` instead of parsing SQL, so what has to be true is
+    that the SQL IS built from it -- otherwise the ratchet reads a declaration the code
+    ignores, which is worse than the regex it replaced. Read off the GENERATED statement.
+    """
+    for table, cols in pd.WRITE_SURFACES.items():
+        sql = pd._INSERT_SQL[table]
+        m = re.search(r'INSERT (?:OR REPLACE )?INTO (\w+)\s*\(([^)]*)\)', sql, re.I)
+        assert m, f'{table}: the generated INSERT no longer names its columns'
+        assert m.group(1) == table, f'{table}: generated an INSERT into {m.group(1)}'
+        in_sql = tuple(c.strip() for c in m.group(2).split(','))
+        assert in_sql == tuple(cols), (
+            f'{table}: declaration and SQL disagree: {sorted(set(in_sql) ^ set(cols))}')
+        assert sql.count('?') == len(cols), (
+            f'{table}: {sql.count("?")} placeholders for {len(cols)} columns -- the exact '
+            f'misalignment a hand-kept pair invites')
+
+
+def test_every_writer_goes_through_the_declaration():
+    """A writer that still spells its own INSERT would simply not be checked -- which is how
+    the regex version covered 1 of 16 while reading as if it covered them all.
+
+    Two shapes are legal: `_INSERT_SQL['<table>']`, the generated statement; and a literal
+    `INSERT INTO <table>` whose column list is built from `WRITE_SURFACES[...]` in the same
+    expression (`simulation_runs`, which predates this and already did it). Anything else is a
+    writer outside every check in this file.
+    """
+    import ast
+
+    tree = ast.parse(inspect.getsource(pd))
+    generated, literal = set(), set()
+    for node in ast.walk(tree):
+        if (isinstance(node, ast.Subscript) and isinstance(node.value, ast.Name)
+                and node.value.id == '_INSERT_SQL'
+                and isinstance(node.slice, ast.Constant)):
+            generated.add(node.slice.value)
+        if isinstance(node, ast.Constant) and isinstance(node.value, str):
+            m = re.search(r'INSERT (?:OR REPLACE )?INTO (\w+)', node.value, re.I)
+            if m:
+                literal.add(m.group(1))
+
+    undeclared = sorted((generated | literal) - set(pd.WRITE_SURFACES))
+    assert not undeclared, (
+        f'these tables are written and have no WRITE_SURFACES entry: {undeclared}')
+    assert len(generated) >= 17, (
+        f'only {len(generated)} writers use the generated statement; the scan is broken or a '
+        f'writer went back to spelling its own SQL')
+    assert literal <= {'simulation_runs'}, (
+        f'these writers spell their own INSERT again: {sorted(literal)} -- the column list '
+        f'and the value tuple are two hand-kept lists the moment they do')
+
+
+def test_a_row_has_exactly_one_value_per_declared_column():
+    """The other half of the misalignment: a value tuple the wrong length.
+
+    Hand-written, the column string and the value tuple were kept parallel by eye, and a
+    column inserted in one and not the other shifts every value after it by one -- which
+    SQLite accepts whenever the types happen to line up.
+    """
+    row = pd._batch_row(7, pd.BatchStats(
+        run_id=7, batch_id=1, duration=1.0, num_tasks=2, total_items=3,
+        avg_concurrent_pickers=1.0, picking_pct=0.5, traveling_pct=0.5))
+    cols = pd.WRITE_SURFACES['batch_stats']
+    assert len(row) == len(cols)
+    assert row[cols.index('run_id')] == 7, 'run_id is the call argument'
+    assert row[cols.index('duration')] == 1.0
+    assert row[cols.index('is_outlier')] == 0, (
+        'is_outlier must reach SQLite as an int, not a bool left to the adapter')
 
 
 def test_the_optional_defaults_match_the_column_types():

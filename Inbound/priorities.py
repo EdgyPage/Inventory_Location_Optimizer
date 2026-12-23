@@ -47,6 +47,10 @@ arrival order, the same degenerate case that keeps `'fifo'` keys inert.
 """
 from __future__ import annotations
 
+from collections import deque
+
+from Warehouse.kernel import perf_probe as _perf
+
 
 class DockContext:
     """Everything a priority key may see, frozen once per drain.
@@ -56,7 +60,8 @@ class DockContext:
     reason, as `put_policy`.
     """
 
-    __slots__ = ('doors', 'free_doors', 'yard_depth', 'space', 'gain')
+    __slots__ = ('doors', 'free_doors', 'yard_depth', 'space', 'gain', 'gain_cache',
+                 'plan_trace', 'ranking')
 
     def __init__(self, doors: int, free_doors: int, yard_depth: int):
         self.doors = doors
@@ -73,6 +78,27 @@ class DockContext:
         # everywhere else — the seeded keys never read it, and a gain entry finding
         # None raises rather than quietly ranking as fifo.
         self.gain = None
+        # THE DRAIN'S SHARED GAIN CACHE — the scope object the evaluator's pure structures
+        # needed.  `yard_order` and `dock_order` both run under THIS ctx with no unloading
+        # between them, so every cache that is a pure function of (space, bundle) was being
+        # built twice per drain: the frozen tiers above all (`FrozenTier.__init__` sorts
+        # tens of thousands of bins per key).  A dict here is built once per drain, read by
+        # both rankings, and dies with the drain, so nothing can go stale across drains.
+        #
+        # NEVER the greedy's own state.  `taken` and `unseated` stay per-evaluator: carried
+        # from the yard ranking into the dock ranking they would start it with the yard's
+        # virtual placements consumed, which is not a tie-break but a different price on
+        # every candidate.  Two drain-frozen rankings; neither may see the other's virtual
+        # state.  `Inbound.gain._Evaluator._SHARED_CACHES` names exactly what rides here.
+        self.gain_cache = None
+        # THE PLAN TRACE SINK (`.scratch/inbound-throughput/` 03): a list the gain entries
+        # append one record per plan to, set at ctx-freeze only in a probe cell whose
+        # inbound record asks for it, and only on the batches its cadence picks.  None --
+        # the production value -- and the entries record nothing and compute nothing
+        # extra.  `ranking` names which of the drain's two rankings ('yard' or 'dock') is
+        # running, for the record only; set only when the sink is.
+        self.plan_trace = None
+        self.ranking = None
 
 
 def _fifo_trailer(trailer, ctx) -> float:
@@ -125,10 +151,15 @@ def ordering(fn):
     return fn
 
 
-GLOBAL_POLICIES: dict = {'fifo': _fifo_trailer}
+#: `GLOBAL_POLICIES` lived here until 2026-09-16, holding one entry.  It was a seam with a
+#: single adapter: the standing yard REPLACED the global decision rather than deferring it
+#: (`YardTransit` hardcodes 'fifo' and its docstring says this registry is unread there),
+#: so no second entry could ever arrive.  v1's `TrailerTransit` now calls `_fifo_trailer`
+#: directly.  `LOCAL_POLICIES` is also single-entry and is KEPT: the order items come off
+#: one trailer is a plausible future axis, and unlike the global one it was never replaced.
 LOCAL_POLICIES: dict = {'fifo': _fifo_pallet}
-#: The standing yard's split of the global decision (see the module docstring).  ADDITIVE:
-#: nothing here changes what GLOBAL_POLICIES means to the v1 path.  The space-aware arms
+#: The standing yard's split of the global decision (see the module docstring).  The
+#: space-aware arms
 #: land here as entries — pure keys or `@ordering` functions alike — not as rewiring:
 #: `lifo` is seeded below; the gain family (`gain_myopic` / `gain_forecast` /
 #: `gain_gated` / `futuresight`) registers itself from `Inbound/gain.py` at package
@@ -136,11 +167,39 @@ LOCAL_POLICIES: dict = {'fifo': _fifo_pallet}
 YARD_POLICIES: dict = {'fifo': _fifo_standing, 'lifo': _lifo_standing}
 DOCK_POLICIES: dict = {'fifo': _fifo_standing, 'lifo': _lifo_standing}
 
+#: WHAT EACH POLICY READS OFF THE FROZEN `SpaceView`, by field name — the half of the
+#: join that lives with the POLICIES.  `Inbound/site_space.py` owns the other half (which
+#: fields a COUPLED composition actually carries) and `uncomposable_policies` puts the two
+#: together; a campaign axis is checked against that one predicate rather than against a
+#: remembered list of bad policy names.
+#:
+#: It exists because two honest files disagreed in silence: `phase2_inbound_axis()` named
+#: ten cells, the composer declined two of them, and nothing joined them — so the campaign
+#: carried two dead cells from the day site-dock closed until a probe run burned its freeze
+#: and failed 24 units on them (inbound-optimization 31).  A policy that reads a structure
+#: the composed view does not carry is not a spelling mistake the registries can catch:
+#: both names resolve, and the run dies at its first drain.
+#:
+#: Registered BESIDE the entry, never inferred: the gain family adds its own rows from
+#: `Inbound/gain.py` exactly as it adds its ordering functions.  An empty set is a real
+#: answer (`fifo`/`lifo` rank trailers by their own arrival stamps and never open the
+#: view); a MISSING row is not, and `Tests/unit/test_campaign_cells_can_run.py` refuses one
+#: so a new policy has to state its reads rather than defaulting to "none" in silence.
+POLICY_VIEW_NEEDS: dict = {'fifo': frozenset(), 'lifo': frozenset()}
 
-def global_key(policy: str):
-    if policy not in GLOBAL_POLICIES:
-        raise KeyError(f'unknown global priority {policy!r}; known: {sorted(GLOBAL_POLICIES)}')
-    return GLOBAL_POLICIES[policy]
+
+def view_needs(policy: str) -> frozenset:
+    """The `SpaceView` fields `policy` reads — KeyError if it never declared any.
+
+    Loud like `yard_key`, and for the same reason: an undeclared policy answering
+    "reads nothing" would pass every composability gate by default.
+    """
+    if policy not in POLICY_VIEW_NEEDS:
+        raise KeyError(f'policy {policy!r} declares no SpaceView needs; known: '
+                       f'{sorted(POLICY_VIEW_NEEDS)}. Register its reads beside its '
+                       f'entry (POLICY_VIEW_NEEDS) — a missing row would pass the '
+                       f'coupled-composability gate by defaulting to "reads nothing"')
+    return POLICY_VIEW_NEEDS[policy]
 
 
 def local_key(policy: str):
@@ -161,19 +220,32 @@ def dock_key(policy: str):
     return DOCK_POLICIES[policy]
 
 
-def bounded_order(candidates: list, entry, ctx, bound: int | None) -> list:
+def bounded_order(candidates: list, entry, ctx, bound: int | None, *,
+                  lazy: bool = False):
     """The entry's order, bounded.  A KEY entry: repeatedly take the best-keyed of the
     `bound` longest-waiting remaining candidates (arrival order = input order) — stable
     on key ties, like the put drain.  An `@ordering` entry: bound FIRST, then order —
     one call, on a copy of the `bound` longest-waiting candidates, the remainder
     following in arrival order.  None = the entry's order stands unbounded, either
-    kind."""
+    kind.
+
+    `lazy=True` (the yard's pull queue, `YardTransit.yard_ranking`) asks an ordering entry
+    that declares `LAZY` for its order as a generator and returns a `LazyRanking` over it:
+    the same order, computed only as far as it is pulled.  Every other case -- a key
+    entry, an entry without `LAZY`, an entry that answered with a list anyway (a traced
+    drain) -- returns the list this function always returned."""
     if not candidates:
         return []
     if getattr(entry, 'ORDERING', False):
         cut = len(candidates) if bound is None else max(1, bound)
         window, rest = candidates[:cut], candidates[cut:]
-        out = list(entry(list(window), ctx))
+        if lazy and getattr(entry, 'LAZY', False):
+            got = entry(list(window), ctx, lazy=True)
+            if not isinstance(got, list):
+                return LazyRanking(got, window, rest, getattr(entry, '__name__', repr(entry)))
+            out = got
+        else:
+            out = list(entry(list(window), ctx))
         if sorted(map(id, out)) != sorted(map(id, window)):
             name = getattr(entry, '__name__', repr(entry))
             detail = (f'returned {len(out)} of {len(window)}'
@@ -193,3 +265,71 @@ def bounded_order(candidates: list, entry, ctx, bound: int | None) -> list:
         best = max(range(len(window)), key=lambda i: (entry(window[i], ctx), -i))
         out.append(remaining.pop(best))
     return out
+
+
+def _not_a_permutation(name: str, detail: str) -> ValueError:
+    return ValueError(
+        f'ordering entry {name!r} must return a permutation of its candidates '
+        f'({detail}) — a dropped trailer stands in the yard forever and a '
+        f'duplicated one stages twice, neither with an error')
+
+
+class LazyRanking:
+    """A drain's YARD ranking as a pull queue: `bounded_order`'s order for a lazy
+    ordering entry, computed one trailer per `popleft()` (`.scratch/inbound-fullscale-perf/`
+    O1).  The surface is the deque the drain always consumed (`popleft`, `len`, truth):
+    `len` is how many trailers are still to come -- known without pricing any of them.
+
+    THE PERMUTATION CHECK MOVES TO THE PULL.  `bounded_order` checked the whole order at
+    once; a queue that is never drained to the end cannot, so each pull is checked
+    instead -- the trailer must be one of the window's and not one already pulled -- and
+    the completeness half runs the moment the window is exhausted (the generator must then
+    stop, having yielded exactly the window).  A drain that stops early has pulled a prefix
+    of a permutation, which is all it ever consumed of one.
+
+    Each pull's seconds are the yard plan's (`inb_yplan`): that is where the rounds are
+    now priced.  The window's remainder (`rest`, past the bound) follows in arrival order,
+    as it always did."""
+
+    __slots__ = ('_it', '_window', '_seen', '_in_window', '_rest', '_left', '_name')
+
+    def __init__(self, it, window: list, rest: list, name: str):
+        self._it = iter(it)
+        self._window = {id(t) for t in window}
+        self._seen: set = set()
+        self._in_window = len(window)
+        self._rest = deque(rest)
+        self._left = len(window) + len(rest)
+        self._name = name
+
+    def __len__(self) -> int:
+        return self._left
+
+    def __bool__(self) -> bool:
+        return self._left > 0
+
+    def popleft(self):
+        if self._left <= 0:
+            raise IndexError('pop from an exhausted yard ranking')
+        if self._in_window:
+            _t = _perf.now()
+            try:
+                t = next(self._it, None)
+                if t is None:
+                    raise _not_a_permutation(
+                        self._name, f'stopped after {len(self._seen)} of '
+                                    f'{len(self._window)}')
+                if id(t) not in self._window or id(t) in self._seen:
+                    raise _not_a_permutation(
+                        self._name, 'a duplicated or foreign object stands in')
+                self._seen.add(id(t))
+                self._in_window -= 1
+                if not self._in_window and next(self._it, None) is not None:
+                    raise _not_a_permutation(
+                        self._name, f'more than the {len(self._window)} handed in')
+            finally:
+                _perf.add('inb_yplan', _perf.now() - _t)
+        else:
+            t = self._rest.popleft()
+        self._left -= 1
+        return t

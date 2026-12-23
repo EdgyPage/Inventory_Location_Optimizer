@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import logging
 import os
+import sqlite3
 
 from Schema import compat as _compat
 from Schema import identity as _identity
@@ -94,6 +95,26 @@ REQUIRES = _compat.Requires(
     })
 
 
+def _column_evidence(con) -> tuple:
+    """Capabilities this file proves by CARRYING A COLUMN rather than by holding rows.
+
+    The row probe cannot settle these. `batch_stats` is in every vetted shape and every run
+    writes rows into it, so `has_rows` answers True on a vintage that has neither placement
+    -score column — and the evaluation would then render a run's missing measurement as
+    zeros, which is the one outcome the era gate exists to prevent. `Capability(table=None)`
+    is the registry's idiom for evidence the probe cannot reach; this is the caller side of
+    it, which is why the column list lives beside the DDL and not here.
+    """
+    from Optimization.persistence.Picking_Data import (
+        BATCH_PLACEMENT_SCORE_COLS, CAP_PLACEMENT_SCORE)
+    try:
+        have = {r[1] for r in con.execute('PRAGMA table_info(batch_stats)')}
+    except sqlite3.Error:
+        return ()
+    return ((CAP_PLACEMENT_SCORE,)
+            if set(BATCH_PLACEMENT_SCORE_COLS) <= have else ())
+
+
 def _probe_capabilities(strategies, log: logging.Logger) -> frozenset:
     """Which optional sources EVERY arm of this context can actually answer from.
 
@@ -124,7 +145,8 @@ def _probe_capabilities(strategies, log: logging.Logger) -> frozenset:
         con = _connect.read_only(path, immutable=True)
         try:
             per_arm.append(_capability.probe(con, SIM_CAPABILITIES.values(),
-                                             run_id=s.get('run_id')))
+                                             run_id=s.get('run_id'),
+                                             extra=_column_evidence(con)))
         finally:
             con.close()
     have = frozenset.intersection(*per_arm) if per_arm else frozenset()
@@ -200,15 +222,12 @@ class EvalContext:
                      f'({self.strategies[0]["key"]!r})')
         self._by_key    = {s['key']: s for s in self.strategies}
 
-        self._bcache: dict = {}
-        self._tcache: dict = {}
-        self._ycache: dict = {}     # per-trailer yard frames
-        self._dcache: dict = {}     # per-drain yard frames
-        self._mcache: dict = {}     # per-batch demand-service frames
-        self._ccache: dict = {}     # raw carryover rows (the equilibrium check's flows)
-        self._ficache: dict = {}    # raw free_index rows (the rework clause's per-bucket depth)
-        self._wcache: dict = {}     # per-batch production-labour frames
-        self._scache: dict = {}     # per-day drain-or-cap ledger frames
+        # ONE frame cache, {kind: {key: frame}}, owned by `requests.frame`.  These were
+        # nine separate private dicts that `core/requests.py` reached into BY NAME from
+        # another module, so a kind whose dict was forgotten raised `AttributeError`
+        # instead of denying -- which is how three yard evaluations rendered nothing on
+        # the first coupled run while the [access] summary reported a grant.
+        self._frames: dict = {}
         self._expect = None         # staffing expectations, resolved once (False = none)
         self._series = None
         self._breakdown = None
@@ -504,9 +523,9 @@ class SiteContext(EvalContext):
                                             where=f'{self.name}/site')
         self._by_key    = {s['key']: s for s in self.strategies}
 
-        self._bcache: dict = {}
-        self._ycache: dict = {}
-        self._dcache: dict = {}
+        # The same single cache the base declares.  It used to be three of the nine, and
+        # the six it omitted were the AttributeError above.
+        self._frames: dict = {}
         self._expect = None
         self._fee_days = None
         self._caps = None
@@ -541,11 +560,9 @@ class SiteContext(EvalContext):
         """
         return _requests.site_batch_frame(self, key)
 
-    def yard_df(self, key):
-        return _requests.yard_frame(self, key)
-
-    def drain_df(self, key):
-        return _requests.drain_frame(self, key)
+    # `yard_df` and `drain_df` are NOT overridden here: they were, identically to the
+    # base, which only looked meaningful while each kind had its own cache dict to
+    # declare.  `batch_df` above is the one override that differs.
 
     def leaf_batch_df(self, key, channel):
         """ONE leaf's batch frame inside a site — the per-channel SHARE, never the site's.
@@ -554,12 +571,13 @@ class SiteContext(EvalContext):
         `a-right-site-total-hides-two-wrong-shares`: put-away's site load was 0.9% exact
         while both per-channel bands failed in opposite directions).  Not memoised: it is
         read once per arm pair per render, and a second cache keyed by `(key, channel)`
-        beside `_bcache` is a second thing to invalidate.
+        beside the shared frame cache is a second thing to invalidate.
         """
         for lf in self._by_key[key]['leaves']:
             if lf.get('channel') == channel:
-                return _requests._bdf(_requests.load_batch_stats(lf['db_path'],
-                                                                 lf['run_id']))
+                return _requests._bdf(_requests.pick_stage(
+                    _requests.load_batch_stats(lf['db_path'], lf['run_id']),
+                    lf.get('fill_batches')))
         raise KeyError(f'{key} has no {channel!r} leaf '
                        f'({[lf.get("channel") for lf in self._by_key[key]["leaves"]]})')
 

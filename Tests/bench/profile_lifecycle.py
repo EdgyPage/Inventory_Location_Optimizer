@@ -48,7 +48,7 @@ import numpy as np
 from Warehouse.catalog.Affinity_Store import AffinityStore
 from Warehouse.layout.Aisle_Storage import Aisle
 from Warehouse.catalog.Inventory_Builder import Inventory
-from Warehouse.inventory.Inventory_Management import Inventory_Manager, LoadParams, Placement
+from Warehouse.inventory.Inventory_Management import Inventory_Manager, Placement
 from Warehouse.placement.Assignment_Functions import (
     build_cluster_minimizing_assignment_fn,
     build_cluster_maximizing_assignment_fn,
@@ -72,7 +72,7 @@ _HANDLINGS = ['conveyable', 'non-conveyable']
 # ── monkey-patch infrastructure ───────────────────────────────────────────────
 
 # Every AffinityStore method we want to time individually
-_AFF_METHODS = ('delta_lift_idxs', 'delta_lift', 'sum_lift', 'load_for_skus')
+_AFF_METHODS = ('delta_lift_idxs', 'sum_lift', 'load_for_skus')
 
 
 def _install_timers() -> tuple[dict[str, list], dict]:
@@ -210,7 +210,6 @@ def _build_assets(
         cart_swap_coef   = 10.0,
     )
     wp          = WorkloadParams.from_pick_config(pick_cfg)
-    load_params = LoadParams(lambda_=1.0, k=1.0, gamma=1.5)
 
     print('  Building affinity store...', end='', flush=True)
     t0 = time.perf_counter()
@@ -234,7 +233,7 @@ def _build_assets(
             # the cluster fn bound to mgr._aisle_index.  This profiles the ACTUAL
             # production placement path (cmin/cmax) instead of the load_* fns that the
             # comparison pipeline never runs.
-            mgr.init_lift_state(aff)              # scan placed bins for aisle state
+            mgr.init_placement_state(aff)              # scan placed bins for aisle state
             mgr.init_demand_state(inventory)     # per-aisle demand sums (cluster reads/commits)
             mgr.init_travel_costs(wp)            # precompute _D + per-aisle sorted index
             freq_by_sku = {c.sku: c.demand.relative_frequency    for c in sampled}

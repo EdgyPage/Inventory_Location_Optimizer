@@ -51,6 +51,26 @@ SIM_DB_SEMANTICS: dict = {
                                   note='per-ARM axis: two arms’ stamps are not comparable'),
         'batch_end_time':     Col(STAMP, 's', 'arm', clock=SIM),
         'sigma_fd':           Col(SCORE, 's-weighted', 'batch'),
+        'pick_owed_s':        Col(SCORE, 's', 'batch',
+                                  note='pick seconds the PLANNED demand owes this '
+                                       'placement; read with unservable_weight, never '
+                                       'alone -- an absent SKU costs it nothing'),
+        'unservable_weight':  Col(SCORE, 'lines', 'batch',
+                                  note='planned demand pick_owed_s declined to price '
+                                       '(no shelf stock); non-zero means the score was '
+                                       'decided by availability, not placement'),
+        'pick_owed_exact_s':  Col(SCORE, 's', 'batch',
+                                  null_means='this batch took no check -- it is not a '
+                                             'keyframe batch, or the run predates the '
+                                             'column, or it carried no derived staffing '
+                                             'block for the expectation to read. NOT a '
+                                             'placement that owes nothing, which is the '
+                                             'best score the column can take',
+                                  note='the closed form re-taken over this placement, on '
+                                       'KEYFRAME BATCHES ONLY (NULL elsewhere) and in '
+                                       'seconds PER UNIT -- a different model at a '
+                                       'different grain, for rank agreement, never to be '
+                                       'compared with pick_owed_s as a value'),
         'reload_moves':       Col(COUNT, 'moves', 'batch'),
         'reorder_placements': Col(COUNT, 'units', 'batch', account=PACKS,
                                   note='storage units placed, not merchandise'),
@@ -220,9 +240,6 @@ SIM_DB_SEMANTICS: dict = {
         'n_bins':        Col(LEVEL, 'bins', 'batch'),
         'demand_sum':    Col(FLOW, 'items', 'batch', account=PIECES,
                              note='this batch’s demand routed to the aisle'),
-        'lift_sum':      Col(SCORE, 's-weighted', 'batch',
-                             note='digest-stored float; summation order is locked'),
-        'pick_load_sum': Col(FLOW, 'items', 'batch', account=PIECES),
     },
     'bin_eviction': {
         'run_id':   _KEY,

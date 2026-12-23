@@ -14,7 +14,7 @@
 <h1><span class="kind kind-function">function</span> <code>build_cluster_map_placement</code></h1>
 <p class="meta">layer <span class="chip">wh_placement</span> · file <a href="../files/nWarehouse_placement_Assignment_Functions_py.html"><code>Warehouse/placement/Assignment_Functions.py</code></a></p>
 <div class="badges"><span class="badge crosslayer">cross-layer</span></div>
-<pre class="sig"><code>def build_cluster_map_placement(mgr, affinity, wp, aisle_sku_sets, aisle_idx_sets, aisle_demand_sum, aisle_member_pos, freq_by_idx, freq_by_sku, qty_by_sku, beta=1.0, *, capped) -&gt; Placement</code></pre>
+<pre class="sig"><code>def build_cluster_map_placement(mgr, affinity, wp, ledger, freq_by_idx, freq_by_sku, qty_by_sku, beta=1.0, *, capped) -&gt; Placement</code></pre>
 <section class="doc">One Placement (ranked place_wave + per-unit place_one) for cluster_map (capped=False)
 or cluster_map_rank (capped=True).  Reads mgr._bin_pref / mgr._map_target at call time, so
 build_optimal_map must have run (wired in strategies._build_cluster_map[_rank]).</section>

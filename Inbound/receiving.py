@@ -27,6 +27,19 @@ leaves and reaches each one through exactly three public ports:
 Everything else a drain touches is the coordinator's own: the `Dock`, the `YardTransit`,
 the ctx freeze, the door fill, the unload and the handoff ORDER.
 
+`receive` is the composition of those, and each step is a method rather than a comment
+banner inside one — the order is the design, so it is worth being able to read the order
+on its own:
+
+    _check_drain        the three refusals: no leaf, a partial site drain, the wrong day
+    _drain_epoch        ONE DRAIN IS ONE INSTANT -- the site epoch every decision reads
+    _plan_arrivals      STEP 1  plans-at-arrival, per contiguous lot, by the lot's owner
+    _fill_doors         STEP 2  the door fill (NOT budget-gated) + the frozen dock ranking
+    _unload_merged      STEP 3  the pooled gang -- v1's physics, the lockstep pin
+    _unload_split       STEP 3  the dealt door teams -- the standing model's own physics
+    _hand_off           STEP 4  the canonical handoff + the per-unit ledger flip
+    _count_remainders   what the whistle cost, in storage units, counted once
+
 HOW A MIXED TRAILER FINDS ITS WAY HOME — two routes, because they answer two different
 questions:
 
@@ -61,8 +74,7 @@ an event-driven cadence is out of scope, inherited.
 """
 from __future__ import annotations
 
-from collections import deque
-
+from Warehouse.kernel import perf_probe as _perf
 from Warehouse.kernel.allocation import partition
 from Warehouse.kernel.regime import REGIMES, regime_of
 
@@ -98,9 +110,23 @@ _EPOCH_TOL: float = 1e-6
 
 #: How far the leaves' own accrued receiving seconds may sit from the dock's, and still be
 #: the same labour.  The two sums are the same `dur` values added in different orders, so
-#: the gap is float re-association over one batch and nothing else; a real leak is a whole
-#: unload (seconds, not nanoseconds).  Floats compare with a tolerance (CLAUDE.md section 2).
+#: the gap is float re-association and nothing else; a real leak is a whole unload (seconds,
+#: not nanoseconds).  Floats compare with a tolerance (CLAUDE.md section 2).
+#:
+#: RELATIVE past the absolute floor.  The per-leaf side is a difference of CUMULATIVE totals
+#: (`receiving_seconds` now minus at the last close), and re-association error grows with the
+#: magnitude summed: a 400k site at 2.2x the declared demand charges ~1.1 million dock seconds
+#: a day, and an absolute 1e-6 raised there on a 2.1e-6 s gap -- about 2 parts in 10^12 --
+#: killing a unit on day 33 of an otherwise healthy run (S16b, 2026-09-23).
 _SECONDS_TOL: float = 1e-6
+_SECONDS_RTOL: float = 1e-9
+
+
+def _seconds_agree(a: float, b: float) -> bool:
+    """True when two sums of the same unload seconds are the same labour: within the absolute
+    floor, or within `_SECONDS_RTOL` of the larger.  A missing unload is seconds, far outside
+    either."""
+    return abs(a - b) <= max(_SECONDS_TOL, _SECONDS_RTOL * max(abs(a), abs(b)))
 
 SITE_PHASES: tuple = (
     ('leaf', '_tick_batch'),
@@ -401,7 +427,7 @@ class SiteReceiving:
                     f'part of the other receiving, which is the site total wearing one '
                     f'channel name')
         got_s = sum(s['seconds'] for s in shares.values())
-        if abs(got_s - seconds) > _SECONDS_TOL:
+        if not _seconds_agree(got_s, seconds):
             raise RuntimeError(
                 f'the site dock charged {seconds!r} s in site day {self._open} and its '
                 f'leaves accrued {got_s!r} s; the per-leaf seconds come from each leaf own '
@@ -687,6 +713,105 @@ class SiteReceiving:
         """
         dock, transit = self.dock, self.transit
         leaves = tuple(leaves)
+        self._check_drain(leaves, deadline)
+        epoch = self._drain_epoch(leaves)
+        source = getattr(transit, 'SOURCE', 'reorder')
+        _t = _perf.now()
+        ctx = transit.freeze_ctx()
+        # CTX-FREEZE IS VIEW-FREEZE: one space projection per drain serves every decision
+        # in it (no per-decision rescans).  `ctx.space` is the named-view arrival point
+        # the priority seams reserved; every seeded 'fifo' key ignores it, so with both
+        # policies 'fifo' the view is pure data -- neutrality rides the degenerate
+        # lockstep (test_space_timeline).
+        #
+        # THE FREEZE STAYS THE LEAF'S AND THE COMPOSITION IS THE SITE'S.  `freeze` keeps
+        # its single-manager signature and its purity pin; `compose_site_view` is a pure
+        # function over already-frozen data, and it is reached through here TODAY with one
+        # contribution -- which it returns BY IDENTITY, so this line is what it always was.
+        # With two leaves it becomes two contributions, each tagged with its channel, and
+        # the tag is what partitions `empties` so a mixed trailer's store units rank
+        # against store bins ("Design the site space view").
+        views = self._freeze_views(leaves, epoch)
+        if views:
+            ctx.space = compose_site_view(views)
+        _perf.add('inb_freeze', _perf.now() - _t)
+        _perf.count('inb_drains')
+        _perf.count('yard_T_sum', ctx.yard_depth)
+        _perf.high('yard_T_max', ctx.yard_depth)
+
+        # THE OWNER ROUTE FOR STEP 1, and ONE threshold decides it.  The site is "real"
+        # from the SECOND leaf -- the same fact `bind` stamps `site_scoped` on and
+        # `_freeze_views` tags its contributions on -- so a coordinator serving at most one
+        # leaf keeps the historical behaviour: the single leaf the drain was handed packs
+        # everything and takes everything.  Keyed on the LEAVES SERVED and not on whether
+        # the owner dict happens to be populated, because "I bound one leaf to get the site
+        # clock" does not mean "route me as a site", and three spellings of the same
+        # threshold in one file is three things to keep in step.
+        _solo = leaves[0] if len(self._leaves) <= 1 else None
+
+        _t = _perf.now()
+        self._plan_arrivals(dock, transit, ctx, epoch, source, _solo)
+        _perf.add('inb_pack', _perf.now() - _t)
+        work_order, yard_next = self._fill_doors(transit, ctx, epoch)
+        _yard_left0 = len(yard_next)
+        # 3. the unload, per the allocation mode.  The DOOR-TEAM CAP is trailer physics
+        #    (at most `cap` receivers can support one trailer's unload and pack at once),
+        #    so it is read here once and applies in BOTH modes; None is today's uncapped
+        #    dealing, byte-identically.  Only the standing transit carries it -- the v1
+        #    path never reaches this method and never reads the knob.
+        cap = getattr(transit, 'door_team', None)
+        # The unload's own seconds, NET of any yard ranking done inside it (the 'asap'
+        # fill re-ranks at every plug, and `transit.yard_order` charges that to inb_yplan).
+        _t, _y0 = _perf.now(), _perf.span('inb_yplan')
+        if getattr(transit, 'door_fill', 'drain') == 'asap':
+            # Doors plugged the instant they free or a trailer arrives, re-ranked at every
+            # plug (`_unload_split_asap`).  The yard transit refuses 'asap' with 'merged'.
+            done = self._unload_split_asap(dock, transit, deadline, epoch, work_order,
+                                           ctx, cap, source, _solo)
+        elif getattr(transit, 'allocation', 'merged') == 'split':
+            done = self._unload_split(dock, transit, deadline, epoch,
+                                      work_order, yard_next, cap)
+        else:
+            done = self._unload_merged(dock, transit, deadline, epoch,
+                                       work_order, yard_next, cap)
+
+        _perf.add('inb_unload', (_perf.now() - _t) - (_perf.span('inb_yplan') - _y0))
+        # Refills taken off the drain-frozen yard ranking during the unload (the ranking's
+        # consumed depth is the initial stagings, counted in `_fill_doors`, plus these).
+        _perf.count('yard_pulls', _yard_left0 - len(yard_next))
+        _t = _perf.now()
+        self._hand_off(dock, done, _solo)
+        left = self._count_remainders(transit, dock, deadline, _solo)
+        _perf.add('inb_handoff', _perf.now() - _t)
+        # THE DRAIN'S ROW.  Two pairs, and they answer two different questions.  The START
+        # pair is CONTENTION — standing trailers against free doors at freeze, which is
+        # what "did the yard bind" means before anything was served.  The END pair is the
+        # BINDING CUT — trailers this drain never reached and units it left on a door.
+        # Both are LEVELS: they are re-measured every drain and summing either across
+        # drains restates the same standing trailers once per batch (the `recv_cut` scar).
+        # `left` is computed above the whistle test, not inside it: a drain that ran out of
+        # WORK leaves the same remainder as one that ran out of DAY, and only one of those
+        # is a cut — the level says what was standing either way.
+        row = (ctx.yard_depth, ctx.free_doors, transit.yard_depth, left)
+        if _solo is not None:
+            return row
+        # SITE-SCOPED, so no leaf is handed it.  Same threshold as the routing above, for
+        # the same reason: a row parked here while the caller still expected one back is a
+        # yard row nothing ever writes.  See `drain_site_rows`.
+        self.site_rows.append(row)
+        return None
+
+
+    # ── the drain, step by step ───────────────────────────────────────────────────
+
+    def _check_drain(self, leaves, deadline: float | None) -> None:
+        """THE THREE REFUSALS: no leaf, a partial site drain, and the wrong day.
+
+        Together they are one rule -- a drain of the site dock names every leaf the
+        coordinator serves, at the day its clocks are running on -- stated from the three
+        sides it can be broken from.  Hoisted out of `receive` so the four steps below
+        read as the four steps; nothing here is reordered or relaxed.
+        """
         if not leaves:
             raise ValueError('a drain with no leaf has nobody to pack for and nobody to '
                              'hand merchandise to')
@@ -716,12 +841,23 @@ class SiteReceiving:
                 f'the site dock drained against a deadline of {deadline!r} but site day '
                 f'{self._open} has {self._deadline!r} left; one crew on one dock works one '
                 f'day, and the base its rows are stamped from is that day start')
-        # ONE DRAIN IS ONE INSTANT.  The yard's calendar is the SITE's, so a drain stamped
-        # with two epochs would be two arrival calendars over one set of doors.  Checked
-        # rather than picked from the first leaf: the two leaves' pick crews genuinely
-        # release at different instants inside one site day, and it is the DRIVER's job to
-        # hand the site epoch down -- silently taking leaf[0]'s would make that a detail
-        # nobody could see was wrong.
+
+    def _drain_epoch(self, leaves) -> float:
+        """ONE DRAIN IS ONE INSTANT: the site epoch every decision in this drain reads.
+
+        Returns the leaves' shared `_now_s`, or 0.0 when none of them carries one.
+
+        The yard's calendar is the SITE's, so a drain stamped with two epochs would be two
+        arrival calendars over one set of doors.  CHECKED rather than picked from the first
+        leaf: the two leaves' pick crews genuinely release at different instants inside one
+        site day, and it is the DRIVER's job to hand the site epoch down -- silently taking
+        leaf[0]'s would make that a detail nobody could see was wrong.
+
+        The two refusals below are the same rule from both sides.  A leaf carrying no epoch
+        beside one that does is not "the same instant as the others", it is a leaf the driver
+        forgot; and two leaves whose epochs differ by more than `_EPOCH_TOL` would rank the
+        same yard against two different "now"s.
+        """
         stamps = [lf._now_s for lf in leaves]
         if any(t is None for t in stamps) and any(t is not None for t in stamps):
             raise ValueError(
@@ -735,35 +871,15 @@ class SiteReceiving:
                 f'one dock drains at one instant, and two would rank the same yard against '
                 f'two different "now"s')
         epoch = _known[0] if _known else 0.0
-        source = getattr(transit, 'SOURCE', 'reorder')
-        ctx = transit.freeze_ctx()
-        # CTX-FREEZE IS VIEW-FREEZE: one space projection per drain serves every decision
-        # in it (no per-decision rescans).  `ctx.space` is the named-view arrival point
-        # the priority seams reserved; every seeded 'fifo' key ignores it, so with both
-        # policies 'fifo' the view is pure data -- neutrality rides the degenerate
-        # lockstep (test_space_timeline).
-        #
-        # THE FREEZE STAYS THE LEAF'S AND THE COMPOSITION IS THE SITE'S.  `freeze` keeps
-        # its single-manager signature and its purity pin; `compose_site_view` is a pure
-        # function over already-frozen data, and it is reached through here TODAY with one
-        # contribution -- which it returns BY IDENTITY, so this line is what it always was.
-        # With two leaves it becomes two contributions, each tagged with its channel, and
-        # the tag is what partitions `empties` so a mixed trailer's store units rank
-        # against store bins ("Design the site space view").
-        views = self._freeze_views(leaves, epoch)
-        if views:
-            ctx.space = compose_site_view(views)
+        return epoch
 
-        # THE OWNER ROUTE FOR STEP 1, and ONE threshold decides it.  The site is "real"
-        # from the SECOND leaf -- the same fact `bind` stamps `site_scoped` on and
-        # `_freeze_views` tags its contributions on -- so a coordinator serving at most one
-        # leaf keeps the historical behaviour: the single leaf the drain was handed packs
-        # everything and takes everything.  Keyed on the LEAVES SERVED and not on whether
-        # the owner dict happens to be populated, because "I bound one leaf to get the site
-        # clock" does not mean "route me as a site", and three spellings of the same
-        # threshold in one file is three things to keep in step.
-        _solo = leaves[0] if len(self._leaves) <= 1 else None
+    def _plan_arrivals(self, dock, transit, ctx, epoch: float, source: str, solo) -> None:
+        """STEP 1: PLANS-AT-ARRIVAL -- every trailer that joined the yard is packed NOW.
 
+        Stamps the units immediately, so a pallet that stands three batches in the yard is
+        three batches old when it finally reaches floor space.  The merchandise stays in
+        `_deferred_qty`: nothing is queued until a crew actually pulls it.
+        """
         # 1. plans-at-arrival (leaf-side: the transit can reach neither _originals nor
         #    the packer).  Stamped in yard order, so ages are monotone with arrival.
         #    Each lot is packed by ITS OWNER -- `_originals`, `inbound_split`, the packer
@@ -776,7 +892,7 @@ class SiteReceiving:
             items: list = []
             tplans: list = []
             for sku, qty in transit.planned_lots(trailer, ctx):
-                owner = _solo if _solo is not None else self._owner_of(sku)
+                owner = solo if solo is not None else self._owner_of(sku)
                 lot_plans, lot_items = owner.plan_lot(sku, qty, source)
                 tplans.extend(lot_plans)
                 items.extend(lot_items)
@@ -789,27 +905,33 @@ class SiteReceiving:
                 transit.discard(trailer, epoch)
         dock.note_arrivals(plans_new)
 
-        # 2. the door fill — NOT budget-gated (yard-jockey work, not crew labour).
-        yard_next = deque(transit.yard_order(ctx))
+    def _fill_doors(self, transit, ctx, epoch: float) -> tuple:
+        """STEP 2: THE DOOR FILL -- NOT budget-gated -- and the drain-frozen dock ranking.
+
+        Returns `(work_order, yard_next)`: the ranking the allocation and the handoff both
+        read, and the queue a freed door pulls its replacement from.
+        """
+        # 2. the door fill — NOT budget-gated (yard-jockey work, not crew labour).  A PULL
+        # QUEUE, not a list: a gain ranking prices only the trailers actually staged (the
+        # fill here plus the unload's refills), `transit.yard_ranking`.
+        yard_next = transit.yard_ranking(ctx)
         while transit.free_doors > 0 and yard_next:
             transit.stage(yard_next.popleft(), epoch)
+            _perf.count('yard_pulls')
         # The drain-frozen DOCK ranking, over everything now staged (carried remainders
         # and fresh stagings alike): the allocation preference and the handoff order.
         work_order = transit.dock_order(ctx)
 
-        # 3. the unload, per the allocation mode.  The DOOR-TEAM CAP is trailer physics
-        #    (at most `cap` receivers can support one trailer's unload and pack at once),
-        #    so it is read here once and applies in BOTH modes; None is today's uncapped
-        #    dealing, byte-identically.  Only the standing transit carries it -- the v1
-        #    path never reaches this method and never reads the knob.
-        cap = getattr(transit, 'door_team', None)
-        if getattr(transit, 'allocation', 'merged') == 'split':
-            done = self._unload_split(dock, transit, deadline, epoch,
-                                      work_order, yard_next, cap)
-        else:
-            done = self._unload_merged(dock, transit, deadline, epoch,
-                                       work_order, yard_next, cap)
+        return work_order, yard_next
 
+    def _hand_off(self, dock, done, solo) -> None:
+        """STEP 4: THE CANONICAL HANDOFF, with the per-unit ledger flip.
+
+        Whatever the crew allocation, unloaded units reach `_queue` in MERGED order --
+        trailers by dock rank, units by local rank -- never in labor-completion order.
+        That is the containment property: crew allocation moves labor stamps and makespans
+        ONLY, never placement physics.
+        """
         # 4. the canonical handoff, with the per-unit ledger flip.  `dock.seconds`
         #    accrues HERE, in canonical order, for both allocation modes: summed in
         #    charge order instead, split's float association differs from merged's by
@@ -834,8 +956,8 @@ class SiteReceiving:
         for trailer, recs in done:
             for item, t0, dur, w in recs:
                 unit = item.unit
-                if _solo is not None:
-                    taker, _ch = _solo, None
+                if solo is not None:
+                    taker, _ch = solo, None
                 else:
                     sku = unit.order.sku
                     taker, _ch = _takers.get(sku, (None, None))
@@ -860,6 +982,13 @@ class SiteReceiving:
                 if _ch is not None:
                     self._unloaded[_ch] = self._unloaded.get(_ch, 0) + 1
 
+    def _count_remainders(self, transit, dock, deadline: float | None, solo) -> int:
+        """What the whistle cost: the remainders standing on STAGED trailers, counted once.
+
+        Returns `left` in storage units.  Computed above the whistle test, not inside it: a
+        drain that ran out of WORK leaves the same remainder as one that ran out of DAY,
+        and only one of those is a cut -- the level says what was standing either way.
+        """
         # What the whistle cost: the remainders standing on STAGED trailers, in storage
         # units, counted once.  The yard is never cut — waiting there is calendar, the
         # fee proxy's domain, not a labour boundary's.
@@ -869,7 +998,7 @@ class SiteReceiving:
             if t.pending is None:
                 continue
             left += len(t.pending) - t.taken
-            if _solo is None:
+            if solo is None:
                 # A remainder is merchandise, so it has an owner exactly as an unloaded
                 # unit does.  Counted here rather than derived later: `pending` is consumed
                 # by the next drain, so this is the last instant the split is knowable.
@@ -881,23 +1010,7 @@ class SiteReceiving:
             for _c, _n in by_owner.items():
                 self._cut[_c] = self._cut.get(_c, 0) + _n
 
-        # THE DRAIN'S ROW.  Two pairs, and they answer two different questions.  The START
-        # pair is CONTENTION — standing trailers against free doors at freeze, which is
-        # what "did the yard bind" means before anything was served.  The END pair is the
-        # BINDING CUT — trailers this drain never reached and units it left on a door.
-        # Both are LEVELS: they are re-measured every drain and summing either across
-        # drains restates the same standing trailers once per batch (the `recv_cut` scar).
-        # `left` is computed above the whistle test, not inside it: a drain that ran out of
-        # WORK leaves the same remainder as one that ran out of DAY, and only one of those
-        # is a cut — the level says what was standing either way.
-        row = (ctx.yard_depth, ctx.free_doors, transit.yard_depth, left)
-        if _solo is not None:
-            return row
-        # SITE-SCOPED, so no leaf is handed it.  Same threshold as the routing above, for
-        # the same reason: a row parked here while the caller still expected one back is a
-        # yard row nothing ever writes.  See `drain_site_rows`.
-        self.site_rows.append(row)
-        return None
+        return left
 
     # ── the phase composition ─────────────────────────────────────────────────────
 
@@ -938,6 +1051,7 @@ class SiteReceiving:
                              'says the same thing one level down, and this is where the '
                              'first `leaves[0]` would otherwise raise an IndexError')
         triggered: dict = {}
+        _t = _perf.now()
         # PHASE-MAJOR from here down: every leaf runs a phase before any leaf runs the next.
         # See `SITE_PHASES` for why (leaf-major loading makes every trailer channel-pure).
         for leaf in leaves:
@@ -953,16 +1067,19 @@ class SiteReceiving:
             triggered[id(leaf)] = leaf._fire_reorders()
         for leaf in leaves:
             leaf._release_arrivals()
+        _perf.add('inb_pre', _perf.now() - _t)
         # SITE PHASE: ONE receive, for every leaf at once.  With one leaf the row comes back
         # and goes where it always went; with two it is site-scoped and `receive` parks it.
         row = self.receive(leaves, recv_deadline)
         if row is not None:
             leaves[0]._yard_drains.append(row)
+        _t = _perf.now()
         for leaf in leaves:
             if leaf.putaway_pool is None:
                 leaf.drain_putaway(put_deadline)
             else:
                 leaf.putaway_pool.drain(leaf, put_deadline)
+        _perf.add('put', _perf.now() - _t)
         return triggered
 
     # ── the unload modes: dock physics, and no leaf is reachable from either ───────
@@ -1013,6 +1130,152 @@ class SiteReceiving:
                 transit.stage(nxt, at)
                 done.append((nxt, []))
             idx += 1
+        return done
+
+    def _unload_split_asap(self, dock, transit, deadline, epoch, work_order, ctx, cap,
+                           source: str, solo):
+        """The 'split' door teams under door_fill 'asap' (the user's rule, 2026-09-23): a
+        door is plugged THE INSTANT it frees, or the instant a trailer arrives while it
+        stands free, and which trailer takes it is decided AT EVERY PLUG.
+
+        The drain's own `_unload_split` differs in exactly three places, and the loop below
+        is otherwise its rule for rule:
+
+          ARRIVALS ARE EVENTS.  A trailer whose lead elapses before the whistle is admitted
+          to the yard at its arrival instant (`YardTransit.admit`) and planned then, the same
+          plans-at-arrival step the drain opens with.  If a door is free it is plugged at
+          once.  The drain's own loop only sees the trailers standing at the drain.
+          EVERY PLUG RE-RANKS.  A freed or free door takes the top of `transit.yard_order`
+          over the trailers standing AT THAT INSTANT -- the drain's frozen `ctx` is the
+          ranking's input (the once-a-day yard update), the candidate set is live.
+          IDLE WORKERS WAIT, THEY DO NOT GO HOME.  A worker with nothing to work -- cut by
+          the door-team cap at the deal, or freed with no target -- joins an idle pool, and
+          a trailer plugged later in the shift is dealt from it (up to the cap).  A worker
+          dealt to a trailer never starts before the trailer reached its door
+          (`dock.hold_team_until`), which the drain's loop never needs because it only
+          stages at instants its teams are already at.
+
+        With no mid-shift arrival and a yard ranking that does not move between plugs (fifo
+        over a yard nobody joins), every plug picks what the frozen ranking's head would have,
+        which is the property the tests pin.  Returns `_unload_split`'s shape and order.
+        """
+        done: list = [(t, []) for t in work_order]
+        recs_of = {id(t): recs for t, recs in done}
+        alive: list = list(work_order)
+        teams: dict = {}
+        crew = list(range(dock.crew_size))
+        idle: list = []
+        if alive:
+            for trailer, team in zip(alive, partition(crew, len(alive))):
+                kept = team if cap is None else team[:cap]
+                teams[id(trailer)] = kept
+                idle.extend(team[len(kept):])
+        else:
+            idle = crew
+        limit = float('inf') if deadline is None else deadline
+
+        def plug(at_local: float):
+            """Stage the top-ranked standing trailer at `at_local`, if a door and a trailer
+            are both there.  Returns the trailer, or None."""
+            if transit.free_doors <= 0:
+                return None
+            # Only the head is staged, so only round one of a gain plan is priced.
+            ranked = transit.yard_ranking(ctx)
+            if not ranked:
+                return None
+            nxt = ranked.popleft()
+            transit.stage(nxt, epoch + at_local)
+            teams[id(nxt)] = []
+            alive.append(nxt)
+            recs: list = []
+            done.append((nxt, recs))
+            recs_of[id(nxt)] = recs
+            return nxt
+
+        def deal(target, workers: list, at_local: float) -> list:
+            """Give `target` up to its room from `workers`, held to `at_local`; return the
+            workers left over."""
+            room = (len(workers) if cap is None
+                    else max(0, cap - len(teams.get(id(target), ()))))
+            if room <= 0 or not workers:
+                return workers
+            given, rest = workers[:room], workers[room:]
+            dock.hold_team_until(given, at_local)
+            teams[id(target)].extend(given)
+            return rest
+
+        def admit_until(t_local: float) -> None:
+            """Land every trailer arriving by `t_local` (and before the whistle) in the yard,
+            planned at its own arrival.  A door frees when its last pack FINISHES, and a
+            trailer that arrived during that pack must be standing when the door is re-ranked."""
+            nonlocal idle
+            while True:
+                arr = transit.next_arrival()
+                if arr is None:
+                    return
+                t = arr[0] - epoch
+                if t > t_local or t >= limit:
+                    return
+                transit.admit(arr[1])
+                self._plan_arrivals(dock, transit, ctx, epoch + max(t, 0.0), source, solo)
+                nxt = plug(max(t, 0.0))
+                if nxt is not None:
+                    idle = deal(nxt, idle, max(t, 0.0))
+
+        while True:
+            best = None
+            best_ns = 0.0
+            for trailer in alive:
+                team = teams.get(id(trailer))
+                if not team or trailer.taken >= len(trailer.pending or []):
+                    continue
+                ns = dock.team_next_free(team)
+                if best is None or ns < best_ns:
+                    best, best_ns = trailer, ns
+            arrival = transit.next_arrival()
+            ta = None if arrival is None else arrival[0] - epoch
+            if ta is not None and ta < limit and (best is None or ta <= best_ns):
+                # AN ARRIVAL comes first: admit it, plan it, and plug a free door with
+                # whatever now ranks first (not necessarily the newcomer).
+                transit.admit(arrival[1])
+                self._plan_arrivals(dock, transit, ctx, epoch + max(ta, 0.0), source, solo)
+                nxt = plug(max(ta, 0.0))
+                if nxt is not None:
+                    idle = deal(nxt, idle, max(ta, 0.0))
+                continue
+            if best is None:
+                break                              # nothing workable, nothing arriving
+            if best_ns >= limit:
+                break                              # the START gate, as in `_unload_split`
+            item = best.pending[best.taken]
+            order = item.unit.order
+            dur = dock.unload_seconds(order.weight, order.volume(),
+                                      item.unit.quantity, unit=item.unit)
+            t0, w = dock.charge_team(teams[id(best)], dur)
+            recs_of[id(best)].append((item, t0, dur, w))
+            best.taken += 1
+            if best.taken < len(best.pending):
+                continue
+            at_local = t0 + dur
+            admit_until(at_local)                  # arrivals during the last pack stand now
+            transit.door_freed(best, epoch + at_local)
+            freed = teams.pop(id(best))
+            alive.remove(best)
+            nxt = plug(at_local)
+            live = [t for t in alive
+                    if t.pending is not None and t.taken < len(t.pending)]
+            pos = {id(t): i for i, t in enumerate(alive)}
+            targets = [t for t in live if not teams.get(id(t))]                 # (1)
+            if nxt is not None and nxt in live and nxt not in targets:          # (2)
+                targets.append(nxt)
+            targets.extend(sorted((t for t in live if t not in targets),        # (3)
+                                  key=lambda t: (len(teams.get(id(t), ())),
+                                                 pos[id(t)])))
+            for target in targets:
+                if not freed:
+                    break
+                freed = deal(target, freed, at_local)
+            idle.extend(freed)                     # nothing to work: wait, do not go home
         return done
 
     def _unload_split(self, dock, transit, deadline, epoch, work_order, yard_next,

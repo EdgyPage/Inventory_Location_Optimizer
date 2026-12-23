@@ -15,19 +15,26 @@ import time
 
 from Warehouse.layout.Aisle_Storage import Aisle
 from Warehouse.catalog.Affinity_Store import AffinityStore
-from Warehouse.generation.generate_inventory import load_inventory_from_db, save_inventory_to_db
-from Warehouse.inventory.Inventory_Management import LoadParams, Inventory_Manager
+# `load_run_inventory` is RE-EXPORTED: it lived here until 2026-09-19, and the worker
+# (`strategy_runner._build_arm`) imported it from here inside a function body -- which
+# dragged this module, and with it CONFIG, into every spawned worker, past an import-time
+# guard that could not see a function-body import.  It now lives beside the loader it
+# wraps, in a module that imports no CONFIG; the parent-side callers keep this name.
+from Warehouse.generation.generate_inventory import (   # noqa: F401 (re-export)
+    load_inventory_from_db, load_run_inventory, save_inventory_to_db,
+)
+from Warehouse.inventory.Inventory_Management import Inventory_Manager
 from Warehouse.layout.Aisle_Dimensions import uniform_aisle_bins
 from Warehouse.layout.Storage_Primitive import viable_storage_units as _vsu
 from Warehouse.layout.Warehouse_Builder import Warehouse_Builder
 from Warehouse.picking.Workload_Builder import BatchConfig
 
 from Optimization.config.sim_config import (
-    CONFIG, seed_world, _AISLE_W, _AISLE_H, _CATEGORIES, _HANDLINGS, store_fill,
+    CONFIG, seed_world, aisle_geometry, _CATEGORIES, _HANDLINGS, store_fill,
     staffing_spec, work_day_spec, inbound_lead_law,
 )
 
-_HERE = os.path.dirname(os.path.abspath(__file__))   # recovered_params.json lives here
+_HERE = os.path.dirname(os.path.abspath(__file__))
 
 
 def _target_fill(coverage: dict | None, typed: float) -> float:
@@ -39,25 +46,6 @@ def _target_fill(coverage: dict | None, typed: float) -> float:
     if derived and derived.get('section_fill') is not None:
         return float(derived['section_fill'])
     return float(typed)
-
-
-def load_run_inventory(path: str, limit: int | None = None):
-    """The ONE loader both the parent (`build_shared_assets`) and the workers
-    (`strategy_runner`) use for a run's inventory.
-
-    It is a thin pass-through today, and the reason it survives as a named seam is the reason
-    it stopped branching.  It used to CLEAR the `pipeline_qty` stamp on a flag-off load, so the
-    manager's `rp x lead / (lead + 1)` heuristic stood byte for byte whatever file was handed
-    in.  That guard existed because the era was the only regime that declared its own levels;
-    flag-off inherited the catalogue's authored ones and had to stay byte-identical with the
-    archive.  Since ADR-0002 there is ONE planner contract: every run declares its levels at
-    setup, in days, and stamps the lead pipeline that goes with them ("Field the floor",
-    decision 6).  Honouring the stamp in one mode and discarding it in the other would field a
-    level whose reorder point encodes a LINE while pricing its pipeline by a heuristic that
-    assumes the reorder point encodes lead-time demand -- the exact defect the stamp was
-    introduced to fix.  The era flag now decides only whether the clock cuts and caps.
-    """
-    return load_inventory_from_db(path, limit=limit)
 
 
 # ── shared asset loader ────────────────────────────────────────────────────────
@@ -72,12 +60,20 @@ def build_shared_assets(
     min_bins          : int | None = None,
     composition       : dict | None = None,
     regime_sizing     : dict | None = None,
-    keyframe_interval : int = CONFIG['global']['keyframe_interval'],
+    keyframe_interval : int | None = None,
     warehouse_db_path : str | None = None,
     frozen_inventory_db : str | None = None,
     coverage_record   : dict | None = None,
 ) -> dict:
     """Load inventory + affinity from DB and build warehouse A.
+
+    `keyframe_interval` None means the declared default, read at CALL time: the default
+    used to be `CONFIG['global']['keyframe_interval']` in the signature, a snapshot taken at
+    import that no CLI override could reach -- the same shape as the import-time fill
+    snapshot that once made a run misreport its own sizing in its warehouse DB, which
+    `sim_config`'s docstring forbids and `Tests/unit/test_run_shaping_params.py` still
+    watches this module for by name.  Every caller passes the value explicitly, which is
+    why the default never bit.
 
     Warehouse is sized so total bins ≥ N_SKUS × 1.1 (minimum replicas of the
     60-type layout satisfying that constraint).
@@ -96,6 +92,8 @@ def build_shared_assets(
     None on a path that samples is normal (the run derives its own), and on a path that does not
     means "the orders already carry a declaration", which is true of a frozen inventory.
     """
+    if keyframe_interval is None:
+        keyframe_interval = CONFIG['global']['keyframe_interval']
     _src_db = frozen_inventory_db or inventory_db
     log.info(f'  Loading inventory  : {_src_db}'
              + ('  (frozen)' if frozen_inventory_db else '')
@@ -127,12 +125,13 @@ def build_shared_assets(
         # the fragmentation") -- handed in by the coverage loop on a run, read back off the
         # run's record on a rebuild, derived from the frozen declaration on a what-if cell.
         # None is the typed fill for every bucket, byte for byte.
+        _aisle_w, _aisle_h = aisle_geometry()   # call time, so --aisle-* is visible
         return Inventory_Manager.plan_warehouse(
             inventory.orders,
             categories   = _CATEGORIES,
             handlings    = _HANDLINGS,
-            aisle_width  = _AISLE_W,
-            aisle_height = _AISLE_H,
+            aisle_width  = _aisle_w,
+            aisle_height = _aisle_h,
             target_fill  = store_fill(),
             min_bins     = min_bins,
             max_bins     = max_bins,
@@ -264,16 +263,6 @@ def build_shared_assets(
     log.info(f'  Affinity CSR ready : {n_aff_rows:,} entries  {mb:.0f} MB  '
              f'({time.perf_counter()-t0:.1f}s)')
 
-    param_path = os.path.join(_HERE, 'recovered_params.json')
-    if os.path.exists(param_path):
-        with open(param_path) as _pf:
-            p = json.load(_pf)
-        load_params = LoadParams(lambda_=p['lambda_'], k=1.0, gamma=p['gamma'])
-        log.info(f'  Params  λ={load_params.lambda_:.4f}  γ={load_params.gamma:.4f}')
-    else:
-        load_params = LoadParams(lambda_=1.1, k=1.0, gamma=1.5)
-        log.info('  recovered_params.json not found — using defaults (λ=1.1  γ=1.5)')
-
     # Shared batch_cfg for the store-only path (= the store channel, so store's batch shape).
     # The mixed path builds each channel's own BatchConfig from its Channel fractions.
     _store_batch = CONFIG['channels']['store']['batch']
@@ -327,14 +316,15 @@ def build_shared_assets(
         from Warehouse.layout.Aisle_Dimensions import (catalog_aisle_bins, FULFILLMENT_BIN_WIDTH,
                                       FF_TIER_HEIGHTS, FULFILLMENT_AISLE_HEIGHT)
         aisle_rows = []
+        _aisle_w, _aisle_h = aisle_geometry()
         for (h, cat, size, unit_type), cap_bins in plan.capacity.items():
             # Fulfillment buckets use the short-shelf catalog geometry (mirrors plan_warehouse._eff);
             # store buckets use the pallet/singleton geometry.
             if unit_type == 'fulfillment':
                 eff = catalog_aisle_bins(FULFILLMENT_BIN_WIDTH, FF_TIER_HEIGHTS[size],
-                                         _AISLE_W, FULFILLMENT_AISLE_HEIGHT)
+                                         _aisle_w, FULFILLMENT_AISLE_HEIGHT)
             else:
-                eff = uniform_aisle_bins(unit_type, size, _AISLE_W, _AISLE_H)
+                eff = uniform_aisle_bins(unit_type, size, _aisle_w, _aisle_h)
             rep = cap_bins // eff if eff else 0
             pcts = [0.0, 0.0, 0.0, 0.0]
             if unit_type == 'pallet' and size in _PCT_COL:
@@ -410,7 +400,6 @@ def build_shared_assets(
         aff_db             = affinity_db,
         affinity_store     = affinity_store,
         batch_cfg          = batch_cfg,
-        load_params        = load_params,
         warehouse_cfg      = warehouse_cfg,
         total_aisles       = total_aisles,
         total_bins         = total_bins,

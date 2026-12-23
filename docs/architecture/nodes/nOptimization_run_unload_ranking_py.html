@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Optimization.run_unload_ranking · ILO code map</title>
+<link rel="stylesheet" href="../assets/arch.css">
+</head><body>
+<header class="topbar">
+  <a class="title" href="../index.html">ILO code map</a>
+  <nav><a href="../explorer.html">Explorer</a> · <a href="../layers.html">Layers</a> · <a href="../catalog.html">Files</a> · <a href="../inefficiency.html">Inefficiency</a></nav>
+</header>
+<main>
+<article class="node" id="nOptimization_run_unload_ranking_py" data-id="Optimization/run_unload_ranking.py">
+<nav class="crumbs"><a href="../layers.html">optimization</a> <span class="sep">›</span> <span class="here"><code>Optimization/run_unload_ranking.py</code></span></nav>
+<h1><span class="kind kind-module">module</span> <code>Optimization.run_unload_ranking</code></h1>
+<p class="meta">layer <span class="chip">optimization</span> · file <a href="../files/nOptimization_run_unload_ranking_py.html"><code>Optimization/run_unload_ranking.py</code></a></p>
+
+<pre class="sig"><code>Optimization.run_unload_ranking</code></pre>
+<section class="doc">run_unload_ranking.py — phase 2&#x27;s hand-off: rank the UNLOADING policies of a finished
+phase-2 run and write the contract&#x27;s `unload_ranking_json` artifact at the run root.
+
+The twin of `run_restock_selection` (phase 1&#x27;s hand-off), one level up the funnel:
+
+  * phase 1 ranked restocking RULES on picking labour, in one cell;
+  * phase 2 runs phase 1&#x27;s winning rule pair (plus the `fifo` rider) under every unloading
+    policy, one CELL per policy (`whatif_config.phase2_inbound_axis`), and this ranks the
+    CELLS;
+  * phase 3 crosses the best few of each in one confirmation run.
+
+THE SCORE — and the correction of 2026-09-19 that is the reason this module changed.
+
+It ranked on **total site labour** (`ss_prod_total`: unload + put + pick, meaned over the
+steady-state window).  That was wrong, and wrong in a way that produced an answer rather
+than an error: every term in it is a FLOW, and over a window long enough to unload
+everything a flow total is INVARIANT to the ORDER the unloading happened in.  Same
+trailers, same packs, same seconds.  The first phase-2 ranking came back an exact tie
+across ten cells and that was the honest reply to a question the metric could not be asked.
+
+The score now, set with the user on 2026-09-19: **the pick work the PLANNED demand owes the
+placement** — `ss_pick_owed`, the steady-state mean of `batch_stats.pick_owed_s`, summed
+over a unit&#x27;s two leaves and the inventory pairs, in seconds, lower is better.  Dock labour
+is the same whichever order the trailers come apart in; where the stock LANDS is not, and
+that is what the whole warehouse pays for afterwards.  It is a STATE read, so it can see an
+ordering policy: what the run&#x27;s own planned batches would cost served from where the stock
+currently stands, priced with the same `cost_model.per_pick` arithmetic as `optimal_work`.
+
+Two cells whose score differs by less than the NOISE FLOOR are a tie, and the tie is broken
+by **yard overage** (`yard_overage_days`, the whole run&#x27;s trailer-days past the free
+threshold, from the SITE yard through `frames._ydf`), lower first.  The floor was declared
+(0.1%) until 2026-09-22; it is now MEASURED per rule pair from the paired per-batch series
+(`measured_floor`: every cell draws the same script, so the per-batch gap to the reference
+cell is paired, and its moving-block bootstrap interval is the cell&#x27;s own uncertainty), and
+the declared value is the fallback for a run whose batches cannot be read.  The artifact
+records which applied and every cell&#x27;s gap with its interval, so a reader can re-draw the
+line.
+
+THE CENSUS, the adjustment, and the refusal it can still trigger.  A planned line whose SKU
+has nothing on any shelf costs the score NOTHING, because there is no bin to walk to — so a
+score read alone would rank &quot;leave it all in the yard&quot; first.  `ss_unservable` is the
+census of that demand.  Since 2026-09-22 the score that RANKS prices those lines at the
+leaf&#x27;s own MEAN priced line (`adjusted_owed`: `owed * W / (W - unservable)` per batch, W
+the script&#x27;s planned lines rebuilt from the pair&#x27;s batch pickle) — nothing invented, the
+one price the leaf itself measured — because on the 2026-09-20 campaign the unpriced
+lines were ~35% of the gap between the two ends of the ranking.  A MATERIAL census still
+refuses: when availability rather than placement decided the run, no pricing rule makes
+the ranking about placement, and this tool writes the record, names no cells, and exits
+non-zero.
+
+TWO VERDICTS AND A CONTROL the document carries beside the ranks, because a rank list
+cannot state them: `discriminating` is false when every cell lands in ONE tie group (the
+metric did not separate the policies, which is a result and not a ranking);
+`rank_agreement` reports whether the REPLICATING rule pairs ordered the cells the same way
+— independent replications of the same question, so disagreement is the honest signal
+that neither ordering is a property of the unloading policy; and `rider_control` reads the
+mandatory `fifo` rider as what it is (CONTEXT.md: Rider): a CONTROL under which a
+placement-gain policy degenerates to arrival order, so it names the policies that did
+nothing at all under it and never vetoes the winner pair&#x27;s order.  Until 2026-09-22 the
+rider was counted as a replication and vetoed every ranking it disagreed with.
+
+WHICH METRIC.  The placement score by default; a spec may declare another through
+`whatif_config.SPECS[name][&#x27;ranking&#x27;]` (the fill trial ranks on pick labour), and the
+artifact names what it used.
+
+WHAT A UNIT IS HERE.  Phase 2 is COUPLED: one site, two leaves, and the site yard&#x27;s DB is
+named after the ARM PAIR it served (the contract&#x27;s `site_inbound_db` template).  So the
+units are enumerated from the site DBs through the run-tree contract (`rt.site_inbound_dbs`,
+`rt.arm_pair_of`, `rt.arm_pair_halves`), never from a directory name, and each unit maps to
+a RULE PAIR and a stock mode through the strategy grid (`STRATEGY_BY_KEY`), never by parsing
+the key.  A cell&#x27;s score for a rule pair sums that pair&#x27;s units (both stock modes), so the
+rider&#x27;s ranking is reported beside the winner&#x27;s and neither is read as the other.
+
+Refusals, each closing a way to hand phase 3 a plausible answer instead of an error:
+
+  * a MATERIAL census — the ranking would be about availability, not placement;
+  * an UNCOUPLED root (no site DB anywhere) — phase 2 is coupled by definition and the
+    tie-break lives in the site yard;
+  * an unanalyzed root (no series documents) — says what to run, like phase 1&#x27;s selector;
+  * a single cell — nothing to rank, and a ranking of one would still print a rank 1.
+
+The output is a DECISION RECORD.  Copy the chosen cell set into `whatif_config` by hand for
+phase 3 (`PHASE3_UNLOAD`, beside `PHASE2_PAIRS`), for the same reason phase 1&#x27;s pairs are
+copied: a spec that read a JSON file at import would make the decision invisible.
+
+Run AFTER `analyze_run` (which writes the series JSONs):
+    python -m Optimization.analyze_run &lt;phase-2 run root&gt;
+    python -m Optimization.run_unload_ranking &lt;phase-2 run root&gt; [--pair store_rule,ful_rule]</section>
+<section class="rel"><h2>Imports <span class="count">(11)</span></h2><ul><li><a href="nOptimization_Performance_Evaluations_common_frames_py.html"><code>Optimization.Performance_Evaluations.common.frames</code></a> <span class="dim">Optimization/Performance_Evaluations/common/frames.py</span></li><li><a href="nOptimization_Performance_Evaluations_common_stats_core_py.html"><code>Optimization.Performance_Evaluations.common.stats_core</code></a> <span class="dim">Optimization/Performance_Evaluations/common/stats_core.py</span></li><li><a href="nOptimization_Performance_Evaluations_common_style_py.html"><code>Optimization.Performance_Evaluations.common.style</code></a> <span class="dim">Optimization/Performance_Evaluations/common/style.py</span></li><li><a href="nOptimization_config_settings_py.html"><code>Optimization.config.settings</code></a> <span class="dim">Optimization/config/settings.py</span></li><li><a href="nOptimization_config_strategies_py.html"><code>Optimization.config.strategies</code></a> <span class="dim">Optimization/config/strategies.py</span></li><li><a href="nOptimization_config_whatif_config_py.html"><code>Optimization.config.whatif_config</code></a> <span class="dim">Optimization/config/whatif_config.py</span></li><li><a href="nOptimization_persistence_Picking_Data_py.html"><code>Optimization.persistence.Picking_Data</code></a> <span class="dim">Optimization/persistence/Picking_Data.py</span></li><li><a href="nOptimization_run_restock_selection_py.html"><code>Optimization.run_restock_selection</code></a> <span class="dim">Optimization/run_restock_selection.py</span></li><li><a href="nOptimization_runschema___init___py.html"><code>Optimization.runschema</code></a> <span class="dim">Optimization/runschema/__init__.py</span></li><li><a href="nOptimization_runschema_sim_manifest_py.html"><code>Optimization.runschema.sim_manifest</code></a> <span class="dim">Optimization/runschema/sim_manifest.py</span></li><li><a href="nOptimization_simdriver_batch_precompute_py.html"><code>Optimization.simdriver.batch_precompute</code></a> <span class="dim">Optimization/simdriver/batch_precompute.py</span></li></ul></section><section class="rel"><h2>Imported by <span class="count">(1)</span></h2><ul><li><a href="nOptimization_Performance_Evaluations_closed_form_evaluation_py.html"><code>Optimization.Performance_Evaluations.closed_form.evaluation</code></a> <span class="dim">Optimization/Performance_Evaluations/closed_form/evaluation.py</span></li></ul></section><section class="rel"><h2>Defines <span class="count">(38)</span></h2><ul><li><a href="nOptimization_run_unload_ranking_py__CENSUS_FIELD.html"><code>CENSUS_FIELD</code></a> <span class="dim">Optimization/run_unload_ranking.py</span></li><li><a href="nOptimization_run_unload_ranking_py__CENSUS_QUANTITY.html"><code>CENSUS_QUANTITY</code></a> <span class="dim">Optimization/run_unload_ranking.py</span></li><li><a href="nOptimization_run_unload_ranking_py__DEFAULT_CENSUS_MATERIAL_PCT.html"><code>DEFAULT_CENSUS_MATERIAL_PCT</code></a> <span class="dim">Optimization/run_unload_ranking.py</span></li><li><a href="nOptimization_run_unload_ranking_py__DEFAULT_K.html"><code>DEFAULT_K</code></a> <span class="dim">Optimization/run_unload_ranking.py</span></li><li><a href="nOptimization_run_unload_ranking_py__DEFAULT_METRIC.html"><code>DEFAULT_METRIC</code></a> <span class="dim">Optimization/run_unload_ranking.py</span></li><li><a href="nOptimization_run_unload_ranking_py__DEFAULT_NOISE_FLOOR_PCT.html"><code>DEFAULT_NOISE_FLOOR_PCT</code></a> <span class="dim">Optimization/run_unload_ranking.py</span></li><li><a href="nOptimization_run_unload_ranking_py__EXACT_FIELD.html"><code>EXACT_FIELD</code></a> <span class="dim">Optimization/run_unload_ranking.py</span></li><li><a href="nOptimization_run_unload_ranking_py__METRIC_FIELD.html"><code>METRIC_FIELD</code></a> <span class="dim">Optimization/run_unload_ranking.py</span></li><li><a href="nOptimization_run_unload_ranking_py__METRIC_QUANTITY.html"><code>METRIC_QUANTITY</code></a> <span class="dim">Optimization/run_unload_ranking.py</span></li><li><a href="nOptimization_run_unload_ranking_py__TIE_QUANTITY.html"><code>TIE_QUANTITY</code></a> <span class="dim">Optimization/run_unload_ranking.py</span></li><li><a href="nOptimization_run_unload_ranking_py___PlannedWeights.html"><code>_PlannedWeights</code></a> <span class="dim">Optimization/run_unload_ranking.py</span></li><li><a href="nOptimization_run_unload_ranking_py___REPO_ROOT.html"><code>_REPO_ROOT</code></a> <span class="dim">Optimization/run_unload_ranking.py</span></li><li><a href="nOptimization_run_unload_ranking_py___PlannedWeights___init__.html"><code>__init__</code></a> <span class="dim">Optimization/run_unload_ranking.py</span></li><li><a href="nOptimization_run_unload_ranking_py___adjusted_leaf.html"><code>_adjusted_leaf</code></a> <span class="dim">Optimization/run_unload_ranking.py</span></li><li><a href="nOptimization_run_unload_ranking_py___basis_is_script.html"><code>_basis_is_script</code></a> <span class="dim">Optimization/run_unload_ranking.py</span></li><li><a href="nOptimization_run_unload_ranking_py___PlannedWeights__blob.html"><code>_blob</code></a> <span class="dim">Optimization/run_unload_ranking.py</span></li><li><a href="nOptimization_run_unload_ranking_py___PlannedWeights__blob_skus.html"><code>_blob_skus</code></a> <span class="dim">Optimization/run_unload_ranking.py</span></li><li><a href="nOptimization_run_unload_ranking_py___label.html"><code>_label</code></a> <span class="dim">Optimization/run_unload_ranking.py</span></li><li><a href="nOptimization_run_unload_ranking_py___leaf_batch_rows.html"><code>_leaf_batch_rows</code></a> <span class="dim">Optimization/run_unload_ranking.py</span></li><li><a href="nOptimization_run_unload_ranking_py___leaf_repick.html"><code>_leaf_repick</code></a> <span class="dim">Optimization/run_unload_ranking.py</span></li><li><a href="nOptimization_run_unload_ranking_py___PlannedWeights__leaf_skus.html"><code>_leaf_skus</code></a> <span class="dim">Optimization/run_unload_ranking.py</span></li><li><a href="nOptimization_run_unload_ranking_py___metric_for.html"><code>_metric_for</code></a> <span class="dim">Optimization/run_unload_ranking.py</span></li><li><a href="nOptimization_run_unload_ranking_py___site_crews.html"><code>_site_crews</code></a> <span class="dim">Optimization/run_unload_ranking.py</span></li><li><a href="nOptimization_run_unload_ranking_py___site_units.html"><code>_site_units</code></a> <span class="dim">Optimization/run_unload_ranking.py</span></li><li><a href="nOptimization_run_unload_ranking_py___threshold_for.html"><code>_threshold_for</code></a> <span class="dim">Optimization/run_unload_ranking.py</span></li><li><a href="nOptimization_run_unload_ranking_py___unit_overage.html"><code>_unit_overage</code></a> <span class="dim">Optimization/run_unload_ranking.py</span></li><li><a href="nOptimization_run_unload_ranking_py___unit_trailers.html"><code>_unit_trailers</code></a> <span class="dim">Optimization/run_unload_ranking.py</span></li><li><a href="nOptimization_run_unload_ranking_py___units_of_cell.html"><code>_units_of_cell</code></a> <span class="dim">Optimization/run_unload_ranking.py</span></li><li><a href="nOptimization_run_unload_ranking_py__adjusted_owed.html"><code>adjusted_owed</code></a> <span class="dim">Optimization/run_unload_ranking.py</span></li><li><a href="nOptimization_run_unload_ranking_py__control_verdict.html"><code>control_verdict</code></a> <span class="dim">Optimization/run_unload_ranking.py</span></li><li><a href="nOptimization_run_unload_ranking_py__discriminating.html"><code>discriminating</code></a> <span class="dim">Optimization/run_unload_ranking.py</span></li><li><a href="nOptimization_run_unload_ranking_py__inbound_repick.html"><code>inbound_repick</code></a> <span class="dim">Optimization/run_unload_ranking.py</span></li><li><a href="nOptimization_run_unload_ranking_py__main.html"><code>main</code></a> <span class="dim">Optimization/run_unload_ranking.py</span></li><li><a href="nOptimization_run_unload_ranking_py__measured_floor.html"><code>measured_floor</code></a> <span class="dim">Optimization/run_unload_ranking.py</span></li><li><a href="nOptimization_run_unload_ranking_py__rank.html"><code>rank</code></a> <span class="dim">Optimization/run_unload_ranking.py</span></li><li><a href="nOptimization_run_unload_ranking_py__rank_agreement.html"><code>rank_agreement</code></a> <span class="dim">Optimization/run_unload_ranking.py</span></li><li><a href="nOptimization_run_unload_ranking_py__rank_cells.html"><code>rank_cells</code></a> <span class="dim">Optimization/run_unload_ranking.py</span></li><li><a href="nOptimization_run_unload_ranking_py___PlannedWeights_total.html"><code>total</code></a> <span class="dim">Optimization/run_unload_ranking.py</span></li></ul></section>
+<p class="actions"><a class="btn" href="../explorer.html?focus=nOptimization_run_unload_ranking_py">Open in explorer ▸</a><a class="btn" rel="external" href="https://github.com/EdgyPage/Inventory_Location_Optimizer/blob/main/Optimization/run_unload_ranking.py">Source ↗</a></p>
+</article>
+</main>
+</body></html>

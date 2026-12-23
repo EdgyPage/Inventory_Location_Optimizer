@@ -230,8 +230,13 @@ _Avoid_: hybrid score (the rejected blended-scalar shape)
 
 **Futuresight window**:
 A declared-unlawful forecast: a policy arm reading w future batches of the precomputed
-demand script, as an upper-bound reference only. w=∞ is the oracle. No real WMS has this,
+demand script, as a clairvoyance reference only. w=∞ is the oracle. No real WMS has this,
 so no recommendable policy may.
+What it bounds is PRICING ACCURACY, not achievable gain: the window replaces the demand
+rate inside an unchanged greedy, so w=∞ prices each unit's future picks exactly while the
+ordering stays a heuristic. A reference arm may therefore finish BEHIND a lawful one, and
+"the lawful arm is at the ceiling" is not a reading this term supports.
+_Avoid_: upper bound (the outcome claim the greedy does not support)
 
 ### Space
 
@@ -492,6 +497,13 @@ steady level as picked SKUs come to hold a remnant and a top-up in two bins. A w
 count that includes another channel's section is not a section's free index.
 _Avoid_: slack bins, spare capacity, empty bins in total
 
+**Aisle ledger**:
+What each aisle currently holds: its SKUs, and the levels that membership prices -- the demand,
+the pick load and the cart volume its contents represent. Re-measured as units are placed and
+dropped, never accumulated across snapshots. The complement of the free index, which counts what a
+section has left empty; a placement policy ranks aisles by reading the ledger.
+_Avoid_: aisle state, aisle index, aisle metrics (that is the recorded snapshot of it)
+
 **Tier spill**:
 A put that finds no empty bin in the unit's own tier and takes one from a larger tier of the same
 handling and category, ahead of consolidating into the SKU's own bin. The earliest sign that a
@@ -519,6 +531,21 @@ read off, the crews and expected throughput derived from them, and the expected 
 rate the coverage rescaling stamped at the planned levels. Recorded with the run and
 authoritative on resume; never edited by hand.
 _Avoid_: crew config, headcount
+
+**Fill trial**:
+A run that starts with an empty warehouse, receives its whole stock declaration through the yard
+under an unloading policy, and then picks against the placement it produced. It asks which policy
+places stock best when everything must land; an era run asks how a policy sustains placement under
+replenishment, and the two answers are not read across each other.
+_Avoid_: cold start (a placement tie-break), initial fill (a recorded defect), empty-warehouse run,
+stocking run
+
+**Rider**:
+The pre-committed restocking pair (fifo/fifo) every phase-2 cell carries beside the winner pair. It is a
+control, not a replication: under FIFO restock a gain policy degenerates to arrival order, so the rider
+answers only whether an unloading policy does anything at all, and its ranking never vetoes the winner
+pair's.
+_Avoid_: replication, second pair, control pair
 
 **Pilot gate**:
 One inbound-on cell, run before a campaign launches, that verifies the derived receiving crew lands

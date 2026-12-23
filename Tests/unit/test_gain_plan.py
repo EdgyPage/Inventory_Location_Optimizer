@@ -74,9 +74,14 @@ from Warehouse.catalog.Order import StorageHandleConfig
 from Warehouse.inventory.inventory_common import binkey_of, tier_ranks_for
 from Warehouse.kernel.cost_model import SpeedProfile
 from Warehouse.kernel.regime import regime_of
+from Warehouse.kernel.timeline import SECONDS_PER_DAY
 from Warehouse.placement import Assignment_Functions as af
+from Warehouse.placement import frozen_tier
 
-_DAY = 86400.0
+#: IMPORTED, not restated.  This line used to read `_DAY = 86400.0`, a third copy of the
+#: divisor beside the gate's and the fee metric's -- so it moved WITH the gate instead of
+#: pinning it, and the drift it existed to catch was invisible to it.
+_DAY = SECONDS_PER_DAY
 _WP = WorkloadParams()                       # repo defaults: 4/2 ft/s, intercept 1.0
 _PUT = SpeedProfile(2.0, 4.0)                # settings.py PUT_FOOT_X / PUT_FOOT_Y
 _KEY_M = ('conveyable', 'food', 'medium', 'pallet')
@@ -94,7 +99,7 @@ class _Bin:
 
 class _Order:
     __slots__ = ('sku', 'storage_handle_config', 'demand', 'labor_cost', 'handle_var',
-                 'expected_popularity')
+                 'expected_popularity', 'expected_labor')
 
     def __init__(self, sku, freq=1.0, qty_rate=1.0, labor=1.0, hvar=0.5,
                  category='food', handling='conveyable'):
@@ -104,6 +109,10 @@ class _Order:
         self.labor_cost = labor
         self.handle_var = hvar
         self.expected_popularity = freq * qty_rate
+        # The real Order derives this (freq*qty*cost1); the ranked LABOR pools sort on it,
+        # so a stub without it ranks nothing and the pool's `order` silently keeps queue
+        # order.  Same expression, not a stand-in.
+        self.expected_labor = self.expected_popularity * labor
 
 
 class _Unit:
@@ -313,6 +322,118 @@ def test_gate_plan_prices_space_after_the_urgent_load_consumes():
         'consumed space')
 
 
+# ── 4b. one knob, two readers: the gate and the fee metric (ticket 30) ────────────
+#
+# `settings.py` states a guarantee above INBOUND_FEE_THRESHOLD_DAYS — "one knob, two
+# readers, so the gate and the metric can never disagree about overdue" — and until this
+# ticket it was claimed by COMMENT alone, while each reader converted seconds to days from
+# its own literal.  The two cannot import each other (`{forbid: [inbound, evaluations]}`),
+# so nothing local could have caught a drift; these two tests are the enforcement.
+#
+# The span is handed to both readers directly, which is the only comparison that means
+# anything: the gate measures `frozen_at - arrived` (drain-quantized, a trailer still
+# standing) and the metric measures `emptied - arrived` (the whole detention), so a
+# per-TRAILER agreement is not a thing that exists.  What must agree is the CONVERSION.
+
+_GATE_THRESHOLD_DAYS = 2.0
+
+
+def _gate_says_overdue(span_s, threshold_days=_GATE_THRESHOLD_DAYS):
+    """Did `gain_gated` put a trailer of this detention in its urgent prefix?
+
+    Read through the REAL entry rather than by restating its expression — a test that
+    recomputes the predicate cannot fail when the predicate is wrong.  Two identical
+    loads, so the plan ties and keeps the handed order (pinned above): handed
+    `[fresh, aged]`, the aged one leads the output if and only if it was forced.
+    """
+    now = 10.0 * _DAY
+    aged = _trailer(0, now - span_s, [_Unit(_Order(1), 4)])
+    fresh = _trailer(1, now, [_Unit(_Order(1), 4)])
+    view = _view({_KEY_M: [_Bin(0, 100.0), _Bin(1, 200.0)]}, frozen_at=now)
+    bundle = _bundle(fee_threshold_days=threshold_days, urgency_horizon_days=0.0)
+    out = yard_key('gain_gated')([fresh, aged], _ctx(view, bundle))
+    return out[0].seq == 0
+
+
+def _metric_says_over(span_s, threshold_days=_GATE_THRESHOLD_DAYS):
+    """Did `frames._ydf` flag a trailer of this detention as over the threshold?"""
+    from Optimization.Performance_Evaluations.common.frames import _ydf
+    row = {'seq': 0, 'status': 'done', 'arrived_s': 0.0,
+           'staged_s': 0.0, 'emptied_s': span_s}
+    return bool(_ydf([row], run_end_s=span_s, threshold_days=threshold_days)
+                .at[0, 'over_threshold'])
+
+
+#: Spans in CALENDAR days against a 2.0-day threshold.  1.0 and 1.5 carry the test: each
+#: is comfortably under the threshold on a calendar day and comfortably OVER it on the
+#: 28,800 s site day, so either reader drifting to the wrong day flips it.  That 3x is the
+#: live hazard, not a hypothetical — it is the defect inbound-optimization 29 spent a
+#: session on, and 0.5 is deliberately NOT sensitive to it (0.5 x 3 is still under 2.0),
+#: which is why the set needs the middle of the band rather than just its ends.
+_SPANS_DAYS = (0.1, 0.5, 1.0, 1.5, 1.9, 2.5, 3.0, 7.0)
+
+
+def test_the_gate_and_the_fee_metric_agree_about_overdue():
+    for d in _SPANS_DAYS:
+        span = d * _DAY
+        assert _gate_says_overdue(span) == _metric_says_over(span), (
+            f'a detention of {d} days reads overdue to one reader and not the other: '
+            f'gate={_gate_says_overdue(span)}, metric={_metric_says_over(span)}. '
+            f'This is the guarantee settings.py states over INBOUND_FEE_THRESHOLD_DAYS')
+
+
+def test_the_two_readers_split_the_boundary_instant_and_that_is_recorded():
+    """EXACTLY at the threshold they differ, and the asymmetry is deliberate-by-omission.
+
+    The gate is `>= threshold` (already overdue jumps the plan) and the fee is
+    `overage > 0`, i.e. `> threshold` (a trailer at exactly the free allowance has
+    accrued nothing).  Both readings are right for their own job and neither is worth
+    changing: the gate's would alter ARM BEHAVIOUR, which ticket 30 is a strict no-op.
+
+    It is pinned rather than smoothed over because it is unreachable in practice for a
+    reason a reader should not have to re-derive — the two never measure the same span
+    (see the section note), and float equality on `end - arrived == threshold * 86400`
+    is a coincidence the simulation has no way to produce.  If this test ever fails, the
+    boundary moved; that is a real change, not a rounding one.
+    """
+    span = _GATE_THRESHOLD_DAYS * _DAY
+    assert _gate_says_overdue(span) is True, 'the gate is >=: at the threshold, urgent'
+    assert _metric_says_over(span) is False, 'the fee is >: at the threshold, no overage'
+
+
+def test_a_drifted_divisor_breaks_the_correspondence(monkeypatch):
+    """The sabotage half — without it the agreement test could be vacuously true.
+
+    Moving the GATE's divisor to the site day is the exact drift the hoist prevents and
+    the one nothing could previously catch, since the gate owned a private literal.
+    """
+    from Inbound import gain
+    from Warehouse.kernel.timeline import DEFAULT_SHIFT_SECONDS
+    monkeypatch.setattr(gain, 'SECONDS_PER_DAY', float(DEFAULT_SHIFT_SECONDS))
+    broken = [d for d in _SPANS_DAYS
+              if _gate_says_overdue(d * _DAY) != _metric_says_over(d * _DAY)]
+    assert broken, (
+        'the gate read the site day instead of the calendar day and NOTHING disagreed — '
+        'then the agreement test above proves nothing.  The span set must keep values '
+        'inside the 3x band (see _SPANS_DAYS)')
+    assert 1.0 in broken and 1.5 in broken, (
+        f'the two spans chosen to carry the 3x drift did not flip: broken={broken}')
+
+
+def test_both_readers_resolve_to_the_one_kernel_declaration():
+    """Identity, not equality: two modules that happen to agree today is the state this
+    ticket found.  `is` is what makes a re-introduced literal fail here rather than in a
+    campaign six weeks later."""
+    from Inbound import gain
+    from Optimization.Performance_Evaluations.common import units
+    from Warehouse.kernel import timeline
+    assert gain.SECONDS_PER_DAY is timeline.SECONDS_PER_DAY
+    assert units.SECONDS_PER_DAY is timeline.SECONDS_PER_DAY
+    assert timeline.SECONDS_PER_DAY == 3.0 * timeline.DEFAULT_SHIFT_SECONDS, (
+        'the calendar day is three site days — the ambiguity the two declarations sit '
+        'side by side to make visible')
+
+
 # ── the futuresight window (the declared-unlawful reference, ticket 13) ───────────
 
 def test_futuresight_refuses_a_missing_feed_and_accepts_an_empty_window():
@@ -416,6 +537,82 @@ def test_futuresight_entry_with_matching_rates_is_forecast_through_the_seam():
             == _seqs(yard_key('gain_forecast')([cold, hot], ctx)) == [1, 0]), (
         'a window whose realized rates equal the static ones must reproduce the '
         'forecast plan — nontrivially (contention decides, not arrival order)')
+
+
+# ── the coupled zip: 06's Tier-1 pair for the composed window (34) ────────────────
+
+def _leaf_window_views(store_win, ful_win):
+    """Two leaf views carrying only a window, and the site view `compose_site_view` makes
+    of them.  `empties` is EMPTY on both deliberately: the composer's regime filter is
+    `test_site_space_view.py`'s subject, and a pool that differed between the two sides
+    would make a price difference here ambiguous.  Holding the pool fixed is what isolates
+    the claim to the window."""
+    from Inbound.site_space import compose_site_view
+
+    def _leaf(win):
+        return SpaceView(empties={}, emptied_at={}, predicted={}, released_at=0.0,
+                         versions=(0, 0, 0), frozen_at=0.0, window=win)
+
+    return compose_site_view([('store', _leaf(store_win)),
+                              ('fulfillment', _leaf(ful_win))])
+
+
+def test_the_composed_window_prices_exactly_as_each_leaf_window_did():
+    """06's Tier-1 EQUIVALENCE for the zip, and it is the strong form rather than "the
+    composed window has both leaves' keys": because the union is DISJOINT, a load reads
+    only its own leaf's entries, so composing is a strict no-op against pricing each leaf's
+    window alone — an exact float, not an approximation.
+
+    Two-sided on purpose.  The failure the zip exists to prevent is one leaf's half being
+    dropped, and a one-sided test would see that in only one of the two directions."""
+    from Inbound.gain import _window_rates
+    store_win = ({1: 3}, {1: 2})
+    ful_win = ({2: 9}, {2: 4, 5: 1})
+    site = _leaf_window_views(store_win, ful_win)
+    assert _window_rates(site.window) == {**_window_rates(store_win),
+                                          **_window_rates(ful_win)}, (
+        'the aggregate a load prices against must be the two leaves\' aggregates, merged '
+        'with neither side\'s totals or event counts disturbed')
+
+    view = _view({_KEY_M: [_Bin(0, 480.0, 96.0)]})
+    site_rates = _window_rates(site.window)
+    for sku, own in ((1, store_win), (2, ful_win)):
+        unit = _Unit(_Order(sku, qty_rate=5.0), 30)
+        leaf_cost, leaf_takes = _Evaluator(
+            _bundle(), view, window_rates=_window_rates(own)).place_load([unit], set(), False)
+        site_cost, site_takes = _Evaluator(
+            _bundle(), view, window_rates=site_rates).place_load([unit], set(), False)
+        assert site_cost == leaf_cost and site_takes == leaf_takes, (
+            f'sku {sku}: the composed window moved a price its own leaf\'s window set')
+
+
+def test_dropping_one_leafs_half_of_the_window_moves_the_other_leafs_price():
+    """06's Tier-1 SABOTAGE, and the non-vacuity guard the equivalence above needs: the
+    prices it compares must be sensitive to the window at all.  Price the fulfillment load
+    against STORE's window alone — the drop-the-other-half defect — and its SKU falls out
+    of the aggregate, so it prices put-travel-only and the equality breaks."""
+    from Inbound.gain import _window_rates
+    store_win = ({1: 3}, {1: 2})
+    ful_win = ({2: 9}, {2: 4, 5: 1})
+    site = _leaf_window_views(store_win, ful_win)
+    b = _Bin(0, 480.0, 96.0)
+    view = _view({_KEY_M: [b]})
+    unit = _Unit(_Order(2, qty_rate=5.0), 30)
+
+    def _price(rates):
+        return _Evaluator(_bundle(), view, window_rates=rates).place_load(
+            [unit], set(), False)[0]
+
+    put_only = _PUT.x_pace * b.x_phys + _PUT.y_pace * b.y_phys
+    assert _price(_window_rates(store_win)) == pytest.approx(put_only), (
+        'sku 2 is absent from store\'s window, so a half-composed feed prices it put-only')
+    assert _price(_window_rates(site.window)) > put_only, (
+        'under the zip it carries real pick work — which is what the equivalence above is '
+        'asserting stayed identical, and what a dropped half would silently remove')
+    static = _Evaluator(_bundle(), view).place_load([unit], set(), False)[0]
+    assert _price(_window_rates(site.window)) != static, (
+        'the composed window must actually be READ: equal to the static price and every '
+        'assertion in this pair would hold with the window ignored entirely')
 
 
 # ── exhaustion: the spill rule's two docstring claims, pinned directly ────────────
@@ -535,6 +732,47 @@ def test_sabotaged_sort_structure_is_caught():
     assert _seqs(tampered) != _seqs(intact), (
         'a perturbed sort order must change the plan, or the equivalence test is '
         'vacuous')
+
+
+def test_the_leave_one_out_exclusion_is_the_comprehension_it_replaced():
+    """`plan_order` builds the defer side's exclusion as `B - hole_t` over a per-round
+    `B = taken | set(counts)`, instead of the per-candidate comprehension
+    `taken | {i for i, n in counts.items() if n > 1 or i not in ids}`.
+
+    `_naive_plan` above still carries the comprehension, so the structured-vs-naive test
+    already gates this end to end on the merge and uniform adapters.  What it CANNOT do is
+    exercise the shapes the algebra actually turns on — an empty sweep, a candidate that
+    took nothing, a bin every candidate took, a `taken` that overlaps the sweep — because a
+    random scene rarely produces them.  This drives the two expressions directly over
+    randomised (counts, ids, taken) triples including all four.
+    """
+    rng = random.Random(20260920)
+
+    def old(taken, counts, ids):
+        return taken | {i for i, n in counts.items() if n > 1 or i not in ids}
+
+    def new(taken, counts, ids):
+        B = taken | set(counts)
+        hole = {i for i in ids if counts[i] == 1 and i not in taken}
+        return B - hole if hole else B
+
+    cases = 0
+    for _ in range(600):
+        universe = list(range(rng.randint(0, 12)))
+        taken = {i for i in universe if rng.random() < 0.3}
+        # A sweep: each candidate's take-set, counted the way `plan_order` counts it.
+        sets = [{i for i in universe if rng.random() < 0.4}
+                for _ in range(rng.randint(1, 4))]
+        counts: dict = {}
+        for s in sets:
+            for i in s:
+                counts[i] = counts.get(i, 0) + 1
+        for ids in sets:
+            assert old(taken, counts, ids) == new(taken, counts, ids), (
+                f'the algebra diverged: taken={sorted(taken)} counts={counts} '
+                f'ids={sorted(ids)}')
+            cases += 1
+    assert cases > 500, 'the sweep produced too few cases to have proven anything'
 
 
 # ── 8. the uniform adapter: fifo's draw, priced exactly (ticket 21) ───────────────
@@ -736,13 +974,17 @@ def test_the_rider_plans_a_real_drain_through_the_driver_bundle(monkeypatch):
     # the plan is a choice rather than a formality.  The counter is the guard: a drain
     # that ranked a one-trailer yard would satisfy every assert below while proving
     # nothing about ordering.
+    #
+    # Both plan forms are spied: the dock ranking calls `plan_order`, the YARD ranking --
+    # the deep one -- is a pull queue over `plan_order_iter` (`transit.yard_ranking`).
+    import Inbound.gain as _gain
     ranked: list = []
-    real_plan = plan_order
+    real_iter = _gain.plan_order_iter
 
     def _spy(candidates, *a, **kw):
         ranked.append(len(candidates))
-        return real_plan(candidates, *a, **kw)
-    monkeypatch.setattr('Inbound.gain.plan_order', _spy)
+        return real_iter(candidates, *a, **kw)
+    monkeypatch.setattr('Inbound.gain.plan_order_iter', _spy)
 
     epoch = 10_000.0
     for sku, qty in ((101, 40), (102, 25), (103, 60)):
@@ -780,6 +1022,102 @@ def test_entry_through_yard_order_is_pure_and_permutes():
     assert _seqs(tr.yard_order(ctx)) == [1, 0]
 
 
+def _drain_pair(policy='gain_forecast'):
+    """A drain the way the manager runs one: a `YardTransit` carrying a gain policy on
+    BOTH knobs, one `freeze_ctx`, and the two rankings that ctx serves with no unloading
+    between them.  Returns (transit, ctx, trailers)."""
+    cold, hot, view = _contention_pair()
+    tr = YardTransit(doors=2, yard_policy=policy, dock_policy=policy)
+    tr.gain_bundle = _bundle()
+    tr._yard.extend([cold, hot])
+    tr._staged.extend([cold, hot])
+    ctx = tr.freeze_ctx()
+    ctx.space = view
+    return tr, ctx, (cold, hot)
+
+
+def test_the_drain_shares_its_pure_structures_across_both_rankings():
+    """`yard_order` and `dock_order` run under ONE frozen ctx with no unloading between
+    them, so every structure that is a pure function of (space, bundle) was being built
+    twice per drain.  They now ride `ctx.gain_cache`; the second ranking must build
+    nothing.
+
+    Counted on `_Evaluator._tier_sorted`'s actual SORT, which is what the merge adapter
+    spends the drain on, and the twin with the cache switched off is what makes the
+    count mean something."""
+    builds = []
+    real = _Evaluator._tier_sorted
+
+    def counting(self, key, xk, yk, predicted):
+        cache = self._sorted_pred if predicted else self._sorted_now
+        if key not in cache:
+            builds.append((key, predicted))
+        return real(self, key, xk, yk, predicted)
+
+    tr, ctx, _ = _drain_pair()
+    try:
+        _Evaluator._tier_sorted = counting
+        tr.yard_order(ctx)
+        after_yard = len(builds)
+        tr.dock_order(ctx)
+        shared_total = len(builds)
+
+        # The twin: the same drain with no cache to share through.
+        tr2, ctx2, _ = _drain_pair()
+        ctx2.gain_cache = None
+        builds.clear()
+        tr2.yard_order(ctx2)
+        tr2.dock_order(ctx2)
+        unshared_total = len(builds)
+    finally:
+        _Evaluator._tier_sorted = real
+
+    assert after_yard > 0, (
+        'the yard ranking sorted no tier at all — the scene is degenerate and every '
+        'assertion below would hold vacuously')
+    assert shared_total == after_yard, (
+        f'the dock ranking rebuilt {shared_total - after_yard} tier(s) the yard '
+        f'ranking had already sorted — ctx.gain_cache is not reaching the evaluator')
+    assert unshared_total == 2 * after_yard, (
+        f'without the shared cache the drain builds {unshared_total} where the yard '
+        f'ranking alone builds {after_yard}: the halving is the whole point, and a '
+        f'ratio that is not 2 means this scene cannot demonstrate it')
+
+
+def test_the_drain_cache_never_carries_the_greedys_own_state():
+    """`taken` and `unseated` stay per-evaluator.  Carried from the yard ranking into
+    the dock ranking they would start it with the yard's virtual placements consumed —
+    not a tie-break, a different price on every candidate."""
+    tr, ctx, _ = _drain_pair()
+    tr.yard_order(ctx)
+    assert set(ctx.gain_cache) == set(_Evaluator._SHARED_CACHES), (
+        f'the drain cache holds {sorted(set(ctx.gain_cache) - set(_Evaluator._SHARED_CACHES))} '
+        f'beyond the declared pure structures')
+    assert 'taken' not in ctx.gain_cache and 'unseated' not in ctx.gain_cache
+
+    # The dock ranking must be the one it would be with a virgin cache: same result,
+    # and a fresh `taken` rather than the yard ranking's.
+    shared_dock = _seqs(tr.dock_order(ctx))
+    tr2, ctx2, _ = _drain_pair()
+    ctx2.gain_cache = None
+    tr2.yard_order(ctx2)
+    assert shared_dock == _seqs(tr2.dock_order(ctx2)), (
+        'sharing the drain cache moved the dock ranking — something that is not a pure '
+        'function of (space, bundle) leaked across the two rankings')
+
+
+def test_the_sabotage_hook_refuses_a_shared_cache():
+    """The Tier-1 hook hands `plan_order` its OWN pre-warmed evaluator, whose sorted
+    structure the sabotage test perturbs.  Seeding that evaluator from a drain cache
+    would hand the test back the intact structures and the sabotage would silently stop
+    biting — the same fake-arm hazard the `window_rates` guard beside it exists for."""
+    cold, hot, view = _contention_pair()
+    bundle = _bundle()
+    ev = _Evaluator(bundle, view)
+    with pytest.raises(ValueError, match='shared cache'):
+        plan_order([cold, hot], bundle, view, predicted=False, _ev=ev, shared={})
+
+
 def _pool_bundle(orders, live_ass, live_ais, live_ads, expect=False):
     """(bundle, factory_calls, heads_calls) — the two counters guard against silent
     fallback to the merge adapter / a dead expectation branch (asserts inside an
@@ -791,8 +1129,10 @@ def _pool_bundle(orders, live_ass, live_ais, live_ads, expect=False):
     factory_calls: list = []
     heads_calls: list = []
 
-    def factory(cands, ass, ais, ads, wp_local):
+    def factory(cands, state, wp_local):
         factory_calls.append(1)
+        ass, ais, ads = (state['aisle_sku_sets'], state['aisle_idx_sets'],
+                         state['aisle_demand_sum'])
         assert ass is not live_ass and ais is not live_ais and ads is not live_ads, (
             'the pool adapter must hand the pool COPIES of the aisle state')
         sel = (lambda head_D, head_bin: next(iter(head_bin))) if expect else None
@@ -806,8 +1146,9 @@ def _pool_bundle(orders, live_ass, live_ais, live_ads, expect=False):
 
     bundle = _bundle(pool_factory=factory, expect_heads=expect,
                      heads_of=heads_of if expect else None,
-                     aisle_sku_sets=live_ass, aisle_idx_sets=live_ais,
-                     aisle_demand_sum=live_ads)
+                     aisle_state={'aisle_sku_sets': live_ass,
+                                  'aisle_idx_sets': live_ais,
+                                  'aisle_demand_sum': live_ads})
     return bundle, factory_calls, heads_calls
 
 
@@ -824,6 +1165,141 @@ def test_pool_adapter_agrees_on_contention_and_never_mutates_live_state():
     assert _seqs(out) == [1, 0], 'the pool adapter sees the same contention signal'
     assert (live_ass, live_ais, live_ads) == snap, (
         'a virtual placement advanced the LIVE aisle bookkeeping — purity broken')
+
+
+# -- the round-shared pool prologue (ticket 04b) -----------------------------------
+
+def _frozen_pool_bundle(orders, live_ass, live_ais, live_ads):
+    """A pool bundle on the OVERLAY path: `freeze_tier` set, so the evaluator opens its
+    pools over `TierSlice`s and the round-shared prologue template is reachable."""
+    aff = SimpleNamespace(_sku_to_idx={})
+    fbs = {o.sku: o.demand.relative_frequency for o in orders}
+    qbs = {o.sku: o.demand.quantity_rate for o in orders}
+    okey = lambda u: u.order.demand.relative_frequency * u.order.labor_cost
+    opens: list = []
+
+    def factory(cands, state, wp_local):
+        opens.append(cands)
+        ass, ais, ads = (state['aisle_sku_sets'], state['aisle_idx_sets'],
+                         state['aisle_demand_sum'])
+        return af._RankedAssignPool(cands, aff, wp_local, ass, ais, ads,
+                                    {}, fbs, qbs, 1.0, True, order_key=okey)
+
+    bundle = _bundle(pool_factory=factory, freeze_tier=af.freeze_tier,
+                     aisle_state={'aisle_sku_sets': live_ass,
+                                  'aisle_idx_sets': live_ais,
+                                  'aisle_demand_sum': live_ads})
+    return bundle, opens
+
+
+def _frozen_scene(seed=7):
+    trailers, view = _random_scene(seed)
+    orders = sorted({it.unit.order for t in trailers for it in t.pending},
+                    key=lambda o: o.sku)
+    bundle, opens = _frozen_pool_bundle(orders, {}, {}, {})
+    return trailers, view, bundle, opens
+
+
+def test_the_round_shared_prologue_changes_no_plan(monkeypatch):
+    """Within a round every now-placement opens over the SAME exclusion object, so the
+    per-open prologue is built from identical inputs T times.  It is now built once and
+    read copy-on-write.  The reference is the SAME code with the store withheld, which is
+    the eager build byte for byte — that is what `slice(excluded)` without a store is."""
+    eager = frozen_tier.FrozenTier.slice
+
+    for predicted in (False, True):
+        trailers, view, bundle, opens = _frozen_scene()
+        shared = plan_order(trailers, bundle, view, predicted=predicted)
+        assert opens, 'the pool path was never taken; nothing below proves anything'
+        assert any(isinstance(c, frozen_tier.TierSlice) for c in opens), (
+            'no pool opened over a TierSlice — the overlay path is not wired and the '
+            'template cannot have been exercised')
+
+        trailers2, view2, bundle2, _ = _frozen_scene()
+        # Withhold BOTH the store and the derive source: the reference is the eager build,
+        # with no template memoised and none derived from (inbound-fullscale-perf S10).
+        monkeypatch.setattr(frozen_tier.FrozenTier, 'slice',
+                            lambda self, excluded, store=None, derive=None:
+                            eager(self, excluded, None))
+        try:
+            unshared = plan_order(trailers2, bundle2, view2, predicted=predicted)
+        finally:
+            monkeypatch.undo()
+        assert _seqs(shared) == _seqs(unshared), (
+            f'predicted={predicted}: the shared prologue moved the plan')
+
+
+def test_the_prologue_template_is_actually_read():
+    """The sabotage pin (06's rule, and memory `placement-oracles-pin-agreement-not-truth`):
+    the family oracles compare a pool half to its wave half, so both halves would see the
+    same leaked structure and agree.  Perturb the STORED template and the next open must
+    price differently, or the equivalence test above is passing on a template nothing
+    reads.
+
+    Aimed at the price rather than the permutation: an aisle order is only a TIE-BREAK, and
+    a scene whose aisles do not tie would absorb a reordering without moving anything."""
+    trailers, view, bundle, _ = _frozen_scene()
+    ev = _Evaluator(bundle, view)
+    # What `plan_order` declares before its now sweep: `taken` is the one exclusion
+    # object every candidate of a round is handed, so it is the one worth a template.
+    ev._shared_excl = frozenset((id(ev.taken),))
+    load = _load_units(trailers[0])
+    c0, _ = ev.place_load(load, ev.taken, False)         # warms the store
+    c_again, _ = ev.place_load(load, ev.taken, False)
+    assert c0 == c_again, (
+        'two identical placements priced differently — the scene is not deterministic '
+        'and the sabotage below would prove nothing')
+    assert ev._tmpl, (
+        'no prologue template was stored: the store is not reaching `_place_pool`, so '
+        'the equivalence test above compared the eager build against itself')
+
+    # Drop one aisle from every stored template.  A pool that reads the template loses
+    # that aisle's bins and must price the load higher; one that rebuilds ignores this.
+    cut = False
+    for k, (excl, tier, tmpl) in list(ev._tmpl.items()):
+        if len(tmpl) > 1:
+            short = dict(tmpl)
+            short.pop(next(iter(short)))
+            ev._tmpl[k] = (excl, tier, short)
+            cut = True
+    assert cut, 'no stored template had two aisles to cut — pick a wider scene'
+
+    c1, _ = ev.place_load(load, ev.taken, False)
+    assert c1 != c0, (
+        'a template missing a whole aisle priced the same load identically — nothing '
+        'read it, and the equivalence test above is vacuous')
+
+
+def test_a_one_off_exclusion_is_never_memoised():
+    """A defer side's `B - hole_t` belongs to ONE candidate, so a template over it would be
+    written once, read once, and held until the commit -- tens of MB a worker for nothing.
+    Only the sets `plan_order` declares shared get one."""
+    trailers, view, bundle, _ = _frozen_scene()
+    ev = _Evaluator(bundle, view)
+    ev._shared_excl = frozenset((id(ev.taken),))
+    load = _load_units(trailers[0])
+    ev.place_load(load, ev.taken, False)
+    shared_n = len(ev._tmpl)
+    assert shared_n, 'the declared set was not memoised; this test cannot show the contrast'
+    ev.place_load(load, set(), False)          # a set nobody declared
+    assert len(ev._tmpl) == shared_n, (
+        'an undeclared exclusion set was memoised — the store grows by one template per '
+        'candidate per key and nothing ever reads them')
+
+
+def test_a_commit_drops_every_template():
+    """`taken` is updated IN PLACE, so its id does not move when its contents do.  A
+    template keyed on that id and kept across the commit would hand the next round bins
+    the greedy has already consumed."""
+    trailers, view, bundle, _ = _frozen_scene()
+    ev = _Evaluator(bundle, view)
+    ev._shared_excl = frozenset((id(ev.taken),))
+    ev.place_load(_load_units(trailers[0]), ev.taken, False)
+    assert ev._tmpl
+    ev.taken.update([1, 2, 3])
+    ev.drop_templates()
+    assert ev._tmpl == {}, (
+        'a commit must empty the template store — see `_Evaluator.drop_templates`')
 
 
 def test_expectation_pricing_consumes_no_rng_and_permutes():
@@ -1088,13 +1564,22 @@ def test_the_cursor_tracks_the_group_being_priced():
     prov.keys.clear()
     ev.place_load(units, set(), False)
     again = [k for i, k in enumerate(prov.keys) if i == 0 or k != prov.keys[i - 1]]
-    assert again[0] == groups[-1], (
-        'this call\'s grouping reads binkey_of with the PREVIOUS call\'s cursor still '
-        'standing — harmless (binkey_of is site-wide) and stated here so the tail '
-        'assertion below is not read as sloppiness')
-    assert again[-len(groups):] == groups, (
+    assert again == groups, (
         'the cursor must advance on a warm evaluator too — it is set ahead of the wp '
-        'memo, unconditionally, precisely so a memo hit cannot skip it')
+        'memo, unconditionally, precisely so a memo hit cannot skip it; and the provider '
+        'must be asked ONCE PER GROUP, not once per read')
+    assert len(prov.keys) == len(groups), (
+        f'the provider was asked {len(prov.keys)} times for {len(groups)} groups. '
+        f'`_Evaluator.b` memoises `for_key` per cursor position because it was 193,833 '
+        f'calls at yard depth 10.7 growing at k=1.86 — pure indirection on the T(T+1) '
+        f'term. A count above the group count means the memo stopped holding; below it '
+        f'means a group was priced with its predecessor\'s arm, which is the bug the '
+        f'assertions above exist for')
+    assert groups[-1] not in prov.keys[:1] or groups[0] == groups[-1], (
+        'this call\'s grouping no longer re-asks for the PREVIOUS call\'s cursor: it '
+        'reuses the owner still standing. Safe because `binkey_of` is one of the three '
+        'SITE-WIDE fields every owner must answer identically, which '
+        '`test_the_owners_must_agree_on_every_site_wide_field` enforces')
 
 
 def test_a_provider_that_answers_one_key_differently_moves_the_price():

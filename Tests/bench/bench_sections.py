@@ -30,7 +30,30 @@ _DB_RE = re.compile(r'\bdb=([\d.]+)s')
 # _SEC_RE stays untouched (it is an unanchored search; appended tokens are invisible).
 _KF_RE = re.compile(r'\bkf=([\d.]+)s')
 _GC_RE = re.compile(r'\bgc=([\d.]+)s')
+# The save DECOMPOSITION (2026-09-17), appended after the overlay for the same reason it was:
+# independent optional regexes, invisible to the unanchored _SEC_RE, zero on older logs.
+# sql + pkl + drn == db.  They are a SUB-partition of `db` and belong to no section set --
+# adding them beside `db` would double-count the whole of it, which is the mistake `build`
+# is dropped from _MACRO_KEYMAP to avoid.  `save_s` was one stopwatch over a Python drain, a
+# SQLite flush and a pickle write with a retry loop, and 48.6% of the deep tier sat under it.
+_SQL_RE = re.compile(r'\bsql=([\d.]+)s')
+_PKL_RE = re.compile(r'\bpkl=([\d.]+)s')
+_DRN_RE = re.compile(r'\bdrn=([\d.]+)s')
+# The DENOMINATOR.  Eight arms of one toy run wrote the same rows (1.00x spread) while their
+# save_s varied 2.8x -- cost per row, not volume -- and nothing recorded the row count.
+_ROWS_RE  = re.compile(r'\brows=(\d+)')
+_DBMB_RE  = re.compile(r'\bdbmb=([\d.]+)')
+_WALMB_RE = re.compile(r'\bwalmb=([\d.]+)')
 _BATCH_RE = re.compile(r'Batch\s+(\d+)/')
+# The two PER-ARM save lines (2026-09-18).  They are not checkpoint lines, so `parse` below
+# never sees them -- it only makes a row when `_SEC_RE` matches.  They are read by `save_tail`.
+#
+# WHY THEY MATTER: the runner charges both to the `save` section, so `runtime_metrics.save_s`
+# contains them.  The ladder's `t_save` is a mean over CHECKPOINT lines and does not.  Without
+# these, the two instruments named `save` measure different work and neither says so.
+_IDX_BUILD_RE = re.compile(r'\[save\] index build ([\d.]+)s')
+_RUN_END_RE = re.compile(r'\[save\] run-end close ([\d.]+)s')
+_TS_RE = re.compile(r'^(\d\d):(\d\d):(\d\d)\s')
 _SECTIONS = ['build', 'reord', 'pre', 'sim', 'extr', 'inv', 'db']
 
 
@@ -81,9 +104,60 @@ def parse(log_path):
             d['kf'] = float(kf[1]) if kf else 0.0     # overlay: subset of 'pre'
             gc = _GC_RE.search(line)
             d['gc'] = float(gc[1]) if gc else 0.0     # overlay: overlaps everything
+            for _key, _re in (('sql', _SQL_RE), ('pkl', _PKL_RE), ('drn', _DRN_RE),
+                              ('dbmb', _DBMB_RE), ('walmb', _WALMB_RE)):
+                _m = _re.search(line)
+                d[_key] = float(_m[1]) if _m else 0.0   # sub-partition of 'db'; 0.0 pre-2026-09-17
+            _r = _ROWS_RE.search(line)
+            d['rows'] = float(_r[1]) if _r else 0.0
             b = _BATCH_RE.search(line)
             rows.append((int(b[1]) if b else -1, d))
     return rows
+
+
+def save_tail(log_path):
+    """The per-arm save costs a checkpoint line cannot carry, plus the wall split.
+
+    Returns `{index_build_s, run_end_close_s, arms, span_s, sim_s, analysis_s}` -- means over
+    arms for the two costs, and seconds for the split.
+
+    THE SPLIT'S BOUNDARY is the last line that is either a checkpoint or a per-arm save line:
+    everything after it is the analysis half, which runs in the same subprocess. That is what
+    makes the analysis half measurable without a second run -- it was already in the log.
+    """
+    import statistics as _st
+    builds, closes, stamps, last_sim = [], [], [], None
+    # THE CLOCK IS UNWRAPPED, because the log stamps `%H:%M:%S` with no date. Seconds-of-day
+    # differences go NEGATIVE the moment a run crosses midnight, and the deep ladder is a
+    # ~1h45m job that is routinely launched in the evening. Every backwards step adds a day.
+    prev, day = None, 0
+    with open(log_path, encoding='utf-8', errors='replace') as fh:
+        for line in fh:
+            m = _TS_RE.match(line)
+            if m:
+                t = int(m[1]) * 3600 + int(m[2]) * 60 + int(m[3])
+                if prev is not None and t < prev:
+                    day += 86_400
+                prev = t
+                t += day
+                stamps.append(t)
+                if _SEC_RE.search(line) or '[save] ' in line:
+                    last_sim = t
+            b = _IDX_BUILD_RE.search(line)
+            if b:
+                builds.append(float(b[1]))
+            c = _RUN_END_RE.search(line)
+            if c:
+                closes.append(float(c[1]))
+    if not stamps:
+        return {}
+    span = stamps[-1] - stamps[0]
+    sim = (last_sim - stamps[0]) if last_sim is not None else span
+    return {'index_build_s': _st.fmean(builds) if builds else 0.0,
+            'run_end_close_s': _st.fmean(closes) if closes else 0.0,
+            'arms': len(closes),
+            'span_s': float(span), 'sim_s': float(sim),
+            'analysis_s': float(span - sim)}
 
 
 def _means(rows):

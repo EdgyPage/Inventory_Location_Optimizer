@@ -63,18 +63,25 @@ and admissions carry `SOURCE = 'trailer'`, the fourth `PutawayItem` provenance.
 """
 from __future__ import annotations
 
+from collections import deque
 from math import exp
 
 import numpy as np
 
+from Warehouse.kernel import perf_probe as _perf
 from Inbound.priorities import (
-    DockContext, bounded_order, dock_key, global_key, local_key, yard_key)
+    DockContext, LazyRanking, _fifo_trailer, bounded_order, dock_key, local_key, yard_key)
 from Inbound.trailer import Trailer, Trailer53
 
 #: The lead draw's DOMAIN TAG — the middle entropy word that keeps this stream disjoint
 #: from every other consumer of the world seed.  A literal, never derived: its whole job
 #: is to be stable, because changing it re-rolls every lead schedule in the archive.
 _LEAD_TAG: int = 0x1EAD
+
+#: Staging slots at the dock when nobody says otherwise.  THE declaration -- both transit
+#: classes below and `Optimization.config.settings.INBOUND_DOCK_DOORS` read THIS rather than
+#: restating 4, so a dock built by a fixture cannot silently differ from the run's.
+DEFAULT_DOCK_DOORS: int = 4
 
 #: How a trailer left the yard — the `yard_trailers.status` LABEL, declared beside the two
 #: methods that stamp it.  Three values and no fourth: a trailer either emptied through a
@@ -95,7 +102,7 @@ class TrailerTransit:
 
     def __init__(self, trailer_type: type = None, *, lead_s: float = 0.0,
                  lead_sigma: float = 0.0, lead_seed: int = 0,
-                 doors: int = 4, global_policy: str = 'fifo',
+                 doors: int = DEFAULT_DOCK_DOORS,
                  local_policy: str = 'fifo', bound: int | None = None):
         self.trailer_type = trailer_type if trailer_type is not None else Trailer53
         # `lead_s` is the MEDIAN once `lead_sigma` is positive, and the whole lead when it
@@ -104,7 +111,10 @@ class TrailerTransit:
         self.lead_sigma = float(lead_sigma)
         self.lead_seed = int(lead_seed)
         self.doors = int(doors)
-        self._global = global_key(global_policy)
+        # v1's trailer order, by arrival.  This was `global_key(global_policy)` against a
+        # one-entry registry until 2026-09-16; the standing yard replaced that decision
+        # rather than deferring it, so no second entry could ever arrive.
+        self._global = _fifo_trailer
         self._local = local_key(local_policy)
         self.bound = bound
         self._open: Trailer | None = None       # loading at the ordering site
@@ -338,24 +348,37 @@ class YardTransit(TrailerTransit):
       trailer left through rather than re-derived downstream from the null pattern: the
       two producers know which they are, and a reader inferring `discarded` from "never
       staged" would silently reclassify the day someone stages a trailer they then drop.
-    * `INBOUND_GLOBAL_POLICY` and the parent's global registry are UNREAD here — the
-      yard/dock registries are the standing model's split of that decision.
+    * The parent's trailer order is UNREAD here — the yard/dock registries are the
+      standing model's split of that decision.  There was a `GLOBAL_POLICIES` registry and
+      an `INBOUND_GLOBAL_POLICY` knob behind it until 2026-09-16; this class is the reason
+      they could never gain a second entry, so both were deleted.
     """
 
     #: What `_receive` probes (via getattr, default False) to find the standing surfaces.
     STANDING = True
 
-    __slots__ = ('allocation', 'door_team', '_yard_key', '_dock_key', '_staged', 'stamps',
-                 'gain_bundle')
+    __slots__ = ('allocation', 'door_team', 'door_fill', '_yard_key', '_dock_key', '_staged',
+                 'stamps', 'gain_bundle', 'plan_trace')
+
+    #: How a free door is plugged.  'drain' (the default, every run before 2026-09-23): the
+    #: yard admits arrivals once a site day, at the drain, and a door that frees mid-shift
+    #: takes the next trailer of the DRAIN-FROZEN yard ranking -- a trailer that arrives
+    #: after the drain waits for tomorrow's even beside an idle door.  'asap': a door is
+    #: plugged the instant it frees or a trailer arrives while it stands free, and WHICH
+    #: trailer is decided at every plug over the trailers standing at that instant (the
+    #: ranking's inputs stay the drain's frozen context -- the once-a-day yard update).
+    DOOR_FILLS = ('drain', 'asap')
 
     def __init__(self, trailer_type: type = None, *, lead_s: float = 0.0,
                  lead_sigma: float = 0.0, lead_seed: int = 0,
-                 doors: int = 4, yard_policy: str = 'fifo', dock_policy: str = 'fifo',
+                 doors: int = DEFAULT_DOCK_DOORS,
+                 yard_policy: str = 'fifo', dock_policy: str = 'fifo',
                  local_policy: str = 'fifo', bound: int | None = None,
-                 allocation: str = 'split', door_team: int | None = None):
+                 allocation: str = 'split', door_team: int | None = None,
+                 door_fill: str = 'drain'):
         super().__init__(trailer_type, lead_s=lead_s, lead_sigma=lead_sigma,
                          lead_seed=lead_seed, doors=doors,
-                         global_policy='fifo', local_policy=local_policy, bound=bound)
+                         local_policy=local_policy, bound=bound)
         self._yard_key = yard_key(yard_policy)
         self._dock_key = dock_key(dock_policy)
         if allocation not in ('split', 'merged'):
@@ -374,6 +397,13 @@ class YardTransit(TrailerTransit):
             raise ValueError(f'door_team {door_team!r} must be at least 1 receiver, or '
                              f'None for uncapped')
         self.door_team = None if door_team is None else int(door_team)
+        if door_fill not in self.DOOR_FILLS:
+            raise ValueError(f'unknown door fill {door_fill!r}; known: {self.DOOR_FILLS}')
+        if door_fill == 'asap' and allocation != 'split':
+            raise ValueError("door_fill 'asap' plugs doors mid-shift and deals the plugged "
+                             "trailer a team from the idle pool, which only the 'split' door "
+                             "teams have; 'merged' pools one gang over every door")
+        self.door_fill = door_fill
         self._staged: list = []       # holding a door, in staging order
         self.stamps: list = []        # (seq, arrived, staged, emptied, status) per finished
         # The gain arms' machinery, assigned by the DRIVER after construction when a
@@ -382,6 +412,10 @@ class YardTransit(TrailerTransit):
         # owner PROVIDER the evaluator resolves through (`Inbound.gain.OneOwnerBundle`
         # over this leaf's one `GainBundle`), not the bundle itself.
         self.gain_bundle = None
+        # THE PLAN TRACE SINK the driver arms for a traced drain and clears otherwise
+        # (`_SiteDock`, probe cells only); handed to the drain's ctx at freeze.  None --
+        # every production run -- records nothing.
+        self.plan_trace = None
 
     # ── the calendar (all that release() does here) ───────────────────────────────
     def release(self, now_s: float | None = None) -> list:
@@ -415,6 +449,35 @@ class YardTransit(TrailerTransit):
         self._yard.sort(key=lambda t: (
             t.arrived_s if t.arrived_s is not None else float('-inf'), t.seq))
         return []
+
+    # ── mid-shift arrivals (door_fill 'asap' only) ─────────────────────────────────
+    def next_arrival(self):
+        """`(arrival_s, trailer)` for the trailer in transit that arrives first, or None.
+
+        The arrival instant is the event stamp `release` would give it (dispatch + lead).
+        A trailer with no dispatch stamp or no lead never arrives mid-drain: the former has
+        no calendar to arrive on, the latter arrived at `release` already."""
+        best = None
+        for t in self._in_transit:
+            if t.lead_s <= 0.0 or t.dispatched_s is None:
+                continue
+            at = t.dispatched_s + t.lead_s
+            if best is None or (at, t.seq) < (best[0], best[1].seq):
+                best = (at, t)
+        return best
+
+    def admit(self, trailer: Trailer) -> None:
+        """Move one trailer from transit into the yard at its arrival instant, keeping the
+        yard in charter order (arrival stamp, seq) -- exactly as `release` would have landed
+        it at the next drain, only now."""
+        self._in_transit.remove(trailer)
+        trailer.arrived_s = trailer.dispatched_s + trailer.lead_s
+        key = (trailer.arrived_s, trailer.seq)
+        i = len(self._yard)
+        while i > 0 and (self._yard[i - 1].arrived_s if self._yard[i - 1].arrived_s is not None
+                         else float('-inf'), self._yard[i - 1].seq) > key:
+            i -= 1
+        self._yard.insert(i, trailer)
 
     # ── plans-at-arrival (the manager packs; this hands it the lots) ──────────────
     def unplanned(self) -> list:
@@ -453,17 +516,46 @@ class YardTransit(TrailerTransit):
                           free_doors=self.doors - len(self._staged),
                           yard_depth=len(self._yard))
         ctx.gain = self.gain_bundle
+        # The drain's shared gain cache, for the two rankings this ctx serves; see
+        # `DockContext.gain_cache`.  Only a gain arm has anything to put in it.
+        if self.gain_bundle is not None:
+            ctx.gain_cache = {}
+            # The plan trace sink, when the driver armed one for THIS drain (a probe cell
+            # on a traced batch); None everywhere else.  See `DockContext.plan_trace`.
+            ctx.plan_trace = self.plan_trace
         return ctx
 
     def yard_order(self, ctx: DockContext) -> list:
         """The drain-frozen YARD ranking: which standing trailer takes the next freed
         door.  Consumed front-first by every same-drain refill — no mid-drain re-score."""
-        return bounded_order(list(self._yard), self._yard_key, ctx, self.bound)
+        if ctx.plan_trace is not None:
+            ctx.ranking = 'yard'
+        _t = _perf.now()
+        out = bounded_order(list(self._yard), self._yard_key, ctx, self.bound)
+        _perf.add('inb_yplan', _perf.now() - _t)
+        return out
+
+    def yard_ranking(self, ctx: DockContext):
+        """`yard_order` as the PULL QUEUE a drain consumes front-first: a `LazyRanking`
+        for a gain entry (its unpulled rounds are never priced), a deque over the same
+        list for every other policy.  Same order either way; the one consumer that needs
+        the whole list at once -- none in `receiving` -- calls `yard_order`."""
+        if ctx.plan_trace is not None:
+            ctx.ranking = 'yard'
+        _t = _perf.now()
+        out = bounded_order(list(self._yard), self._yard_key, ctx, self.bound, lazy=True)
+        _perf.add('inb_yplan', _perf.now() - _t)
+        return out if isinstance(out, LazyRanking) else deque(out)
 
     def dock_order(self, ctx: DockContext) -> list:
         """The drain-frozen DOCK ranking over staged trailers: the crew-allocation
         preference, and the canonical handoff order's first key."""
-        return bounded_order(list(self._staged), self._dock_key, ctx, self.bound)
+        if ctx.plan_trace is not None:
+            ctx.ranking = 'dock'
+        _t = _perf.now()
+        out = bounded_order(list(self._staged), self._dock_key, ctx, self.bound)
+        _perf.add('inb_dplan', _perf.now() - _t)
+        return out
 
     @property
     def free_doors(self) -> int:

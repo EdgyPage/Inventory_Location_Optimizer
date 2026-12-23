@@ -93,9 +93,18 @@ pure gain (only already-overdue trailers jump), >= threshold = pure FIFO.
 
 # ── the futuresight window (`futuresight`) ────────────────────────────────────────
 
-`gain_forecast` reading `ctx.space.window` — the declared-unlawful upper-bound
-REFERENCE ("Define the inbound objective" decision 6): a real WMS cannot see
-undispatched orders, so this arm never enters the recommendable set.  The window is
+`gain_forecast` reading `ctx.space.window` — the declared-unlawful CLAIRVOYANCE
+REFERENCE ("Define the inbound objective" decision 6; the term sharpened by "Decide the
+futuresight family's place", 32): a real WMS cannot see undispatched orders, so this arm
+never enters the recommendable set.
+
+NOT an upper bound, and the difference is publishable rather than pedantic.  The window
+replaces the demand RATE inside an UNCHANGED greedy, so w=inf prices each unit's future
+picks exactly while the ORDERING stays a heuristic — it bounds PRICING ACCURACY, never
+achievable gain.  A reference arm may therefore finish BEHIND a lawful one, which is a
+finding (the binding constraint is the ordering, not the estimate) and not a pathology;
+"the lawful arm is at the ceiling" is not a reading this arm supports in either
+direction.  The window is
 the next `INBOUND_FUTURESIGHT_BATCHES` script batches' realized demand ('all' = the
 oracle w=inf), driver-fed on its own view slot; the batch script is i.i.d. draws from
 the static rates, so the edge is exactly SAMPLING-NOISE knowledge — which SKUs land,
@@ -113,12 +122,22 @@ from __future__ import annotations
 
 from collections import defaultdict
 from heapq import merge as _hmerge
+from itertools import islice as _islice
 from math import isclose
 
-from Inbound.priorities import DOCK_POLICIES, YARD_POLICIES, ordering
+from Inbound import gain_cow as _cow          # READ THE TABLES THROUGH THE MODULE -- see
+                                             # gain_cow's docstring: a bare imported name
+                                             # would make the sabotage tests stop biting.
+from Inbound.gain_bundle import (
+    DEFAULT_FEE_THRESHOLD_DAYS, DEFAULT_URGENCY_HORIZON_DAYS,
+    GainBundle, OneOwnerBundle, SiteGainBundle)
+from Inbound.priorities import DOCK_POLICIES, POLICY_VIEW_NEEDS, YARD_POLICIES, ordering
 
+from Warehouse.kernel import perf_probe as _perf
 from Warehouse.kernel.cost_model import height_multiplier, per_pick
 from Warehouse.kernel.regime import REGIMES, regime_of_key
+from Warehouse.kernel.timeline import SECONDS_PER_DAY
+from Warehouse.operations.putaway import put_seconds_at
 
 #: The entry names that need a driver-injected `GainBundle` on the transit.
 #: `futuresight` ADDITIONALLY needs the window feed — the driver refuses at startup
@@ -127,309 +146,68 @@ from Warehouse.kernel.regime import REGIMES, regime_of_key
 GAIN_POLICIES: frozenset = frozenset({'gain_myopic', 'gain_forecast', 'gain_gated',
                                       'futuresight'})
 
-#: The placement families `_gain_bundle_for` can build a FAITHFUL bundle for — the other side
-#: of the same seam.  A gain policy run against any other restock rule refuses loudly rather
-#: than pricing a fiction under that arm's name, so this tuple is the phase-2 selection's
-#: constraint: a chosen rule outside it needs the evaluator EXTENDED before it can be swept.
-#:
-#: Declared here rather than in the driver so the funnel's selector can read it without
-#: importing the simulation, and so there is one list rather than a dispatch chain and a
-#: remembered copy.  `Tests/unit/test_restock_selection.py` pins it against what the driver
-#: actually accepts.
-#:
-#: `fifo` leads because it is the one entry that is not optional: 08 makes it a mandatory
-#: phase-2 rider, and a gain cell builds a bundle for EVERY arm in its set, so without it
-#: all five gain cells refuse at worker startup (ticket 21).
-FAITHFUL_GAIN_FAMILIES: tuple[str, ...] = ('fifo', 'tmin', 'tmax',
-                                           'rank_popularity', 'rank_random')
+# ── FAITHFUL_GAIN_FAMILIES lives in `Optimization/config/strategies.py` ───────────
+#
+# The placement families `_gain_bundle_for` can build a FAITHFUL bundle for — the other side
+# of the same seam.  A gain policy run against any other restock rule refuses loudly rather
+# than pricing a fiction under that arm's name, so that tuple is the phase-2 selection's
+# constraint: a chosen rule outside it needs the evaluator EXTENDED before it can be swept.
+#
+# It was declared HERE until ticket 03, with this reason: "so the funnel's selector can read
+# it without importing the simulation, and so there is one list rather than a dispatch chain
+# and a remembered copy."  Both halves are better served from `strategies.py`, where it is
+# DERIVED from which `PlacementPolicy` declares a `gain` adapter — the selector already
+# imports that module and still never touches `strategy_runner`, and there is now no second
+# list to remember.  `Inbound/` never read it: every consumer is in `Optimization/`, which is
+# also why moving it crosses no boundary.
+#
+# `fifo` leads the derived order because it is the one entry that is not optional: 08 makes it
+# a mandatory phase-2 rider, and a gain cell builds a bundle for EVERY arm in its set, so
+# without it all five gain cells refuse at worker startup.
 
-_SECONDS_PER_DAY = 86400.0
+# ── the seconds->days divisor: IMPORTED, never restated ───────────────────────────
+# `SECONDS_PER_DAY` comes from `Warehouse.kernel.timeline` at the top of this module and
+# was declared HERE, as a bare `86400.0`, until "Pin the day divisor" (30).  The gate below
+# and the fee metric (`frames._ydf`) are the "one knob, two readers" `settings.py` promises
+# can never disagree about overdue -- and each was converting seconds to days from its own
+# literal, which is the `units.py` failure recurring in a new place.
+#
+# They cannot import each other: `{forbid: [inbound, evaluations]}` is the rule and it is
+# the right one, since receiving must not depend on analysis.  So the shared declaration
+# sits in `wh_kernel`, which both may read, and `Tests/unit/test_gain_plan.py` section 4b
+# hands the same span to both readers and fails when they disagree.
+#
+# A CALENDAR day, three times the site day a batch is measured in; `timeline` declares the
+# pair side by side and carries the note on which is which.
 
-
-class GainBundle:
-    """Everything arm-specific the evaluator needs, injected by the driver.
-
-    Three adapters, and the bundle picks exactly one.  `uniform` selects the uniform
-    adapter (`fifo`: no pool, no direction — the tier's mean and a seat count).  Else
-    `pool_factory` None selects the merge adapter (extremal-D family, direction
-    `minimize`); otherwise the pool adapter calls
-    `pool_factory(candidates, aisle_sku_sets, aisle_idx_sets, aisle_demand_sum, wp)`
-    with FRESH copies of the three aisle dicts per evaluation.  `expect_heads` prices
-    each unit at the mean over `heads_of(pool)` before consuming (rank_random's no-RNG
-    expectation).  `wp_of` / `binkey_of` / `tier_ranks_for` are handed over because
-    their home (`wh_inventory`) is a forbidden import — the broker rule.
-
-    `minimize` is INERT under `uniform`: a uniform draw has no extremal direction to
-    sort a tier by, so nothing reads it.  It is left at its default rather than
-    refused, because the merge adapter's default is the same value.
-
-    The two days-denominated knobs ride here because the gate entry has no other
-    channel to CONFIG (`inbound_spec()` -> driver -> bundle, the five-seam path).
-    """
-
-    __slots__ = ('minimize', 'pool_factory', 'expect_heads', 'heads_of', 'uniform',
-                 'aisle_sku_sets', 'aisle_idx_sets', 'aisle_demand_sum',
-                 'put_speed', 'wp_of', 'binkey_of', 'tier_ranks_for',
-                 'fee_threshold_days', 'urgency_horizon_days')
-
-    def __init__(self, *, put_speed, wp_of, binkey_of, tier_ranks_for,
-                 minimize: bool = True, pool_factory=None, expect_heads: bool = False,
-                 heads_of=None, uniform: bool = False, aisle_sku_sets=None,
-                 aisle_idx_sets=None, aisle_demand_sum=None,
-                 fee_threshold_days: float = 2.0,
-                 urgency_horizon_days: float = 0.0):
-        if expect_heads and (pool_factory is None or heads_of is None):
-            raise ValueError('expect_heads prices over the pool\'s aisle heads — it '
-                             'needs both pool_factory and heads_of')
-        if uniform and (pool_factory is not None or expect_heads):
-            raise ValueError('the uniform adapter serves a family with NO pool (fifo); '
-                             'pool_factory / expect_heads belong to the pool adapter '
-                             'and would be silently ignored here')
-        self.uniform = bool(uniform)
-        self.minimize = bool(minimize)
-        self.pool_factory = pool_factory
-        self.expect_heads = bool(expect_heads)
-        self.heads_of = heads_of
-        self.aisle_sku_sets = aisle_sku_sets if aisle_sku_sets is not None else {}
-        self.aisle_idx_sets = aisle_idx_sets if aisle_idx_sets is not None else {}
-        self.aisle_demand_sum = aisle_demand_sum if aisle_demand_sum is not None else {}
-        self.put_speed = put_speed
-        self.wp_of = wp_of
-        self.binkey_of = binkey_of
-        self.tier_ranks_for = tier_ranks_for
-        self.fee_threshold_days = float(fee_threshold_days)
-        self.urgency_horizon_days = float(urgency_horizon_days)
+#: The two days-denominated knobs' defaults, for the same reason the divisor above is
+#: imported: they had a literal here AND in `settings.py`, which is two numbers for one
+#: meaning.  The declaration is HERE because this package may not import the run harness
+#: ({forbid: [inbound, optimization]}), so `settings.INBOUND_FEE_THRESHOLD_DAYS` and
+#: `INBOUND_URGENCY_HORIZON_DAYS` read these.  CALENDAR days, like the divisor.
+#: Declared in `gain_bundle` beside the bundle that carries them, re-exported here
+#: because the ENTRIES below read them and every caller already imports this module.
 
 
-class OneOwnerBundle:
-    """The single-channel bundle provider: `for_key` ignores the key and hands back
-    the ONE `GainBundle` it holds — that same instance, never a copy.
+class _LazySeq:
+    """A read-once iterator dressed as the `[list, cursor]` slot's list: `len` is known
+    up front and `seq[i]` draws the iterator up to `i`.  `_place_merge` reads a slot's
+    list only as `len(lst)` and `lst[cur]` with `cur` rising by one, so a merged tail it
+    stops reading after a dozen units never pays for the thousands it did not reach."""
 
-    The evaluator always resolves its arm machinery through `for_key`, so a run with
-    one channel needs something to resolve THROUGH.  This is it, and it is why there is
-    no second path: a bare bundle is refused at `_Evaluator.__init__` rather than
-    sniffed for, so the pricing hot path has one shape whether or not the site dock's
-    composite is what answers.  Byte-identity is structural — the object the evaluator
-    reads is the object the driver built.
+    __slots__ = ('_it', '_buf', '_n')
 
-    `key` is unused BY CONSTRUCTION, not by accident: one owner has one answer.  The
-    cursor hands it `None` before the first group is keyed (`_Evaluator.b`), which this
-    adapter answers like any other key.
-    """
+    def __init__(self, it, n: int):
+        self._it, self._buf, self._n = it, [], n
 
-    __slots__ = ('bundle',)
+    def __len__(self) -> int:
+        return self._n
 
-    def __init__(self, bundle: GainBundle):
-        if not isinstance(bundle, GainBundle):
-            raise TypeError(
-                f'OneOwnerBundle wraps exactly one GainBundle — got '
-                f'{type(bundle).__name__}.  A provider handed in here (a second wrap, '
-                f'or the site composite) would resolve to itself and silently price '
-                f'every owner with whatever the outer lookup returned')
-        self.bundle = bundle
-
-    def for_key(self, key):
-        return self.bundle
-
-    # ── the site-wide half, read off the provider ─────────────────────────────────
-    # The urgency gate reads its two days-denominated knobs from `ctx.gain` itself —
-    # it composes hours and days ABOVE any one owner's placement machinery, so it has
-    # no BinKey to resolve with and must not pick an arbitrary owner's copy.  They are
-    # site CONFIG (`inbound_spec()` -> driver -> bundle), so forwarding is exact here;
-    # a provider with two owners owes a REFUSAL when their copies disagree, and that is
-    # `SiteGainBundle.bind`'s — not this adapter's, which has nothing to disagree with.
-    @property
-    def fee_threshold_days(self) -> float:
-        return self.bundle.fee_threshold_days
-
-    @property
-    def urgency_horizon_days(self) -> float:
-        return self.bundle.urgency_horizon_days
-
-
-#: The bundle fields that belong to the SITE rather than to one owner, and how a
-#: disagreement is detected.  Two groups, because they fail two different ways:
-#:
-#:   * `_SITE_PURE` are read at a **None cursor** — `place_load` calls `binkey_of` to key
-#:     the groups before any owner is resolved, and `_chain` reads `tier_ranks_for` for a
-#:     group whose cursor names the owner but whose spill chain must be the same walk for
-#:     everyone.  They are pure functions handed down by the driver from ONE module-level
-#:     definition, so IDENTITY is the honest test: two equivalent functions would still be
-#:     two answers to a question the evaluator asks once.
-#:   * `_SITE_PACED` are the FLOAT knobs read off the bundle itself — the gate's two
-#:     days-denominated ones, which it reads above any owner's placement machinery.
-#:     Compared with a TOLERANCE, never `==`, as is the one put crew's pair of paces;
-#:     those are checked in the function below rather than named here, because they sit
-#:     one level down, on `put_speed`.
-_SITE_PURE: tuple[str, ...] = ('binkey_of', 'tier_ranks_for')
-_SITE_PACED: tuple[str, ...] = ('fee_threshold_days', 'urgency_horizon_days')
-
-
-def _site_wide_disagreement(ref: GainBundle, other: GainBundle):
-    """`(field, ref value, other value)` for the first SITE-WIDE field two owners answer
-    differently, or None when they agree on all of them.
-
-    `put_speed` is checked on the two paces the evaluator actually READS (`x_pace` /
-    `y_pace`), not on the profile object: the driver builds a `SpeedProfile` per leaf from
-    one payload record, so two equal-valued instances are the lawful case and an identity
-    test here would refuse every coupled run.
-    """
-    for name in _SITE_PURE:
-        a, b = getattr(ref, name), getattr(other, name)
-        if a is not b:
-            return (name, a, b)
-    for axis in ('x_pace', 'y_pace'):
-        a = getattr(ref.put_speed, axis)
-        b = getattr(other.put_speed, axis)
-        if not isclose(a, b, rel_tol=1e-12, abs_tol=1e-12):
-            return (f'put_speed.{axis}', a, b)
-    for name in _SITE_PACED:
-        a, b = getattr(ref, name), getattr(other, name)
-        if not isclose(a, b, rel_tol=1e-12, abs_tol=1e-12):
-            return (name, a, b)
-    return None
-
-
-class SiteGainBundle:
-    """The site dock's bundle provider: ONE `GainBundle` per channel, dispatched by the
-    BinKey's OWN regime — the composite of 05 decision 1.
-
-    A mixed trailer's store units must be priced by the store arm's pool and its
-    fulfillment units by the fulfillment arm's.  `place_load` already groups a load by
-    BinKey and `regime_of_key` reads the regime straight off that key (regime is itself a
-    BinKey component), so the charter's "per-unit, keyed by owning channel" needs no
-    per-unit loop: the seam is one level coarser and free.  This is the SAME owner
-    resolution the site receiving coordinator makes at its step-4 handoff
-    (`regime_of(item.unit)`) — one fact, read through the key the loop already holds.
-
-    # ── two whole bundles, not one bundle with keyed fields ───────────────────────
-
-    Each owner is the WHOLE `GainBundle` `_gain_bundle_for` built for that leaf, from that
-    leaf's own `mgr` / `strat` / `sctx`.  `_gain_bundle_for` is called twice and is
-    otherwise untouched, which is what keeps each half FAITHFUL TO ITS ARM structurally
-    rather than by argument: neither is rebuilt, reinterpreted or averaged, so the
-    composite adds nothing neither arm would do.  Owner-keyed FIELDS on one bundle were
-    the rejected alternative — `GainBundle.__init__`'s cross-field refusals (an
-    `expect_heads` with no pool; a `uniform` carrying one) would silently stop applying,
-    because the five arm fields would no longer sit on one object to be checked against
-    each other.
-
-    # ── what is NOT keyed, and the refusal that makes that safe ───────────────────
-
-    Half the bundle is already site-wide: `binkey_of` and `tier_ranks_for` are pure,
-    `put_speed` is the one put crew's (`put_crew_spec()` — one site CONFIG), and the
-    gate's `fee_threshold_days` / `urgency_horizon_days` are site CONFIG too.  `wp_of`
-    needs no keying because on the payload this code actually receives the two owners'
-    copies are IDENTICAL FUNCTIONS OF DIFFERENT DATA and the refusal below covers them:
-    `workunits` sets `ch_wp.by_regime = None` on every mixed-catalogue channel leaf, so
-    `_wp_for(wp, unit)` returns that leaf's own `wp` unchanged and dispatches nothing.
-    (An earlier draft of this paragraph said `_wp_for` "ALREADY dispatches per regime".
-    It does not, here — the per-regime table is nulled one layer up, and it is the leaf's
-    own regime-pure `wp` that makes the answer right.  A false justification is how the
-    next change goes wrong.)
-
-    So those five are REFUSED at `bind` when two owners disagree, rather than resolved.
-    They cannot differ on a lawful run — both come from one `inbound_spec()` and one
-    `put_crew` record — which is exactly why a silent first-wins would never be noticed.
-    Two of them are also what makes `for_key(None)` honest: the evaluator resolves with a
-    None cursor to key its groups in the first place, and answering that with the
-    first-bound owner is only lawful because every owner answers it the same.
-    """
-
-    __slots__ = ('_owners',)
-
-    def __init__(self):
-        #: regime -> that channel's GainBundle, in BIND order.  The first entry is the
-        #: site-wide reference every later bind is checked against, and the one a None
-        #: cursor is answered with.
-        self._owners: dict = {}
-
-    def __repr__(self):
-        return f'SiteGainBundle(owners={tuple(self._owners)!r})'
-
-    @property
-    def owners(self) -> tuple:
-        """The bound regimes, in bind order — observability for the driver and the tests."""
-        return tuple(self._owners)
-
-    def bind(self, regime: str, bundle: GainBundle) -> None:
-        """Serve `regime`'s units with `bundle`.  Called once per leaf, at leaf build, by
-        the driver that owns both leaves — the same shape `SiteReceiving.bind` and
-        `PutawayPool.bind` have, and for the same reason: a leaf cannot see the site.
-        """
-        if not isinstance(bundle, GainBundle):
-            raise TypeError(
-                f'a SiteGainBundle owner is exactly one GainBundle — got '
-                f'{type(bundle).__name__} for {regime!r}.  A provider bound here (a '
-                f'OneOwnerBundle, or this composite itself) would resolve through a '
-                f'SECOND lookup and price every key with whatever that one returned')
-        if regime not in REGIMES:
-            raise ValueError(
-                f'{regime!r} is not a storage regime {REGIMES!r}; the regime a bundle '
-                f'binds under is what a BinKey resolves TO, so a name outside the set '
-                f'would never be reached and its channel would silently price against '
-                f'the other one, or refuse on the first mixed group')
-        if regime in self._owners:
-            raise ValueError(
-                f'the {regime} arm is already bound to this site bundle; two owners of '
-                f'one channel means one of the two leaves would price every one of its '
-                f'own units with the other leaf\'s placement machinery')
-        if self._owners:
-            ref = next(iter(self._owners.values()))
-            bad = _site_wide_disagreement(ref, bundle)
-            if bad is not None:
-                name, a, b = bad
-                raise ValueError(
-                    f'the site bundle\'s owners disagree on {name}: '
-                    f'{tuple(self._owners)[0]} says {a!r} and {regime} says {b!r}.  That '
-                    f'field is the SITE\'s, not a channel\'s — the gate composes hours and '
-                    f'days above any one owner and has no BinKey to resolve with, and the '
-                    f'pure lookups are read before any group is keyed at all.  Both come '
-                    f'from one spec, so a disagreement means the payload was assembled by '
-                    f'hand; picking one would be a first-wins nobody would ever see')
-        self._owners[regime] = bundle
-
-    def for_key(self, key) -> GainBundle:
-        """The arm machinery owning `key`'s group — `regime_of_key`, never `regime_of`.
-
-        A BinKey is a plain tuple, so `regime_of` would fall through every getattr and
-        answer 'store' for a fulfillment key, silently and always in the same direction
-        (`Inbound/site_space.py` hit the same trap on the bin side).
-
-        `None` is the evaluator's pre-cursor read — `place_load` calls `binkey_of` to form
-        the groups before any of them is keyed — and it is answered with the FIRST-BOUND
-        owner.  That is exact rather than arbitrary: `bind` refuses owners whose site-wide
-        fields differ, so every owner answers those reads identically.
-        """
-        if key is None:
-            if not self._owners:
-                raise ValueError(
-                    'this site bundle has no owner bound yet; the driver binds one per '
-                    'leaf at leaf build, before the batch loop, so an empty lookup means '
-                    'the composite reached a drain without its leaves')
-            return next(iter(self._owners.values()))
-        regime = regime_of_key(key)
-        got = self._owners.get(regime)
-        if got is None:
-            raise ValueError(
-                f'a {regime!r} unit was priced at a site dock whose gain bundle serves '
-                f'{tuple(self._owners)!r}; a load reaching the evaluator with no owner '
-                f'for its regime would otherwise be priced under another channel\'s arm '
-                f'and ranked on a pool that cannot grant it a single bin (key {key!r})')
-        return got
-
-    # ── the site-wide half, read off the provider ─────────────────────────────────
-    # The urgency gate reads these two off `ctx.gain` itself: it composes hours and days
-    # ABOVE any one owner's placement machinery, so it has no BinKey to resolve with.  It
-    # gets the reference owner's copy, which `bind` has proven is every owner's copy —
-    # the obligation `OneOwnerBundle` states and this class discharges.
-    @property
-    def fee_threshold_days(self) -> float:
-        return self.for_key(None).fee_threshold_days
-
-    @property
-    def urgency_horizon_days(self) -> float:
-        return self.for_key(None).urgency_horizon_days
+    def __getitem__(self, i: int):
+        buf = self._buf
+        while len(buf) <= i:
+            buf.append(next(self._it))
+        return buf[i]
 
 
 class _Evaluator:
@@ -468,9 +246,25 @@ class _Evaluator:
 
     __slots__ = ('_site', '_key', 'space', 'taken', 'unseated',
                  '_sorted_now', '_sorted_pred', '_wp', '_chain_cache', '_worst',
-                 '_wr', '_mom')
+                 '_wr', '_mom', '_tiers', '_tmpl', '_shared_excl', '_b', '_ps',
+                 'force_merge', '_pool_memo')
 
-    def __init__(self, bundle, space, window_rates=None):
+    #: The caches that are pure functions of (space, bundle) and may therefore be SHARED
+    #: across the two rankings of one drain -- `shared` below, `DockContext.gain_cache`.
+    #: None of them stores a `_pair_cost` output, which is the clause that lets a
+    #: `futuresight` ranking share with a `gain_forecast` one: `window_rates` reaches
+    #: pricing through `_wr` alone, and every structure here is geometry or wiring (sorted
+    #: bins, frozen tiers, tier means, the worst bin of a chain, speed params, spill
+    #: chains).  `taken` and `unseated` are deliberately NOT in this list.
+    _SHARED_CACHES = ('_sorted_now', '_sorted_pred', '_wp', '_chain_cache', '_worst',
+                      '_mom', '_tiers', '_pool_memo')
+
+    def __init__(self, bundle, space, window_rates=None, shared=None, force_merge=False):
+        #: PRICE A POOL FAMILY WITH THE MERGE RUNG instead of its own pool -- the
+        #: pool-free candidate reduction the plan trace measures (`.scratch/inbound-
+        #: throughput/` 03).  False everywhere in production: only `_traced` sets it, on an
+        #: evaluator of its own whose order is recorded and never served.
+        self.force_merge = bool(force_merge)
         if not hasattr(bundle, 'for_key'):
             raise TypeError(
                 f'the evaluator resolves its arm machinery per BinKey owner and always '
@@ -482,6 +276,15 @@ class _Evaluator:
         #: The owner of the group being priced — the cursor `_params` advances.  None
         #: until the first group is keyed; see the class docstring.
         self._key = None
+        #: `_site.for_key(_key)` MEMOISED, and `_ps` the put speed read off it.  The
+        #: resolution is a pure function of `_key`, which moves exactly once per BinKey
+        #: group, and both are invalidated there.  Measured on the corrected yard ladder
+        #: (2026-09-20): `b` and `for_key` were 193,833 calls EACH at T=10.7, growing at
+        #: k=1.86 -- pure indirection on the T(T+1) term, re-resolving a value a whole
+        #: group shares.  `put_speed` is the hottest single reader (`_cost_at`, 80,530
+        #: calls at k=1.93), so it is hoisted out of the property entirely.
+        self._b = None
+        self._ps = None
         self.space = space
         #: {sku: (window total, window events)} for the futuresight entry, None for
         #: every lawful arm — swaps the static rates out of `_pair_cost` only.
@@ -490,18 +293,70 @@ class _Evaluator:
         self.taken: set = set()
         #: units priced past total exhaustion — observability, nothing reads it back.
         self.unseated = 0
-        self._sorted_now: dict = {}     # key -> bins in arm-D order (merge adapter)
-        self._sorted_pred: dict = {}
-        self._wp: dict = {}             # own BinKey -> (wp, x_pace, y_pace)
-        self._chain_cache: dict = {}    # own BinKey -> spill chain (ascending tiers)
-        self._worst: dict = {}          # chain head -> worst bin over the whole chain
-        self._mom: dict = {}            # (key, predicted, brackets) -> tier means
+        # THE SEVEN PURE STRUCTURES.  `shared` is the DRAIN's dict when the caller has one
+        # (`DockContext.gain_cache`), so the second ranking of a drain opens over the first
+        # ranking's tiers instead of rebuilding every one of them; a fresh dict each
+        # otherwise, which is what every test rig, the sabotage hook and the
+        # rebuild-per-candidate reference get.
+        #
+        #   _sorted_now/_sorted_pred  key -> bins in arm-D order (merge adapter)
+        #   _wp                       own BinKey -> (wp, x_pace, y_pace)
+        #   _chain_cache              own BinKey -> spill chain (ascending tiers)
+        #   _worst                    chain head -> worst bin over the whole chain
+        #   _mom                      (key, predicted, brackets) -> tier means
+        #   _tiers                    (key, predicted) -> the tier's candidates sorted ONCE
+        #                             through the bundle's `freeze_tier`; the pool adapter
+        #                             opens over slices of it
+        #
+        # Scoped by the SPACE VIEW, which is frozen for the drain, so nothing here can go
+        # stale within one (`Warehouse/placement/frozen_tier.py`).
+        #: THE ROUND'S PROLOGUE TEMPLATE STORE, and deliberately NOT one of the shared
+        #: seven: it is keyed on the identity of the EXCLUDED SET, which is this
+        #: greedy's own `taken` and this round's own leftover set.  It is dropped
+        #: whenever the greedy commits (`drop_templates`), because every template in it
+        #: was built over a take-set that has just moved.  See `frozen_tier._CowBuckets`
+        #: for what it holds and why an open reads it copy-on-write.
+        self._tmpl: dict = {}
+        #: The ids of the exclusion sets THIS ROUND hands to more than one candidate --
+        #: `taken` and the round's leftover base `B`, declared by `plan_order`.  Only
+        #: those are worth a template: a defer side's `B - hole_t` belongs to ONE
+        #: candidate, so memoising it would be written once, read once, and held until
+        #: the commit -- tens of MB a worker, for nothing.
+        self._shared_excl: frozenset = frozenset()
+        if shared is None:
+            for _n in self._SHARED_CACHES:
+                setattr(self, _n, {})
+        else:
+            for _n in self._SHARED_CACHES:
+                got = shared.get(_n)
+                if got is None:
+                    got = shared[_n] = {}
+                setattr(self, _n, got)
+
+    # ── the round's prologue templates ────────────────────────────────────────────
+    def drop_templates(self) -> None:
+        """Forget every memoised pool prologue.  Called by `plan_order` the instant the
+        greedy commits a load's takes.
+
+        THE STORE IS KEYED ON THE EXCLUDED SET'S IDENTITY and `taken` is updated IN PLACE,
+        so its id does not move when its contents do: without this, the next round's opens
+        over `taken` would be served a prologue built before the commit -- bins the greedy
+        has since consumed, still standing.  That is the one way this cache can be wrong,
+        and it is why the drop is unconditional rather than a comparison."""
+        self._tmpl.clear()
 
     # ── the owner cursor ──────────────────────────────────────────────────────────
     @property
     def b(self) -> GainBundle:
-        """The arm machinery owning the group being priced (class docstring)."""
-        return self._site.for_key(self._key)
+        """The arm machinery owning the group being priced (class docstring).
+
+        Resolved ONCE per group rather than per read.  `for_key` is a pure function of
+        `_key` -- that is the whole protocol -- so the only thing that can invalidate this
+        is `_params` moving the cursor, which is where it is cleared."""
+        b = self._b
+        if b is None:
+            b = self._b = self._site.for_key(self._key)
+        return b
 
     # ── per-key parameters ────────────────────────────────────────────────────────
     def _params(self, unit, own_key):
@@ -510,6 +365,7 @@ class _Evaluator:
         # be able to skip it (a second group with the same wp would then price
         # against the PREVIOUS group's arm).
         self._key = own_key
+        self._b = self._ps = None        # the cursor moved; both memos are the old owner's
         got = self._wp.get(own_key)
         if got is None:
             wp = self.b.wp_of(unit)
@@ -557,8 +413,18 @@ class _Evaluator:
         taken, never on an averaged y (which would be a different, wrong number).
         The sentinel keeps the bracket walk off the put-only path, where it would be
         computed and thrown away for every never-picked unit."""
-        ps = self.b.put_speed
-        put = ps.x_pace * x + ps.y_pace * y
+        # THE SAME EXPRESSION THE SIMULATION BILLS (`putaway.put_seconds_at`), with the
+        # handling term dropped BY NAME rather than by not writing it.  `cost=None` is the
+        # simplification this module's header records -- put travel paid once at the put
+        # crew's speeds -- and `Tests/unit/test_put_seconds_at.py` pins the exact
+        # relationship to the billed reading, so the two can no longer part company
+        # silently.  Dropping the handling term also drops the HEIGHT MULTIPLIER, which is
+        # bin-dependent and therefore does NOT cancel out of a difference between two
+        # candidate bins; that is the part worth revisiting, and ticket 16 records it.
+        ps = self._ps
+        if ps is None:
+            ps = self._ps = self.b.put_speed
+        put = put_seconds_at(x, y, speed=ps, cost=None)
         order = unit.order
         wr = self._wr
         if wr is not None:
@@ -663,6 +529,69 @@ class _Evaluator:
             cache[key] = got
         return got
 
+    def _slot_at(self, key, start, xk, yk, predicted, cache):
+        """`_avail` in FRONTIER form: the same `[list, cursor]` slot, read as an offset
+        into the tier's sorted array instead of a copy filtered by an exclusion set.
+
+        Exact wherever the exclusion set, restricted to this tier, IS the prefix
+        `sorted[:start(key)]` -- which is what `_plan_order_replay` proves of every set
+        a merge-only plan hands a placement (see its docstring).  The now side is the
+        array itself with the cursor at the offset: no copy.  With `predicted`, the
+        view is the same `heapq.merge` `_avail` builds, over the tail, drawn lazily --
+        so its tie rule (the now tier first on equal D, in both directions) is the
+        library's own rather than a restatement of it."""
+        got = cache.get(key)
+        if got is None:
+            off = start(key)
+            now = self._tier_sorted(key, xk, yk, False)
+            if predicted:
+                pred = self._tier_sorted(key, xk, yk, True)
+                dk = lambda b: xk * b.x_phys + yk * b.y_phys
+                tail = _LazySeq(_hmerge(_islice(now, off, None), pred, key=dk,
+                                        reverse=not self.b.minimize),
+                                max(0, len(now) - off) + len(pred))
+                got = [tail, 0]
+            else:
+                got = [now, off]
+            cache[key] = got
+        return got
+
+    def place_load_at(self, units, start, predicted: bool):
+        """`place_load` for a MERGE-ONLY load against a frontier instead of an exclusion
+        set: `start(key)` is the offset into each tier's sorted array below which every
+        bin is excluded.  Returns `(cost, takes, counts)`, `counts` being `{tier: bins
+        taken}` on the now side (None when `predicted`, whose tails are merged views and
+        whose takes nobody commits).
+
+        The grouping, the owner cursor, the unit order and the pricing are `place_load`'s
+        own -- the same loop, the same `_place_merge` -- so the floats are summed in the
+        same order and come out bit-identical.  Only the availability read differs."""
+        cost = 0.0
+        takes: list = []
+        avail_cache: dict = {}
+        groups: dict = {}
+        order: list = []
+        binkey_of = self.b.binkey_of
+        for u in units:
+            k = binkey_of(u)
+            g = groups.get(k)
+            if g is None:
+                groups[k] = g = []
+                order.append(k)
+            g.append(u)
+        for k in order:
+            gunits = groups[k]
+            wp, xk, yk = self._params(gunits[0], k)
+            chain = self._chain(gunits[0], k)
+            c, tk = self._place_merge(gunits, chain, wp, xk, yk, None, predicted,
+                                      avail_cache, start=start)
+            cost += c
+            takes.extend(tk)
+        if predicted:
+            return cost, takes, None
+        counts = {key: slot[1] - start(key) for key, slot in avail_cache.items()}
+        return cost, takes, counts
+
     # ── one virtual placement ─────────────────────────────────────────────────────
     def place_load(self, units, excluded, predicted: bool, *, alloc=None):
         """(cost, takes) of placing `units` against the availability that `excluded`
@@ -682,8 +611,13 @@ class _Evaluator:
             alloc = {}
         groups: dict = {}
         order: list = []
+        # `binkey_of` is one of the three SITE-WIDE fields (class docstring), the same object
+        # for every owner, so hoisting the cursor read out of this loop reads the same
+        # function it read per unit -- and this loop runs once per unit of every one of the
+        # T(T+1) placements a plan makes.
+        binkey_of = self.b.binkey_of
         for u in units:
-            k = self.b.binkey_of(u)
+            k = binkey_of(u)
             g = groups.get(k)
             if g is None:
                 groups[k] = g = []
@@ -696,7 +630,7 @@ class _Evaluator:
             if self.b.uniform:
                 c, tk = self._place_uniform(gunits, chain, wp, xk, yk,
                                             excluded, predicted, avail_cache, alloc)
-            elif self.b.pool_factory is not None:
+            elif self.b.pool_factory is not None and not self.force_merge:
                 c, tk = self._place_pool(gunits, chain, wp, xk, yk,
                                          excluded, predicted, avail_cache)
             else:
@@ -706,10 +640,16 @@ class _Evaluator:
             takes.extend(tk)
         return cost, takes
 
-    def _place_merge(self, gunits, chain, wp, xk, yk, excluded, predicted, cache):
+    def _place_merge(self, gunits, chain, wp, xk, yk, excluded, predicted, cache,
+                     start=None):
         """The k-cheapest merge: units in freq x labor_cost priority order take the
         class's extremal-D available bins in order (the pool's priority minus the
-        co-occurrence term — the proven residue)."""
+        co-occurrence term — the proven residue).
+
+        `start` is the FRONTIER form of `excluded` (`place_load_at`): a callable
+        `key -> offset` into the tier's sorted array, used in place of filtering that
+        array by an exclusion set.  None is the set form every caller but the replay
+        uses."""
         ordered = sorted(gunits, key=lambda u: -(u.order.demand.relative_frequency
                                                  * u.order.labor_cost))
         cost = 0.0
@@ -721,7 +661,9 @@ class _Evaluator:
                 if slot is None:
                     if ci >= len(chain):
                         break
-                    slot = self._avail(chain[ci], excluded, xk, yk, predicted, cache)
+                    slot = (self._avail(chain[ci], excluded, xk, yk, predicted, cache)
+                            if start is None else
+                            self._slot_at(chain[ci], start, xk, yk, predicted, cache))
                 lst, cur = slot
                 if cur < len(lst):
                     b = lst[cur]
@@ -836,18 +778,54 @@ class _Evaluator:
         ex, ey, ehm = mom
         return self._cost_at(unit, ex, ey, ehm, wp, xk, yk)
 
-    def _make_pool(self, cands, wp):
-        """The arm's own pool over COPIES of the aisle bookkeeping — the purity rule:
-        a virtual placement may never advance the live dicts."""
+    def _tier_for(self, key, predicted: bool, wp):
+        """The tier's frozen, sorted candidates for `(key, predicted)` -- built on first
+        touch from exactly the list the eager path filters (`empties`, then `predicted`),
+        so the pools' first-appearance tie-breaks are the same ones."""
+        got = self._tiers.get((key, predicted))
+        if got is None:
+            cands = list(self.space.empties.get(key, ()))
+            if predicted:
+                cands += self.space.predicted.get(key, ())
+            got = self._tiers[(key, predicted)] = self.b.freeze_tier(cands, wp)
+        return got
+
+    def _make_pool(self, cands, wp, *, sliced: bool = False):
+        """The arm's own pool over COPY-ON-WRITE VIEWS of the aisle bookkeeping — the purity
+        rule holds unchanged: a virtual placement may never advance the live dicts.
+
+        One comprehension, per evaluation: the bundle's `aisle_state` says WHICH live
+        dicts this arm's pool commits to and `AISLE_VIEWS` says how each is viewed, so
+        a family that touches more of them costs a driver branch and nothing here.
+
+        THIS IS THE PACKAGE'S HOTTEST LINE, and the reason is the TIER loop below rather than
+        anything about yard depth.  Measured on the real driver: 12.59 pool opens per
+        `place_load` against a mean of 2.8 candidate trailers, so the opens are driven by the
+        spill chain, not by the greedy.  The eager copy walked all 46 live aisles to serve a
+        pool that touches 1.22 of them -- 9.3 million set-element copies in twenty batches on
+        one leaf.  A view pays for what it reads.
+        """
         b = self.b
-        ass = defaultdict(set)
-        for a, v in b.aisle_sku_sets.items():
-            ass[a] = set(v)
-        ais = defaultdict(set)
-        for a, v in b.aisle_idx_sets.items():
-            ais[a] = set(v)
-        ads = defaultdict(float, b.aisle_demand_sum)
-        return b.pool_factory(list(cands), ass, ais, ads, wp)
+        state = {n: _cow.AISLE_VIEWS[n](d) for n, d in b.aisle_state.items()}
+        # THE DRAIN MEMO FOR THE POOL (`.scratch/inbound-fullscale-perf/` S10).  A trailer's
+        # load is priced ~2T times a drain -- now and defer, every round -- each in fresh
+        # pools over fresh views, and at 400k a load is ~1,000 units, so the pool re-derives
+        # the same per-(SKU, aisle) and per-SKU values from the same untouched live books
+        # thousands of times.  One dict per OWNER (its affinity and frequencies are what
+        # those values read), riding the drain's shared cache (`_pool_memo`), handed to
+        # every view; the pool consults it only for aisles its own view has not written
+        # (`_MinLaborPool.take`, `_partner_deltas`).  It holds its owner so the id key
+        # cannot be recycled.
+        pm = self._pool_memo.get(id(b))
+        if pm is None or pm[0] is not b:
+            pm = self._pool_memo[id(b)] = (b, {})
+        for v in state.values():
+            # Only a copy-on-write view carries it.  Anything else handed over (an identity
+            # "view" is the live dict, the sabotage tests install one) reads books that DO
+            # move, so it must not see a memo -- and without one the pool recomputes.
+            if isinstance(v, _cow._CowView):
+                v.memo = pm[1]
+        return b.pool_factory(cands if sliced else list(cands), state, wp)
 
     def _place_pool(self, gunits, chain, wp, xk, yk, excluded, predicted, cache):
         """The pool adapter: per tier, the arm's pool (over copies) serves the units
@@ -859,19 +837,64 @@ class _Evaluator:
         for key in chain:
             if not rest:
                 break
-            slot = cache.get(('pool', key))
-            if slot is None:
-                cands = [x for x in self.space.empties.get(key, ())
-                         if id(x) not in excluded]
-                if predicted:
-                    cands += [x for x in self.space.predicted.get(key, ())
-                              if id(x) not in excluded]
-                slot = cache[('pool', key)] = (cands, set())
-            bins, used = slot
-            live = [x for x in bins if id(x) not in used]
-            if not live:
-                continue
-            pool = self._make_pool(live, wp)
+            if b.freeze_tier is not None:
+                # THE OVERLAY PATH (`Warehouse/placement/frozen_tier.py`).  The tier was
+                # sorted once for this evaluator -- one drain -- and this open costs
+                # O(aisles) plus the skips over what is already taken, never O(bins).
+                # Measured before it existed: 7,384 opens rebuilt a ~4,000-bin tier to seat
+                # ~12 units each, 54 s of a 72 s drain at campaign scale.  Same candidates
+                # in the same order as the eager path below, the exclusion applied lazily
+                # inside the slice; `used` keeps the spill bookkeeping the eager path has.
+                used = cache.get(('used', key))
+                if used is None:
+                    used = cache[('used', key)] = set()
+                # THE TEMPLATE STORE IS PASSED ONLY WHEN `used` IS EMPTY, which is when
+                # `excluded` is the object the caller handed in -- `ev.taken` for every
+                # now-placement of a round, `B` for most of its defer side -- so the many
+                # opens of one round over one tier share one prologue.  A spill into a
+                # tier this same placement already drew from makes a ONE-OFF set, which
+                # no other open can hit, so memoising it would only grow the store.
+                tier = self._tier_for(key, predicted, wp)
+                # THE TEMPLATE STORE IS PASSED only for an exclusion set this round
+                # hands to more than one candidate, and only while `used` is empty (a
+                # spill back into a tier this placement already drew from makes a
+                # one-off set no other open can hit).  Everything else opens eagerly,
+                # exactly as it did before the template existed.
+                # A ONE-OFF set (a defer side's `B - hole`, a spill's `excluded | used`)
+                # is not memoised, but it is DERIVED from the round's nearest template
+                # (`derive=`): it differs from `taken` or `B` by a handful of bins, and
+                # under a min-labour pool nearly every defer-side open is one
+                # (inbound-fullscale-perf S10).
+                sl = (tier.slice(excluded, self._tmpl)
+                      if not used and id(excluded) in self._shared_excl
+                      else tier.slice(excluded | used if used else excluded,
+                                      derive=self._tmpl))
+                if not sl:
+                    continue
+                pool = self._make_pool(sl, wp, sliced=True)
+            else:
+                slot = cache.get(('pool', key))
+                if slot is None:
+                    cands = [x for x in self.space.empties.get(key, ())
+                             if id(x) not in excluded]
+                    if predicted:
+                        cands += [x for x in self.space.predicted.get(key, ())
+                                  if id(x) not in excluded]
+                    slot = cache[('pool', key)] = (cands, set())
+                bins, used = slot
+                # MEASURED 8.9% OF THE RECEIVE DRAIN, REMOVING NOTHING.  `used` is only ever added to
+                # by a take below, so it is non-empty exactly when a LATER BinKey group spills into a
+                # tier this same placement already drew from.  Counted on the real driver over 7,426
+                # pool opens: that happened ZERO times -- 8,130,323 elements scanned, none removed.
+                #
+                # Returning `bins` itself is safe rather than merely cheap: `live` is truthiness-
+                # tested and then handed to `_make_pool`, which does `pool_factory(list(cands), ...)`
+                # and copies. Nothing mutates it, so the fast path and the comprehension are the same
+                # list in the same order -- the guard buys the scan back and changes no result.
+                live = bins if not used else [x for x in bins if id(x) not in used]
+                if not live:
+                    continue
+                pool = self._make_pool(live, wp)
             nxt: list = []
             for u in pool.order(list(rest)):
                 if b.expect_heads:
@@ -925,23 +948,77 @@ def _window_rates(window) -> dict:
 
 
 def plan_order(candidates, bundle, space, *, predicted: bool,
-               forced_prefix=(), window_rates=None,
-               _ev: _Evaluator | None = None) -> list:
-    """10's greedy over the frozen view.  `bundle` is the owner PROVIDER the evaluator
+               forced_prefix=(), window_rates=None, shared=None,
+               _ev: _Evaluator | None = None, trace: list | None = None,
+               force_merge: bool = False, replay: bool = True) -> list:
+    """10's greedy over the frozen view, run to the end: `list(plan_order_iter(...))`.
+    The whole-order form every eager caller reads (the dock ranking, a traced drain, the
+    tests' oracle); the yard's pull queue reads the generator itself (`plan_order_iter`).
+
+    `bundle` is the owner PROVIDER the evaluator  `bundle` is the owner PROVIDER the evaluator
     resolves through (`OneOwnerBundle` on a single-channel run), never a bare
     `GainBundle`.  `forced_prefix` is the urgency gate's FIFO head — consumed first,
     unscored.  `window_rates` is the futuresight entry's
-    aggregated window (see `_window_rates`), None for every lawful arm.  `_ev` exists
+    aggregated window (see `_window_rates`), None for every lawful arm.  `shared` is the
+    DRAIN's cache dict (`ctx.gain_cache`), through which this ranking and the OTHER
+    ranking of the same drain share the seven pure structures that
+    `_Evaluator._SHARED_CACHES` names -- never the greedy's own `taken`.  `_ev` exists
     ONLY for the Tier-1 sabotage test (a pre-warmed evaluator whose sorted structure
-    the test perturbs); production callers never pass it."""
+    the test perturbs); production callers never pass it.
+
+    `trace` (a list, or None) receives one record per ROUND of the greedy -- every remaining
+    candidate's `[seq, now cost, defer cost, gain]` and the winner's seq -- for the plan
+    trace (`_traced`); None, the production value, records nothing and changes nothing.
+    `force_merge` prices a pool family with the merge rung (`_Evaluator.force_merge`).
+
+    `replay` (default True) runs a MERGE-ONLY plan through `_plan_order_replay`: the same
+    greedy, the same placements and the same floats, with every exclusion set read as
+    one integer frontier per tier instead of filtered out of the sorted arrays.  It
+    engages only when every group of every candidate resolves to the merge rung
+    (`_merge_only`); anything else -- a uniform or pool owner, a predicted bin that is
+    also an empty one -- takes the set-algebra path below, as does `replay=False`,
+    which the equality tests use as the oracle."""
+    return list(plan_order_iter(candidates, bundle, space, predicted=predicted,
+                                forced_prefix=forced_prefix, window_rates=window_rates,
+                                shared=shared, _ev=_ev, trace=trace,
+                                force_merge=force_merge, replay=replay))
+
+
+def plan_order_iter(candidates, bundle, space, *, predicted: bool,
+                    forced_prefix=(), window_rates=None, shared=None,
+                    _ev: _Evaluator | None = None, trace: list | None = None,
+                    force_merge: bool = False, replay: bool = True):
+    """`plan_order`'s greedy as a GENERATOR: one winner per round, yielded the instant
+    its round has committed (`taken` updated, templates dropped, `remaining` cut).
+
+    WHY A GENERATOR IS THE SAME PLAN.  Round r's winner is a function of the frozen view,
+    the candidates and the takes of rounds 1..r-1 -- nothing a LATER round writes -- so
+    the first p values yielded ARE the first p entries of the full order, float for float,
+    however many are ever asked for.  A drain stages only its free doors plus the refills
+    its unload reaches (a quarter of the ranked trailers on the meso deep rung,
+    `.scratch/inbound-fullscale-perf/` S03), so the rounds nobody pulls are never priced:
+    p(2T - p + 1) placements instead of T(T + 1).  `plan_order` is `list()` of this, and
+    stays the oracle.
+
+    Nothing runs until the first `next()` -- not even the argument checks below -- so an
+    abandoned generator costs nothing but its frame.  The yard's pull queue
+    (`priorities.LazyRanking`) is the one caller that stops early."""
     if _ev is not None and window_rates is not None:
         raise ValueError(
             'plan_order got both a pre-built evaluator and window_rates: the hook '
             'evaluator carries its own pricing, so the window would be silently '
             'dropped (the fake-arm hazard) — build the evaluator with window_rates '
             'instead')
+    if _ev is not None and shared is not None:
+        raise ValueError(
+            'plan_order got both a pre-built evaluator and a shared cache: the hook '
+            'evaluator carries its own structures, the ones the Tier-1 sabotage test '
+            'perturbs, and seeding it from a drain cache would hand the test back the '
+            'intact ones, so the sabotage would silently stop biting. Pass one or the '
+            'other')
     ev = _ev if _ev is not None else _Evaluator(bundle, space,
-                                                window_rates=window_rates)
+                                                window_rates=window_rates,
+                                                shared=shared, force_merge=force_merge)
     loads: dict = {}          # id(trailer) -> remaining planned units, derived once
 
     def _load(t):
@@ -950,11 +1027,20 @@ def plan_order(candidates, bundle, space, *, predicted: bool,
             got = loads[id(t)] = _load_units(t)
         return got
 
+    if replay and _merge_only(ev, list(forced_prefix) + list(candidates), _load, predicted):
+        yield from _plan_order_replay(ev, candidates, forced_prefix, predicted, trace, _load)
+        return
+
     out: list = []
+    # `taken` is handed to every now-placement of every round and its id never moves;
+    # the round's `B` joins it below.  See `_Evaluator._shared_excl`.
+    ev._shared_excl = frozenset((id(ev.taken),))
     for t in forced_prefix:
         _c, takes = ev.place_load(_load(t), ev.taken, False)
         ev.taken.update(map(id, takes))
+        ev.drop_templates()      # `taken` moved in place; see `drop_templates`
         out.append(t)
+        yield t
     prefix_ids = {id(t) for t in out}
     remaining = [t for t in candidates if id(t) not in prefix_ids]
     while remaining:
@@ -975,18 +1061,346 @@ def plan_order(candidates, bundle, space, *, predicted: bool,
         # The defer side: leftovers = what the OTHER candidates leave standing
         # (leave-one-out over the sweep's takes — the module note's deviation),
         # plus the predicted tier when the arm may see it.
+        #
+        # THE EXCLUSION IS SET ALGEBRA, NOT A COMPREHENSION OVER EVERY SWEPT BIN.  It was
+        # `others = {i for i, n in counts.items() if n > 1 or i not in ids}` followed by
+        # `ev.taken | others` — a PYTHON-level pass over `counts` (~3,800 bins at campaign
+        # scale) for every one of the T candidates, and then a C-level union of the same
+        # size on top.  Both collapse into one C-level difference over a per-round set:
+        #
+        #   K     = set(counts)                   # every bin the sweep took, per round
+        #   O_t   = {i in ids_t : counts[i] == 1}  # the bins ONLY this candidate took
+        #   others_t = K \ O_t                    # the comprehension, exactly: an i in K is
+        #                                         # kept unless counts[i] == 1 AND i in ids_t
+        #   A | (K \ O_t) = (A | K) \ (O_t \ A) = B \ hole_t       # A = ev.taken
+        #
+        # so the per-candidate work is O(|ids_t|) (~160) in Python plus one C-level
+        # `set.difference`, instead of O(|counts|) in Python plus the union.  `B` is built
+        # once per round.  Nothing downstream reads the exclusion as anything but a
+        # membership test (`id(b) not in excluded`, `excluded | used`), so a set with the
+        # same CONTENTS is the same argument — see `_avail`, `_useat` and `_place_pool`.
+        #
+        # When `hole_t` is empty the exclusion IS `B`, the same object for every such
+        # candidate; under the pool adapters that is the common case, because the
+        # candidates draw the cheapest bins from the same aisles and few of them end up
+        # holding a bin uniquely.
+        K = set(counts)
+        B = ev.taken | K
+        # Declared FRESH rather than unioned: the previous round's `B` is dead by now
+        # and its id could have been reused, so carrying it forward would memoise a
+        # set nothing shares.
+        ev._shared_excl = frozenset((id(ev.taken), id(B)))
         best = None
+        rec = [] if trace is not None else None
         for t, c, tk, ids in swept:
-            others = {i for i, n in counts.items() if n > 1 or i not in ids}
-            defer_c, _tk = ev.place_load(_load(t), ev.taken | others, predicted)
+            hole = {i for i in ids if counts[i] == 1 and i not in ev.taken}
+            defer_c, _tk = ev.place_load(_load(t), B - hole if hole else B, predicted)
             g = defer_c - c
+            if rec is not None:
+                rec.append([t.seq, c, defer_c, g])
             if best is None or g > best[1]:
                 best = (t, g, tk)
         t, _g, tk = best
+        if rec is not None:
+            trace.append({'cands': rec, 'winner': t.seq})
         ev.taken.update(map(id, tk))
+        ev.drop_templates()      # `taken` moved in place; see `drop_templates`
+        out.append(t)
+        _perf.count('plan_rounds')
+        _perf.count('plan_places', 2 * len(remaining))
+        remaining = [r for r in remaining if r is not t]
+        yield t
+
+
+def _merge_only(ev, loads, _load, predicted: bool) -> bool:
+    """True when `_plan_order_replay` is exact for this plan: every group of every load
+    resolves to the merge rung, the greedy starts from nothing taken, and (with
+    `predicted`) no predicted bin is also an empty bin of its tier -- the one way a
+    predicted bin could sit in an exclusion set, which the frontier form cannot see.
+
+    Resolution goes through the same `for_key` the placement will call; an owner that
+    raises there is left to raise on the set-algebra path, where the message was always
+    written, rather than here."""
+    if ev.taken:
+        return False
+    keys: set = set()
+    try:
+        # The same site-wide read `place_load` opens with (class docstring).
+        binkey_of = ev.b.binkey_of
+        for t in loads:
+            for u in _load(t):
+                keys.add(binkey_of(u))
+        for k in keys:
+            b = ev._site.for_key(k)
+            if b.uniform or (b.pool_factory is not None and not ev.force_merge):
+                return False
+    except Exception:          # noqa: BLE001 -- the set path raises it, with its message
+        return False
+    if predicted:
+        emp, pred = ev.space.empties, ev.space.predicted
+        for k, pbins in pred.items():
+            ebins = emp.get(k)
+            if ebins and not {id(b) for b in ebins}.isdisjoint(map(id, pbins)):
+                return False
+    return True
+
+
+def _defer_reach(s, i: int) -> int:
+    """How far past the frontier candidate `i`'s defer view starts in one tier, from that
+    tier's `[N, n2, unique-longest index]`: the unique longest reach gets its own hole
+    back (`n2`), everyone else starts past the whole sweep (`N`).  Step 3 of
+    `_plan_order_replay`'s docstring, named so its sabotage test can reach it."""
+    return s[1] if s[2] == i else s[0]
+
+
+def _plan_order_replay(ev, candidates, forced_prefix, predicted: bool, trace, _load):
+    """`plan_order`'s greedy for a MERGE-ONLY plan, every exclusion set read as a
+    frontier.  Yields the same order round by round (a generator, like `plan_order_iter`,
+    which delegates here), writes the same trace records, leaves the same `ev.taken` and
+    `ev.unseated` (the set path is the oracle: `Tests/unit/test_plan_order_merge_replay.py`).
+
+    Why every set is a frontier (`S_k` = `_tier_sorted(k)`, fixed for the plan):
+
+      1. `taken ∩ S_k` is a PREFIX `S_k[:F_k]`.  A now-side placement filters `S_k` by
+         `taken` and walks one cursor forward from the first survivor, so its takes in
+         tier k are `S_k[F_k : F_k + n_tk]`; a commit adds exactly those.
+      2. So a round's sweep is NESTED prefixes, `K ∩ S_k = S_k[F_k : F_k + N_k]` with
+         `N_k = max_t n_tk`, and position `F_k + j` is counted by `#{t: n_tk > j}`.
+      3. `counts == 1` therefore holds exactly on `[F_k + n2_k, F_k + N_k)` -- `n2_k` the
+         second-largest `n_tk`, counting multiplicity -- and only for the ONE candidate
+         holding the maximum.  That is its hole in tier k; everyone else's is empty.
+      4. So `S_k` filtered by `B - hole_t` is the SUFFIX from `F_k + n2_k` for tier k's
+         unique maximum and from `F_k + N_k` for every other candidate, and a tier no
+         candidate touched starts at `F_k`.
+
+    What goes away is the O(|tier|) filter per tier per placement and the O(|B|) set
+    difference per candidate; the placements themselves (`_place_merge`, pricing in
+    the same unit order) are the set path's own."""
+    F: dict = {}
+    fget = F.get
+
+    def now_at(key):
+        return fget(key, 0)
+
+    out: list = []
+    for t in forced_prefix:
+        _c, takes, n = ev.place_load_at(_load(t), now_at, False)
+        ev.taken.update(map(id, takes))
+        for k, v in n.items():
+            F[k] = fget(k, 0) + v
+        ev.drop_templates()
+        out.append(t)
+        yield t
+    prefix_ids = {id(t) for t in out}
+    remaining = [t for t in candidates if id(t) not in prefix_ids]
+    while remaining:
+        swept: list = []
+        #: tier -> [N (the longest reach), n2 (the second, with multiplicity),
+        #:          index of the unique longest, or -1 when two share it]
+        top: dict = {}
+        for i, t in enumerate(remaining):
+            c, tk, n = ev.place_load_at(_load(t), now_at, False)
+            swept.append((t, c, tk, n))
+            for k, v in n.items():
+                if v <= 0:
+                    continue
+                s = top.get(k)
+                if s is None:
+                    top[k] = [v, 0, i]
+                elif v > s[0]:
+                    s[1], s[0], s[2] = s[0], v, i
+                elif v == s[0]:
+                    s[1], s[2] = v, -1
+                elif v > s[1]:
+                    s[1] = v
+        best = None
+        rec = [] if trace is not None else None
+        for i, (t, c, tk, _n) in enumerate(swept):
+            def defer_at(key, _i=i):
+                f = fget(key, 0)
+                s = top.get(key)
+                if s is None:
+                    return f
+                return f + _defer_reach(s, _i)
+            defer_c, _tk, _ = ev.place_load_at(_load(t), defer_at, predicted)
+            g = defer_c - c
+            if rec is not None:
+                rec.append([t.seq, c, defer_c, g])
+            if best is None or g > best[1]:
+                best = (t, g, tk, _n)
+        t, _g, tk, n = best
+        if rec is not None:
+            trace.append({'cands': rec, 'winner': t.seq})
+        ev.taken.update(map(id, tk))
+        for k, v in n.items():
+            F[k] = fget(k, 0) + v
+        ev.drop_templates()
+        out.append(t)
+        _perf.count('plan_rounds')
+        _perf.count('plan_places', 2 * len(remaining))
+        remaining = [r for r in remaining if r is not t]
+        yield t
+
+
+def plan_order_topm(candidates, bundle, space, *, predicted: bool, m: int,
+                    forced_prefix=(), window_rates=None, shared=None) -> tuple:
+    """The TOP-m LAZY plan: `(order, place_load calls)`.  A candidate reduction the plan
+    trace measures (`.scratch/inbound-throughput/` 03, variant (ii)); never served.
+
+    Round one is the exact round.  Every later round re-evaluates only the `m` candidates
+    with the best STALE gains (their gain from the round they were last priced in), keeps
+    every other candidate's stale gain and stale now-takes, and serves the best FRESH gain
+    among the `m`.  Two-phase per round like the exact plan -- every refreshed now-side
+    first, then the leave-one-out base `B` over the current take map, then the refreshed
+    defer sides -- so with `m` at least the number remaining, a round IS the exact round:
+    `m >= len(candidates)` reproduces `plan_order` exactly (pinned by a test), and the
+    reduction's only approximation is staleness.  Costs `2T` placements in round one and
+    `2 min(m, remaining)` after, against the exact `T(T+1)`.
+    """
+    if m < 1:
+        raise ValueError(f'top-m needs m >= 1, got {m}')
+    ev = _Evaluator(bundle, space, window_rates=window_rates, shared=shared)
+    loads: dict = {}
+
+    def _load(t):
+        got = loads.get(id(t))
+        if got is None:
+            got = loads[id(t)] = _load_units(t)
+        return got
+
+    calls = 0
+    out: list = []
+    ev._shared_excl = frozenset((id(ev.taken),))
+    for t in forced_prefix:
+        _c, takes = ev.place_load(_load(t), ev.taken, False)
+        calls += 1
+        ev.taken.update(map(id, takes))
+        ev.drop_templates()
+        out.append(t)
+    prefix_ids = {id(t) for t in out}
+    remaining = [t for t in candidates if id(t) not in prefix_ids]
+    #: id(t) -> [now cost, takes, take ids, gain] as last priced
+    state: dict = {}
+    first = True
+    while remaining:
+        if first:
+            fresh = list(remaining)
+        else:
+            by_stale = sorted(range(len(remaining)),
+                              key=lambda i: -state[id(remaining[i])][3])
+            fresh = [remaining[i] for i in sorted(by_stale[:m])]
+        alloc: dict = {}
+        for t in fresh:
+            c, tk = ev.place_load(_load(t), ev.taken, False, alloc=alloc)
+            calls += 1
+            state[id(t)] = [c, tk, set(map(id, tk)), None]
+        counts: dict = {}
+        for t in remaining:
+            for i in state[id(t)][2]:
+                counts[i] = counts.get(i, 0) + 1
+        B = ev.taken | set(counts)
+        ev._shared_excl = frozenset((id(ev.taken), id(B)))
+        best = None
+        for t in fresh:
+            c, tk, ids, _g = state[id(t)]
+            hole = {i for i in ids if counts[i] == 1 and i not in ev.taken}
+            defer_c, _tk = ev.place_load(_load(t), B - hole if hole else B, predicted)
+            calls += 1
+            g = defer_c - c
+            state[id(t)][3] = g
+            if best is None or g > best[1]:
+                best = (t, g)
+        t = best[0]
+        ev.taken.update(state[id(t)][2])
+        ev.drop_templates()
         out.append(t)
         remaining = [r for r in remaining if r is not t]
-    return out
+        first = False
+    return out, calls
+
+
+#: The top-m widths the plan trace measures.  Chosen for cost: at the campaign's yard
+#: depth (T ~ 17) the three together cost about one exact plan.
+TRACE_TOPM = (1, 2, 4)
+
+
+def _traced(name, candidates, bundle, space, ctx, *, predicted: bool, forced_prefix=(),
+            window_rates=None, lazy: bool = False):
+    """Every gain entry's ONE call into the plan -- and, when the drain carries a trace
+    sink (`DockContext.plan_trace`, set only in a probe cell), the plan trace.
+
+    No sink: exactly the `plan_order` call each entry made before this existed -- or, when
+    the caller asked for `lazy` (the yard's pull queue, `priorities.bounded_order`), the
+    same plan as a generator (`plan_order_iter`) whose unpulled rounds are never priced.
+    A traced drain is always eager: the trace's point is every round's gains.
+
+    A sink: the SAME exact plan (its order is what the entry returns, so a traced cell
+    ranks byte-identically to an untraced one) with its per-round gains recorded, then, on
+    the same frozen drain state and with evaluators of their own, the two candidate
+    reductions ticket 03 of `.scratch/inbound-throughput/` measures -- the merge rung
+    forced onto a pool family (variant i) and the top-m lazy plans (variant ii) -- each
+    with its order, its placement count and its wall seconds.  One record per call,
+    appended to the sink; the driver writes the sink out per batch and tags the batch.
+    """
+    shared = getattr(ctx, 'gain_cache', None)
+    sink = getattr(ctx, 'plan_trace', None)
+    if sink is None:
+        plan = plan_order_iter if lazy else plan_order
+        return plan(candidates, bundle, space, predicted=predicted,
+                    forced_prefix=forced_prefix, window_rates=window_rates,
+                    shared=shared)
+    from time import perf_counter
+    rounds: list = []
+    t0 = perf_counter()
+    order = plan_order(candidates, bundle, space, predicted=predicted,
+                       forced_prefix=forced_prefix, window_rates=window_rates,
+                       shared=shared, trace=rounds)
+    wall = {'exact': perf_counter() - t0}
+    n_rem = len(candidates) - len(forced_prefix)
+    calls = {'exact': len(forced_prefix) + n_rem * (n_rem + 1)}
+    t0 = perf_counter()
+    merge = plan_order(candidates, bundle, space, predicted=predicted,
+                       forced_prefix=forced_prefix, window_rates=window_rates,
+                       shared=shared, force_merge=True)
+    wall['merge'] = perf_counter() - t0
+    calls['merge'] = calls['exact']
+    topm: dict = {}
+    for m in TRACE_TOPM:
+        if m >= n_rem:
+            continue                    # m >= remaining IS the exact plan (see its docstring)
+        t0 = perf_counter()
+        got, n = plan_order_topm(candidates, bundle, space, predicted=predicted, m=m,
+                                 forced_prefix=forced_prefix, window_rates=window_rates,
+                                 shared=shared)
+        wall[f'top{m}'] = perf_counter() - t0
+        calls[f'top{m}'] = n
+        topm[str(m)] = [t.seq for t in got]
+    sink.append({
+        'entry': name, 'ranking': getattr(ctx, 'ranking', None),
+        'predicted': bool(predicted), 'T': len(candidates),
+        'pool': bundle_uses_pool(bundle),
+        'prefix': [t.seq for t in forced_prefix],
+        'exact': [t.seq for t in order], 'merge': [t.seq for t in merge], 'topm': topm,
+        'rounds': rounds, 'calls': calls, 'wall_s': wall,
+    })
+    return order
+
+
+def bundle_uses_pool(bundle) -> bool | None:
+    """Whether the owner(s) behind `bundle` price with a pool adapter -- the families the
+    merge rung is an APPROXIMATION for (for an extremal-D family the merge rung IS the
+    adapter, and the trace's merge order equals its exact order by construction).  None
+    when the provider exposes no owner to ask."""
+    by_regime = getattr(bundle, '_owners', None)            # SiteGainBundle: regime -> bundle
+    if isinstance(by_regime, dict):
+        owners = list(by_regime.values())
+    else:
+        one = getattr(bundle, 'bundle', None)                # OneOwnerBundle
+        owners = [one] if one is not None else []
+    if not owners:
+        return None
+    return any(getattr(o, 'pool_factory', None) is not None
+               and not getattr(o, 'uniform', False) for o in owners)
 
 
 def _require(ctx, name: str):
@@ -1007,23 +1421,25 @@ def _require(ctx, name: str):
 
 
 @ordering
-def gain_myopic(candidates, ctx) -> list:
+def gain_myopic(candidates, ctx, lazy: bool = False):
     """The unload plan over `ctx.space.empties` only — the predicted tier is
     invisible, so the arm's whole signal is contention for today's space."""
     bundle, space = _require(ctx, 'gain_myopic')
-    return plan_order(candidates, bundle, space, predicted=False)
+    return _traced('gain_myopic', candidates, bundle, space, ctx, predicted=False,
+                   lazy=lazy)
 
 
 @ordering
-def gain_forecast(candidates, ctx) -> list:
+def gain_forecast(candidates, ctx, lazy: bool = False):
     """The unload plan with the deferral pool including `predicted` — the standing
     demand's projected clears, the next drain's pool gain."""
     bundle, space = _require(ctx, 'gain_forecast')
-    return plan_order(candidates, bundle, space, predicted=True)
+    return _traced('gain_forecast', candidates, bundle, space, ctx, predicted=True,
+                   lazy=lazy)
 
 
 @ordering
-def gain_gated(candidates, ctx) -> list:
+def gain_gated(candidates, ctx, lazy: bool = False):
     """`gain_forecast` behind the FIFO urgency gate (module note): the URGENT SET is
     served FIFO ahead of the plan; hours and days meet ONLY here.  A stampless
     trailer (no clock reached the drain) accrues no yard days and is never urgent."""
@@ -1032,16 +1448,18 @@ def gain_gated(candidates, ctx) -> list:
     due_days = bundle.fee_threshold_days - bundle.urgency_horizon_days
     urgent = [t for t in candidates
               if t.arrived_s is not None
-              and (now - t.arrived_s) / _SECONDS_PER_DAY >= due_days]
+              and (now - t.arrived_s) / SECONDS_PER_DAY >= due_days]
     urgent.sort(key=lambda t: (t.arrived_s, t.seq))
-    return plan_order(candidates, bundle, space, predicted=True,
-                      forced_prefix=urgent)
+    return _traced('gain_gated', candidates, bundle, space, ctx, predicted=True,
+                   forced_prefix=urgent, lazy=lazy)
 
 
 @ordering
-def futuresight(candidates, ctx) -> list:
+def futuresight(candidates, ctx, lazy: bool = False):
     """`gain_forecast` reading the window slot (module note) — the declared-unlawful
-    upper-bound reference, never recommendable.  An EMPTY window (a run at the end
+    CLAIRVOYANCE reference, never recommendable; it bounds pricing accuracy and NOT
+    achievable gain, so it may legitimately finish behind a lawful arm (32).  An EMPTY
+    window (a run at the end
     of its script) is legal and prices every pick term zero; a MISSING one (None)
     means no feed ran, and ranking anyway would silently be `gain_forecast` under
     this arm's name — the same fake-arm hazard `_require` exists for."""
@@ -1053,17 +1471,38 @@ def futuresight(candidates, ctx) -> list:
             'slices it from the precomputed batch script when the arm is named '
             '(INBOUND_FUTURESIGHT_BATCHES set, script present).  None means no feed '
             'ran; an empty window at the end of the script is (), which is legal')
-    return plan_order(candidates, bundle, space, predicted=True,
-                      window_rates=_window_rates(window))
+    return _traced('futuresight', candidates, bundle, space, ctx, predicted=True,
+                   window_rates=_window_rates(window), lazy=lazy)
 
 
 # ── registration ──────────────────────────────────────────────────────────────────
 # Into BOTH standing registries: an arm sets both knobs to one name (05).  Import-time
 # registration rides the package __init__, so any consumer that can name a policy has
 # these resolvable; the seeded 'fifo'/'lifo' keys are untouched.
+# Every gain entry can answer LAZILY (`lazy=True` -> a generator over the same plan), and
+# says so: `priorities.bounded_order(lazy=True)` asks only an entry that declares it.
+for _entry in (gain_myopic, gain_forecast, gain_gated, futuresight):
+    _entry.LAZY = True
+del _entry
 for _registry in (YARD_POLICIES, DOCK_POLICIES):
     _registry['gain_myopic'] = gain_myopic
     _registry['gain_forecast'] = gain_forecast
     _registry['gain_gated'] = gain_gated
     _registry['futuresight'] = futuresight
 del _registry
+
+# ...AND THE VIEW FIELDS EACH ONE READS, in the same breath as the entry itself.  This is
+# the arm's half of the coupled-composability join (`POLICY_VIEW_NEEDS`): the composer
+# declares what a two-leaf composition carries, these declare what the entry opens, and
+# `site_space.uncomposable_policies` is the only place the two meet.  Read off the entries
+# above rather than guessed — `plan_order` touches `predicted` on every path, but a
+# `predicted=False` arm is DEFINED not to see it (the docstring says so), and a need is
+# what the policy's answer depends on, not what an inner frame happens to dereference.
+POLICY_VIEW_NEEDS['gain_myopic'] = frozenset({'empties'})
+POLICY_VIEW_NEEDS['gain_forecast'] = frozenset({'empties', 'predicted'})
+#: `frozen_at` is the urgency gate's "now" — the one place hours and days meet (05).
+POLICY_VIEW_NEEDS['gain_gated'] = frozenset({'empties', 'predicted', 'frozen_at'})
+#: The window is the whole arm: `futuresight` RAISES on a None one rather than falling
+#: back to `gain_forecast` under its own name, so a composition that dropped it silently
+#: would not be a degraded arm, it would be a dead one.
+POLICY_VIEW_NEEDS['futuresight'] = frozenset({'empties', 'predicted', 'window'})

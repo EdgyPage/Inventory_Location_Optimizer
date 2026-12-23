@@ -90,8 +90,15 @@ def test_the_new_flags_are_recorded_in_run_spec_and_restored_on_resume():
     """A flag that only mutates CONFIG is defeated by defect 3 — the value must reach
     run_spec.json, and a resume must restore it."""
     import Optimization.run_simulation as rs
+    from Optimization.config.sim_config import SPEC_KNOB_NAMES
     src = inspect.getsource(rs)
-    for key in ("'store_fill'", "'ff_fill'", "'checkpoint_frac'", "'sampler'"):
+    # `checkpoint_frac` and `sampler` are declared knobs, so the registry carries both
+    # ends.  The two FILLS are per-CHANNEL rather than global, so they stay hand-written
+    # at both sites and the source count is still the honest check for them.
+    for key in ('checkpoint_frac', 'sampler'):
+        assert key in SPEC_KNOB_NAMES, (
+            f'{key} must be written to run_spec AND restored on resume')
+    for key in ("'store_fill'", "'ff_fill'"):
         assert src.count(key) >= 2, f'{key} must be written to run_spec AND restored on resume'
 
 
@@ -148,7 +155,10 @@ def _recorded_shape_keys() -> set:
     main = next(n for n in ast.walk(tree) if isinstance(n, ast.FunctionDef) and n.name == 'main')
     call = next(n for n in ast.walk(main)
                 if isinstance(n, ast.Call) and getattr(n.func, 'id', '') == '_write_run_spec')
-    rec = set(INBOUND_KEYS) if any(k is None for k in call.args[1].keys) else set()
+    # A `**` splat in the call is now `_run_spec_record(args)` -- EVERY declared knob --
+    # rather than the inbound family alone.
+    from Optimization.config.sim_config import SPEC_KNOB_NAMES
+    rec = set(SPEC_KNOB_NAMES) if any(k is None for k in call.args[1].keys) else set()
     rec |= {k.value for k in call.args[1].keys
             if isinstance(k, ast.Constant) and isinstance(k.value, str)}
     # The staffing family is recorded NESTED (`'staffing': {'inputs': staffing_spec(), ...}`),
@@ -256,10 +266,19 @@ def test_apply_run_shape_warns_loudly_when_the_run_predates_run_spec(tmp_path, c
 
 
 def test_run_analysis_threads_max_skus_into_the_rebuild():
+    """The run's own shape is restored BEFORE any warehouse is rebuilt, and its cap reaches
+    the rebuild.  Pinned on `analyze_cells` -- the one place the stage starts since every
+    cell moved onto one pool (2026-09-19); it was `run_analysis(base_dir)` before, and the
+    restore then happened once per cell with identical values."""
     import Optimization.run_analysis as ra
-    src = inspect.getsource(ra)
-    assert '_apply_run_shape(base_dir, log)' in src
-    assert 'max_skus=max_skus' in src, 'the cap must reach build_shared_assets'
+    driver = inspect.getsource(ra.analyze_cells)
+    assert '_apply_run_shape(' in driver, (
+        'the stage no longer restores the run\'s shaping params before it rebuilds a '
+        'warehouse -- a standalone re-analysis would size from THIS checkout')
+    assert driver.index('_apply_run_shape(') < driver.index('_config_jobs('), (
+        'the restore must precede the job build: _config_jobs is what rebuilds the warehouse')
+    assert 'max_skus=max_skus' in inspect.getsource(ra._config_jobs), \
+        'the cap must reach build_shared_assets'
 
 
 # ── 4: worker recycling is PINNED at 1, and the flag says so ─────────────────────
@@ -270,9 +289,9 @@ def test_worker_recycling_is_pinned_at_one():
     value DEADLOCKED at the cell boundary: cell 1 finished, then the pool sat at zero CPU with
     one live worker of eighteen and never shut down.  Pinned, not plumbed."""
     from Optimization.simdriver import supervisor
-    body = inspect.getsource(supervisor._supervise)
+    body = inspect.getsource(supervisor._sim_executor)
     assert 'recycle = 1' in body, 'worker recycling must stay pinned at 1'
-    assert 'max_tasks_per_child if max_tasks_per_child' not in body, (
+    assert 'max_tasks_per_child' not in inspect.signature(supervisor._sim_executor).parameters, (
         'the CLI value must not reach the pool — that is the deadlock path')
 
 
@@ -287,7 +306,7 @@ def test_the_flag_warns_instead_of_lying():
 
 def test_the_pool_is_constructed_with_the_pinned_value():
     from Optimization.simdriver import supervisor
-    body = inspect.getsource(supervisor._run_pool)
+    body = inspect.getsource(supervisor._sim_executor)
     assert 'max_tasks_per_child=recycle' in body    # recycle is the pinned 1
 
 
@@ -398,7 +417,9 @@ def test_the_working_day_is_recorded_and_restored():
     for k in _DAY_KEYS:
         assert f"'{k}'" in sim_src, f'{k} is never written to the run spec'
     # Restored on resume...
-    assert "'work_day_seconds', 'releases_per_day', 'cut_at_day_end'," in sim_src, (
+    from Optimization.config.sim_config import SPEC_KNOB_NAMES
+    _day = ('work_day_seconds', 'releases_per_day', 'cut_at_day_end', 'roll_over_unpicked')
+    assert all(k in SPEC_KNOB_NAMES for k in _day), (
         'a resume does not restore the working day')
     # ...and on a standalone re-analysis.
     ana_src = inspect.getsource(run_analysis)
@@ -426,16 +447,21 @@ def test_the_runner_reads_the_day_only_from_its_arguments():
 
     from Optimization.simdriver import strategy_runner
 
+    # Ticket 06 split the leaf in two: `_build_arm` constructs the arm and `_build_leaf`
+    # steps it. The day is read at CONSTRUCTION, so both halves are scanned -- a scan of
+    # one would now pass by looking in the wrong place.
     tree = ast.parse(inspect.getsource(strategy_runner))
-    fn = next(n for n in ast.walk(tree)
-              if isinstance(n, ast.FunctionDef) and n.name == '_build_leaf')
-    for node in ast.walk(fn):                      # strip every docstring and comment
+    fns = [n for n in ast.walk(tree)
+           if isinstance(n, ast.FunctionDef) and n.name in ('_build_leaf', '_build_arm')]
+    assert len(fns) == 2, f'expected both halves of the leaf, found {len(fns)}'
+    for fn in fns:
+      for node in ast.walk(fn):                    # strip every docstring and comment
         if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef, ast.Module)):
             if (node.body and isinstance(node.body[0], ast.Expr)
                     and isinstance(node.body[0].value, ast.Constant)
                     and isinstance(node.body[0].value.value, str)):
                 node.body.pop(0)
-    body = ast.unparse(fn)
+    body = ''.join(ast.unparse(fn) for fn in fns)
 
     for name in ('work_day_spec', 'CONFIG', 'settings.WORK_DAY_SECONDS'):
         assert name not in body, (

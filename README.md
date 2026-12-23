@@ -92,8 +92,10 @@ batches — declares a 250 GB free-space floor; the model predicts ~59 GB of act
 a sane margin for a precondition check.
 
 **What is assumed, and where it may be wrong.** Per-row costs are treated as scale-invariant;
-they are not exactly — `ix_picks_run_sku` indexes a 16× larger SKU cardinality at production, so
-its B-tree is deeper and this model likely **under**-estimates. The events-per-pick ratio (2.14)
+they are not exactly — a secondary index on a high-cardinality column has a deeper B-tree at
+production scale, so this model likely **under**-estimates. (The concrete example used to be
+`ix_picks_run_sku`; it and two others were DROPPED on 2026-09-18 because no query used them, which
+is also why the sim DB is ~8% smaller — see `docs/design/IO_ROUND_FINDINGS.md`.) The events-per-pick ratio (2.14)
 and the snapshot scaling of `bin_inventory` are both inferred from one configuration. Treat every
 figure as one significant digit.
 
@@ -287,6 +289,7 @@ python -m Optimization.run_simulation --resume <run_dir>                 # zero 
 | `--keyframe-interval` | (CONFIG: 25) | full bin snapshot every K batches (0 disables). Not the reconstruction mechanism — the bin-mutation log is; a keyframe is its independent audit and a qty anchor |
 | `--max-tasks-per-child` | 1 | recycle a pool worker after N jobs |
 | `--resume` | — | resume from a run directory; flags are read back from `run_spec.json` |
+| `--pace-from` | — | dispatch units heaviest-first, and set the heavy cells up first, from a reference run's own measurements. **Result-neutral**: same jobs, same workers, same files, different order — measured worth ~7% of the matrix wall on a ten-cell shape. Opt-in, because a mismatched reference makes the order worse than the spec order. Point it at THIS run root to self-pace a resume off its own finished arms |
 | `--resume-granularity` | `strategy` | `strategy` restarts a partial arm bit-identically; `batch` continues from checkpoint (faster, not bit-identical) |
 | `--no-analyze` | — | skip the automatic in-process analysis |
 | `--no-preflight` | — | skip the run-tree schema check |
@@ -309,7 +312,7 @@ is also settable per cell (above), which is how phase 2 sweeps ten policies in o
 | `--inbound-yard-policy` / `--inbound-dock-policy` | (CONFIG: `fifo`) | freed door ← which standing trailer; crew ← which staged trailer. `fifo`, `lifo`, the three `gain_*` arms, `futuresight` |
 | `--inbound-fee-threshold-days` | (CONFIG: 2.0) | free yard days before overage accrues. ONE knob, TWO readers — the urgency gate and the fee report — so they can never disagree about "overdue". Stamps are stored raw, so the fee is re-reportable under a different threshold without re-simulating |
 | `--inbound-urgency-horizon-days` | (CONFIG: 0.0) | `gain_gated`'s only dial. Hours and days never blend into one score; the gate is the only place they meet |
-| `--inbound-futuresight-batches` | — | the futuresight window in script batches, or `all` for the oracle. A declared-**unlawful** upper-bound reference, never in the recommendable set |
+| `--inbound-futuresight-batches` | — | the futuresight window in script batches, or `all` for the oracle. A declared-**unlawful** clairvoyance reference, never in the recommendable set: it bounds pricing accuracy, not achievable gain |
 | `--inbound-crew-allocation` | (CONFIG: `split`) | `split` = door teams (the standing physics); `merged` = v1's pooled gang. A mechanics mode, not a policy |
 | `--inbound-unload-{intercept,weight-coef,volume-coef}` | — | the dock's own unload price. Omit to take the put-away value by reference, which is what every existing run did |
 
@@ -317,12 +320,24 @@ is also settable per cell (above), which is how phase 2 sweeps ten policies in o
 
 ```
 comparison[_whatif]_<ts>/
-  run_layout.json  run_spec.json  run.log  runtime_metrics.db
+  run_layout.json  run_spec.json  run_history.json  run.log  runtime_metrics.db
   _frozen/<pair>/planned_inventory.db                 # multi-cell runs only
   <cell>/<pair>/warehouse.db
   <cell>/<pair>/<config>/config.json
   <cell>/<pair>/<config>[/<channel>]/sim_<strategy>.db (+ .keyframes.db)
   whatif_{delta,labor,volume}.{csv,json}              # multi-cell runs only
+```
+
+`run_spec.json` is the run's INVOCATION, written once at launch and never rewritten;
+`run_history.json` is one record per LAUNCH, including every resume, with how each one
+ended. A record whose `status` is null means that launch never reported back — killed,
+crashed, machine down — which is a different fact from one that failed.
+
+Beside the run roots (not inside one, so it survives a root being archived) is
+`run_index.jsonl`, one line per launch and per completion across every run. Read it with:
+
+```bash
+python scripts/run_index.py --phase 2 --status incomplete
 ```
 
 **Consume these levels positionally, never by name.** The store *config* and the store *channel*

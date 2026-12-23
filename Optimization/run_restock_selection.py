@@ -84,8 +84,9 @@ _REPO_ROOT = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__fil
 if _REPO_ROOT not in sys.path:
     sys.path.insert(0, _REPO_ROOT)
 
-from Inbound.gain import FAITHFUL_GAIN_FAMILIES              # noqa: E402
-from Optimization.config.strategies import STRATEGY_BY_KEY   # noqa: E402
+from Optimization.config.strategies import (                 # noqa: E402
+    FAITHFUL_GAIN_FAMILIES, STRATEGY_BY_KEY)
+from Optimization.simconfig import staffing as _staffing      # noqa: E402
 
 #: The series-document field the ranking reads, and the quantity it belongs to.  Named as a
 #: pair because the artifact records both: a later reader needs to know which figure to look at
@@ -239,10 +240,24 @@ def _rank_channel(leaves, log) -> dict:
     ok = sorted((r for r in rows if r['score_hours'] is not None),
                 key=lambda r: r['score_hours'])
     bad = sorted((r for r in rows if r['score_hours'] is None), key=lambda r: r['rule'])
+    # THE MARGINS AS FIELDS, not a hand comment.  "Best 3" is a stated set with stated
+    # separations: `margin_pct` is the gap UP to the next rank as a percent of this rule's
+    # hours (None for the last rankable rule), and `gap_to_baseline_pct` is how far below
+    # the `fifo` control this rule sits (negative = cheaper than fifo; None when fifo did not
+    # rank).  Phase 3 takes the top three by rank; a swap inside these margins is a tie,
+    # not a reversal, and the reader should not have to recompute that from `score_hours`.
+    base = next((r['score_hours'] for r in ok if r['rule'] == BASELINE_RULE), None)
     for i, r in enumerate(ok, start=1):
         r['rank'] = i
+        nxt = ok[i]['score_hours'] if i < len(ok) else None
+        r['margin_pct'] = (None if nxt is None or not r['score_hours']
+                           else (nxt - r['score_hours']) / r['score_hours'] * 100.0)
+        r['gap_to_baseline_pct'] = (None if not base
+                                    else (r['score_hours'] - base) / base * 100.0)
     for r in bad:
         r['rank'] = None
+        r['margin_pct'] = None
+        r['gap_to_baseline_pct'] = None
         log(f"    !! {r['rule']}: excluded — {METRIC_QUANTITY} is missing or non-finite on "
             f"{len(r['missing'])} arm(s); a partial sum would rank it cheapest by accident")
     if unknown:
@@ -448,6 +463,29 @@ def select(base_dir: str, k: int = DEFAULT_K,
             f"member refuses the whole unit at worker startup")
 
     spec = _load_run_spec(base_dir) or {}
+    # THE STAFFING PIN.  Phase 1 ranks the rules of ONE warehouse: the crews, the levels, the
+    # line floor and the script all follow from the derivation this run made at setup.  The
+    # campaign then puts a BUILD between the phases BY DESIGN -- no phase-1 number is ever
+    # published, which is what makes that legal, and "Extend the gain bundles" is exactly such
+    # a build.  A change that moves the derivation therefore leaves phase 2 running a different
+    # site from the one whose ranking it is executing, and nothing in the run tree joins two run
+    # roots to notice.  The digest is what phase 2 carries; the projection beside it is what a
+    # refusal is DIAGNOSED from ("Re-size the funnel in site days").
+    _derived = (spec.get('staffing') or {}).get('derived') or {}
+    staffing_pin = {
+        'sigfigs': _staffing.PIN_SIGFIGS,
+        'pin': {lab: _staffing.pin_digest(d) for lab, d in sorted(_derived.items())},
+        'projection': {lab: _staffing.pin_of(d) for lab, d in sorted(_derived.items())},
+        'note': "copy `pin` into whatif_config.PHASE2_STAFFING_PIN. `inbound_policies` "
+                "refuses to start without it, and every work unit refuses if its own "
+                "derivation hashes to something else -- so a between-phase build that moves "
+                "the crews, the day's demand, the two prices or the script depth is caught "
+                "before a cell runs rather than after the campaign publishes",
+    }
+    if not _derived:
+        log('')
+        log('  !! this run recorded no derived staffing block, so there is no pin to copy (a '
+            'flag-off run, or one predating the era). `inbound_policies` will refuse.')
     doc = {
         'version': 1,
         'written': datetime.now().isoformat(timespec='seconds'),
@@ -482,6 +520,7 @@ def select(base_dir: str, k: int = DEFAULT_K,
         'baseline_rule': BASELINE_RULE,
         'baseline_rule_pair': list(BASELINE_RULE_PAIR),
         'faithful_gain_families': list(FAITHFUL_GAIN_FAMILIES),
+        'staffing': staffing_pin,
         'put_regime': PUT_REGIME,
         'put_regime_note': 'phase 1 runs the UNCOUPLED leaf model, so each leaf fields the '
                            'whole derived SITE put and receiving crew and the site\'s labour '
@@ -512,6 +551,11 @@ def select(base_dir: str, k: int = DEFAULT_K,
     log(f'\nWrote {out}')
     log('Copy `rule_pairs.chosen` into phase 2\'s rule-pair list before running '
         '`--spec inbound_policies`; each channel\'s `arms` is the leaf projection of it.')
+    if staffing_pin['pin']:
+        log('Copy `staffing.pin` into whatif_config.PHASE2_STAFFING_PIN as well -- phase 2 '
+            'refuses to start without it:')
+        for _lab, _dig in staffing_pin['pin'].items():
+            log(f'    {_lab!r}: {_dig!r},')
     if not rule_pairs['complete']:
         log(f"!! `rule_pairs.complete` is false — {rule_pairs['incomplete_reason']}")
     return doc

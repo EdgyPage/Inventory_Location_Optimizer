@@ -405,8 +405,11 @@ def test_adopt_is_idempotent_and_chains(tmp_path, monkeypatch):
     previous head as its parent — that is what gives hashes an order."""
     store = tmp_path / 'run_tree'
     store.mkdir()
-    monkeypatch.setattr(contract, '_TREE_DIR', str(store))
-    monkeypatch.setattr(contract, '_INDEX', str(store / 'INDEX.json'))
+    # REDIRECTED AS AN OPERATION, not by patching two module globals. Those globals are read
+    # once now, when the store is built, so patching them would leave this test running against
+    # the REAL committed store -- and this one calls `adopt`.
+    monkeypatch.setattr(contract, '_STORE', contract._STORE.rebased(str(store)))
+    assert contract.head() is None, 'the redirect did not take; this would write the real store'
 
     first = contract.build()
     contract.adopt(first, source_fp='sha256:aaa')
@@ -429,7 +432,8 @@ def test_write_refuses_a_document_whose_id_is_not_its_hash(tmp_path, monkeypatch
     """The store's core invariant: a filename is a claim about content, and must be true."""
     store = tmp_path / 'run_tree'
     store.mkdir()
-    monkeypatch.setattr(contract, '_TREE_DIR', str(store))
+    monkeypatch.setattr(contract, '_STORE', contract._STORE.rebased(str(store)))
+    assert contract.head() is None, 'the redirect did not take'
     doc = contract.build()
     doc['artifacts']['sim_db']['path'] = 'tampered/{strategy}.db'   # id no longer matches content
     with pytest.raises(AssertionError):
@@ -545,12 +549,13 @@ def test_the_schema_family_tuple_equals_the_declared_leaf_families():
 
 
 def test_a_run_scope_family_has_no_per_leaf_glob():
-    """`cost` renders at run scope. Nine families, eight globs — and a generator that
-    iterated all nine would move `schema_id`."""
+    """`cost` and `closed_form` render at run scope, into the dossier, so they have no
+    per-leaf glob -- and a generator that iterated every family would move `schema_id`.
+    The run-scope families declare their own dossier artifacts instead."""
     from Optimization.runschema import schema
     fams = _families()
     assert set(fams.RUN_SCOPE_FAMILIES) & set(schema._LEAF_FIGURE_FAMILIES) == set()
-    assert len(schema._LEAF_FIGURE_FAMILIES) == len(fams.FAMILIES) - 1
+    assert len(schema._LEAF_FIGURE_FAMILIES) ==         len(fams.FAMILIES) - len(fams.RUN_SCOPE_FAMILIES)
 
 
 def test_every_leaf_family_glob_is_generated_and_complete():
@@ -592,3 +597,78 @@ def test_the_attribution_field_is_unhashed_so_completing_it_moved_nothing():
     blob = json.dumps(shaped, sort_keys=True)
     assert 'headline.all_arms' not in blob, 'evaluation attribution leaked into the shape'
     assert 'prepare_config_dirs' not in blob, 'writer attribution leaked into the shape'
+
+
+# ── the fingerprint's blind spot: files nobody has written yet ────────────────────────
+
+def _fake_repo(tmp_path, names):
+    """A repo root holding only `simconfig/configs/`. Every SHAPE_SOURCES file is absent and
+    hashes as MISSING, which is fine and deliberate: these tests compare fingerprints of the
+    SAME fake root against each other, so the constant missing part cancels."""
+    d = tmp_path / 'Optimization' / 'simconfig' / 'configs'
+    d.mkdir(parents=True, exist_ok=True)
+    for f in d.glob('*.py'):
+        f.unlink()
+    for n in names:
+        (d / n).write_text('CONFIG = {}\n', encoding='utf-8')
+    return str(tmp_path)
+
+
+def test_adding_a_pick_config_moves_the_source_fingerprint(tmp_path):
+    """THE hole SHAPE_SOURCE_DIRS closes, and it is not a hypothetical.
+
+    `simconfig/configs/` is auto-discovered — `core/discovery.py` says so in its own
+    docstring: "dropping a new pick-config file into configs/ registers it with zero edits
+    elsewhere" — and a registered config's NAME becomes the `<config>` LEVEL's directory
+    name. So adding one RENAMES A LEVEL of the run tree.
+
+    A tuple of file paths cannot express this: it can only ever list files someone already
+    thought of, and the new one is by definition not among them. Listing today's four would
+    have left the fifth exactly as invisible.
+    """
+    from Optimization.runschema import contract
+
+    root = _fake_repo(tmp_path, ('store.py', 'ful_calibrated.py'))
+    before = contract.source_fingerprint(root)
+
+    _fake_repo(tmp_path, ('store.py', 'ful_calibrated.py', 'store_extra_tall.py'))
+    after = contract.source_fingerprint(root)
+
+    assert before != after, (
+        'a new pick-config left the source fingerprint unchanged, so preflight would never '
+        're-prove the tree and the new <config> directory would appear unannounced')
+
+
+def test_renaming_a_pick_config_moves_the_fingerprint_though_no_byte_changes(tmp_path):
+    """The case content-hashing alone would miss. Two files with identical bytes under
+    different names are the same content and a DIFFERENT run tree, because the name is the
+    directory. Hashing the sorted NAME LIST before any content is what catches it."""
+    from Optimization.runschema import contract
+
+    root = _fake_repo(tmp_path, ('store.py', 'ful_calibrated.py'))
+    before = contract.source_fingerprint(root)
+
+    _fake_repo(tmp_path, ('store_v2.py', 'ful_calibrated.py'))
+    after = contract.source_fingerprint(root)
+
+    assert before != after, (
+        'a renamed pick-config hashed identically — the content is the same and the run-tree '
+        'directory name is not, so the name list must be inside the hash')
+
+
+def test_the_directory_hash_is_stable_when_nothing_moves(tmp_path):
+    """Non-vacuity, the other way round. If the fingerprint changed on every call, the two
+    tests above would pass for free and the whole mechanism would be a false-trigger machine
+    costing a canary pair per invocation."""
+    from Optimization.runschema import contract
+
+    root = _fake_repo(tmp_path, ('store.py', 'ful_calibrated.py'))
+    assert contract.source_fingerprint(root) == contract.source_fingerprint(root)
+
+
+def test_channels_is_a_shape_source():
+    """`config/channels.py` decides whether the CONDITIONAL `<channel>/` level exists at all
+    — it appears only on a mixed catalogue. It was absent from SHAPE_SOURCES, which is the
+    same omission the `run_whatif_volume.py` comment in that tuple already records."""
+    from Optimization.runschema import contract
+    assert 'Optimization/config/channels.py' in contract.SHAPE_SOURCES

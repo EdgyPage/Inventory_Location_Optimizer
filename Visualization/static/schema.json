@@ -1,6 +1,6 @@
 {
-  "schema_id": "sha256:341e1422457c00de2b170ec90b0ffc2cfd2e7718db950e4827d4bb7cb3a1449b",
-  "schema_short": "341e1422457c",
+  "schema_id": "sha256:d9ffe4d51503b71eda2460edf34548c1e333f092562f20528784bf1e7c89b57d",
+  "schema_short": "d9ffe4d51503",
   "generated_by": "Optimization/runschema/preflight.py",
   "axes": [
     "cell",
@@ -126,6 +126,18 @@
       "path": "{cell}/{pair}/{config}/{channel?}/_ckpt_{strategy}.pkl",
       "format": "pickle",
       "scope": "channel_run",
+      "optional": true
+    },
+    "closed_form_json": {
+      "path": "_dossier/closed_form.json",
+      "format": "json",
+      "scope": "run",
+      "optional": true
+    },
+    "closed_form_pngs": {
+      "path": "_dossier/figures/closed_form/*.png",
+      "format": "png",
+      "scope": "run",
       "optional": true
     },
     "comparison_census_json": {
@@ -290,6 +302,12 @@
       "scope": "run",
       "optional": true
     },
+    "run_history": {
+      "path": "run_history.json",
+      "format": "json",
+      "scope": "run",
+      "optional": false
+    },
     "run_layout": {
       "path": "run_layout.json",
       "format": "json",
@@ -350,6 +368,12 @@
       "scope": "pair",
       "optional": true
     },
+    "site_plan_trace": {
+      "path": "{cell}/{pair}/_site/plan_trace_{strategy}.jsonl",
+      "format": "jsonl",
+      "scope": "pair",
+      "optional": true
+    },
     "stats_summary_csv": {
       "path": "{cell}/{pair}/{config}/{channel?}/tables/stats_summary.csv",
       "format": "csv",
@@ -367,6 +391,12 @@
       "format": "csv",
       "scope": "channel_run",
       "optional": false
+    },
+    "unload_ranking_json": {
+      "path": "unload_ranking.json",
+      "format": "json",
+      "scope": "run",
+      "optional": true
     },
     "viz_cache_db": {
       "path": "_viz/{cell}/{pair}/{config}/{channel?}/{strategy}.viz.db",

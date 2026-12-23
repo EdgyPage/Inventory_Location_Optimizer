@@ -14,14 +14,22 @@
 <h1><span class="kind kind-function">function</span> <code>phase2_inbound_axis</code></h1>
 <p class="meta">layer <span class="chip">opt_config</span> · file <a href="../files/nOptimization_config_whatif_config_py.html"><code>Optimization/config/whatif_config.py</code></a></p>
 
-<pre class="sig"><code>def phase2_inbound_axis(*, threshold_days=PHASE2_THRESHOLD_DAYS, lead_minutes=PHASE2_LEAD_MINUTES, lead_spread=PHASE2_LEAD_SPREAD, doors=PHASE2_DOCK_DOORS, door_team=PHASE2_DOOR_TEAM, finite_w=PHASE2_FINITE_W, h_multiples=PHASE2_H_MULTIPLES)</code></pre>
+<pre class="sig"><code>def phase2_inbound_axis(*, threshold_days=PHASE2_THRESHOLD_DAYS, lead_minutes=PHASE2_LEAD_MINUTES, lead_spread=PHASE2_LEAD_SPREAD, doors=PHASE2_DOCK_DOORS, door_team=PHASE2_DOOR_TEAM, finite_w=PHASE2_FINITE_W, h_multiples=PHASE2_H_MULTIPLES, bound_probe_k=PHASE2_BOUND_PROBE_K, keep=None)</code></pre>
 <section class="doc">The ten-entry inbound axis for phase 2, as [(name_suffix, overrides), …].
 
+`keep` names the entries to KEEP by suffix (`(&#x27;fifo&#x27;, &#x27;gmyopic&#x27;, &#x27;inb_off&#x27;)`), for a
+spec that runs a pre-screened subset of the axis rather than all ten; None keeps every
+entry.  A name the axis does not build is refused -- a typo here would silently run a
+smaller campaign than the one asked for, which is the `_inbound_axis` failure class.
+
 Every entry states EVERY key the axis touches, including the ones it is not exercising.
-That is not verbosity: `_apply_cell` mutates a process-wide CONFIG that is never reset
-between cells, so a key one cell writes and the next omits leaves the second running the
-first&#x27;s policy under its own name.  `_inbound_axis` refuses a partial entry for exactly
-this reason, and stating the full record here is how that refusal is satisfied.
+Until 2026-09-19 that was load-bearing: `_apply_cell` wrote into a process-wide CONFIG
+that was never reset between cells, so a key one cell wrote and the next omitted left the
+second running the first&#x27;s policy under its own name, and `_inbound_axis` refused a
+partial entry.  The driver now applies each cell inside `cells.cell_scope`, which restores
+CONFIG on exit, so an omitted key would mean the run-level value.  The full record stays
+here anyway: the spec is the whole experimental condition, readable without knowing what
+the command line defaulted to.
 
 The arrival regime rides the axis rather than the command line for the same reason: the
 inbound-OFF anchor must ALSO turn the lead spread off, because `inbound_spec()` refuses a
@@ -40,7 +48,8 @@ for &quot;does running an inbound pipeline at all change the answer, versus whic
 and the only cell with no yard, which makes it the structural zero for every yard quantity.
 
 What that trades away is the comparison with phase 1, and the trade is deliberate.  Phase 1
-is inbound-off and UNCOUPLED, so it ranks placement arms under 2x the site put labour: an
+is UNCOUPLED and, since department-calibration decision 11, inbound-ON, so it ranks
+placement arms under 2x the site put labour: an
 uncoupled leaf is handed the WHOLE derived site crew, twice over (site-dock 19 measured the
 break).  Under the old leaf model `inb_off` was comparable with phase 1 but confounded
 against its own nine siblings; coupling every cell inverts that, and the matrix&#x27;s own deltas
@@ -55,7 +64,7 @@ pointing the selector at a coupled root — is refused by `run_restock_selection
 
 The reference is `fifo`, so every delta reads &quot;versus FIFO&quot;, which is the campaign&#x27;s own
 question.  The anchor is present as a cell, never the reference.</section>
-<section class="rel"><h2>Callees <span class="count">(0)</span></h2></section><section class="rel"><h2>Callers <span class="count">(1)</span></h2><ul><li><a href="nOptimization_config_whatif_config_py__SPECS.html"><code>SPECS</code></a> <span class="dim">Optimization/config/whatif_config.py</span></li></ul></section>
+<section class="rel"><h2>Callees <span class="count">(0)</span></h2></section><section class="rel"><h2>Callers <span class="count">(2)</span></h2><ul><li><a href="nOptimization_config_whatif_config_py__SPECS.html"><code>SPECS</code></a> <span class="dim">Optimization/config/whatif_config.py</span></li><li><a href="nOptimization_config_whatif_config_py__door_scarcity_axis.html"><code>door_scarcity_axis</code></a> <span class="dim">Optimization/config/whatif_config.py</span></li></ul></section>
 <p class="actions"><a class="btn" href="../explorer.html?focus=nOptimization_config_whatif_config_py__phase2_inbound_axis">Open in explorer ▸</a><a class="btn" rel="external" href="https://github.com/EdgyPage/Inventory_Location_Optimizer/blob/main/Optimization/config/whatif_config.py#:~:text=def%20phase2_inbound_axis">Source ↗</a></p>
 </article>
 </main>

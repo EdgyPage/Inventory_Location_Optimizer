@@ -25,8 +25,9 @@ What a failure here means:
     `_fidf`; a column missing from either dict would make the clause read defaults on
     exactly the run it exists to flag (the trap ticket 24 fell into).  The last block forces
     a spill THROUGH those frames.
-  * **A bundle argument is accepted and never written.**  `save_checkpoint_bundle`'s
-    characteristic failure; the persistence block reads the FILE back.
+  * **A row is accepted and never written.**  `save_checkpoint_bundle`'s characteristic
+    failure, which `CheckpointBuffer` inherited the job of refusing (ticket 07); the
+    persistence block reads the FILE back either way.
 
 Run:  python -m pytest Tests/unit/test_free_index_by_bucket.py -q
 """
@@ -162,15 +163,15 @@ def _rows(batch, small, medium):
 
 
 def test_free_index_rows_ride_the_bundle_and_read_back_from_the_file(tmp_path):
-    from Optimization.persistence.Picking_Data import (
-        load_batch_stats, load_free_index, save_checkpoint_bundle)
+    from Optimization.persistence.Picking_Data import load_batch_stats, load_free_index
+    from Optimization.persistence.checkpoint_buffer import write_rows
     db, run_id = _fresh_db(tmp_path)
     assert load_free_index(db, run_id) == [], 'a fresh file has the table and no rows'
     bs = _bs(run_id, 0, day=0, makespan=S, items=100, demanded=100)
     bs.put_spills = 3
-    save_checkpoint_bundle(db, run_id, batch_stats=[bs], task_stats=[], picker_events=[],
-                           picks=[], bin_placements=[], bin_evictions=[], aisle_metrics=[],
-                           reorder_queue=[], free_index=_rows(0, 0, 40) + _rows(1, 2, 39))
+    write_rows(db, run_id, batch_stats=[bs], task_stats=[], picker_events=[],
+               picks=[], bin_placements=[], bin_evictions=[], aisle_metrics=[],
+               reorder_queue=[], free_index=_rows(0, 0, 40) + _rows(1, 2, 39))
     rows = load_free_index(db, run_id)
     assert [(r['batch_id'], r['size'], r['free']) for r in rows] == [
         (0, 'medium', 40), (0, 'small', 0), (1, 'medium', 39), (1, 'small', 2)]
@@ -180,10 +181,10 @@ def test_free_index_rows_ride_the_bundle_and_read_back_from_the_file(tmp_path):
 
 
 def test_the_tier_pair_round_trips_through_bin_placement(tmp_path):
-    from Optimization.persistence.Picking_Data import (
-        BinPlacementRecord, load_bin_placements, save_bin_placements)
+    from Optimization.persistence.Picking_Data import BinPlacementRecord, load_bin_placements
+    from Optimization.persistence.checkpoint_buffer import write_rows
     db, run_id = _fresh_db(tmp_path)
-    save_bin_placements(db, run_id, [
+    write_rows(db, run_id, bin_placements=[
         BinPlacementRecord(run_id, 0, 0, 1, 0, 0, 1, 6, 'reorder', unit_size='small',
                            bin_size='medium'),
         BinPlacementRecord(run_id, 0, 1, 1, 0, 1, 1, 7, 'reorder', bin_state='occupied',
@@ -205,26 +206,51 @@ def test_the_vintages_before_the_table_read_unknown_never_zero(tmp_path, vintage
     """
     from Optimization.persistence.Picking_Data import (
         PRE_FREE_INDEX_SIM_SCHEMA_ID, PRE_REWORK_SIM_SCHEMA_ID, BinPlacementRecord,
-        load_batch_stats, load_bin_placements, load_free_index, save_bin_placements,
-        save_checkpoint_bundle)
+        load_batch_stats, load_bin_placements, load_free_index)
+    from Optimization.persistence.checkpoint_buffer import write_rows
     from Schema import dataset
     db, run_id = _fresh_db(tmp_path)
     bs = _bs(run_id, 0, day=0, makespan=S, items=100, demanded=100)
     bs.put_spills, bs.free_bins, bs.put_topups = 3, 40, 2
-    save_checkpoint_bundle(db, run_id, batch_stats=[bs], task_stats=[], picker_events=[],
-                           picks=[], bin_placements=[], bin_evictions=[], aisle_metrics=[],
-                           reorder_queue=[], free_index=_rows(0, 0, 40))
-    save_bin_placements(db, run_id, [BinPlacementRecord(run_id, 0, 0, 1, 0, 0, 1, 6,
-                                                        'reorder', unit_size='small',
-                                                        bin_size='medium')])
+    write_rows(db, run_id, batch_stats=[bs], task_stats=[], picker_events=[],
+               picks=[], bin_placements=[], bin_evictions=[], aisle_metrics=[],
+               reorder_queue=[], free_index=_rows(0, 0, 40))
+    write_rows(db, run_id, bin_placements=[BinPlacementRecord(run_id, 0, 0, 1, 0, 0, 1, 6,
+                                                              'reorder', unit_size='small',
+                                                              bin_size='medium')])
     con = sqlite3.connect(db)
     con.execute('DROP TABLE free_index')
+    # And the mirror case, which the paragraph above did not anticipate: a column REMOVED
+    # since that vintage has to be put BACK, or the fake is missing something the real file
+    # had.  `aisle_metrics.lift_sum` was dropped on 2026-09-16 as write-only.  It has to be
+    # RECREATED rather than ALTERed in, because the observed shape records column ORDER and
+    # `ADD COLUMN` can only append -- which reads as a different shape, not a restored one.
+    con.execute('DROP TABLE aisle_metrics')
+    con.execute('''CREATE TABLE aisle_metrics (
+        run_id        INTEGER NOT NULL REFERENCES simulation_runs(run_id),
+        batch_id      INTEGER NOT NULL,
+        aisle_id      INTEGER NOT NULL,
+        n_skus        INTEGER NOT NULL DEFAULT 0,
+        n_bins        INTEGER NOT NULL DEFAULT 0,
+        demand_sum    REAL    NOT NULL DEFAULT 0.0,
+        lift_sum      REAL    NOT NULL DEFAULT 0.0,
+        pick_load_sum REAL    NOT NULL DEFAULT 0.0,
+        PRIMARY KEY (run_id, batch_id, aisle_id)
+    )''')
+    # DROP TABLE took the indexes with it, and the observed shape records those too.
+    con.execute('CREATE INDEX ix_am_run_batch ON aisle_metrics (run_id, batch_id)')
+    con.execute('CREATE INDEX ix_am_run_aisle ON aisle_metrics (run_id, aisle_id)')
     # `site_receiving` postdates BOTH vintages faked here (site-dock 25), so a fake that
     # left it behind is not that vintage: `dataset.bind(verify=True)` re-derives the shape
     # and raises rather than trusting the stamp, which is what the recipe's checkpoint-and-
     # assert-the-bound-id step exists to make loud (memory
     # `immutable-readers-see-only-the-checkpointed-file`).
     con.execute('DROP TABLE site_receiving')
+    # The placement score postdates both vintages too (2026-09-19), and for the same
+    # reason must come back off the fake: today's schema carries it, neither of these ever
+    # did, so a fake that keeps it re-derives to an id no run ever wrote.
+    for _c in ('pick_owed_s', 'unservable_weight', 'pick_owed_exact_s'):
+        con.execute(f'ALTER TABLE batch_stats DROP COLUMN {_c}')
     con.execute('ALTER TABLE batch_stats DROP COLUMN put_spills')
     con.execute('ALTER TABLE bin_placement DROP COLUMN unit_size')
     con.execute('ALTER TABLE bin_placement DROP COLUMN bin_size')
@@ -234,6 +260,16 @@ def test_the_vintages_before_the_table_read_unknown_never_zero(tmp_path, vintage
         for c in ('put_topups', 'recv_repacks', 'recv_repacked_packs', 'free_bins'):
             con.execute(f'ALTER TABLE batch_stats DROP COLUMN {c}')
         stamp = PRE_REWORK_SIM_SCHEMA_ID
+    # THE THREE RETIRED INDEXES, PUT BACK.  `ix_bp_bin`, `ix_be_bin` and `ix_picks_run_sku`
+    # existed on every file of both vintages faked here and were removed from the schema by the
+    # deletion test (nothing read them). The observed shape records indexes, so a fake built
+    # from TODAY's schema is missing three of them and re-derives to an id neither vintage ever
+    # had -- the same trap as `lift_sum` above, in the other direction.
+    con.execute('CREATE INDEX ix_picks_run_sku ON picks (run_id, sku)')
+    con.execute('CREATE INDEX ix_bp_bin ON bin_placement '
+                '(run_id, aisle_id, bayX, bayY, batch_id)')
+    con.execute('CREATE INDEX ix_be_bin ON bin_eviction '
+                '(run_id, aisle_id, bayX, bayY, batch_id)')
     con.execute('UPDATE simulation_runs SET sim_schema_id = ?', (stamp,))
     con.commit()
     con.execute('PRAGMA wal_checkpoint(TRUNCATE)')
@@ -402,16 +438,16 @@ def test_expectations_for_carries_the_setup_free_per_bucket_off_the_fielded_bloc
 
 
 def test_check_reads_the_free_index_off_a_sim_db_and_a_spill_fails_it(tmp_path):
-    from Optimization.persistence.Picking_Data import save_checkpoint_bundle, save_shift_days
+    from Optimization.persistence.checkpoint_buffer import write_rows
     db, run_id = _fresh_db(tmp_path)
     batches = [_bs(run_id, d, day=d, makespan=0.50 * 2 * S, items=1000, demanded=1000)
                for d in range(2)]
     batches[1].put_spills = 1
-    save_checkpoint_bundle(db, run_id, batch_stats=batches, task_stats=[], picker_events=[],
-                           picks=[], bin_placements=[], bin_evictions=[], aisle_metrics=[],
-                           reorder_queue=[], free_index=_rows(0, 3, 40) + _rows(1, 0, 40))
-    save_shift_days(db, run_id, [(0, S, S - 500, True, 0, 0, 0, 0, 0, 0, S - 500),
-                                 (1, 2 * S, 2 * S - 500, True, 0, 0, 0, 0, 0, 0, 2 * S - 500)])
+    write_rows(db, run_id, batch_stats=batches, task_stats=[], picker_events=[],
+               picks=[], bin_placements=[], bin_evictions=[], aisle_metrics=[],
+               reorder_queue=[], free_index=_rows(0, 3, 40) + _rows(1, 0, 40))
+    write_rows(db, run_id, shift_days=[(0, S, S - 500, True, 0, 0, 0, 0, 0, 0, S - 500),
+                                       (1, 2 * S, 2 * S - 500, True, 0, 0, 0, 0, 0, 0, 2 * S - 500)])
     v = eq.check(db, run_id, 0, 1, expectations=_exp(setup_free={A: 3, B: 40}))
     c = v.clauses['rework']
     assert not c.passed and A in c.reason and c.reading['buckets'][A]['dry_batches'] == [1]
@@ -494,11 +530,20 @@ def test_the_runner_snapshots_the_bucket_depth_per_batch_and_flushes_it_with_the
     checkpoint clear."""
     import inspect
     import Optimization.simdriver.strategy_runner as sr
-    src = inspect.getsource(sr._build_leaf)
-    assert 'fi.extend((i, *_k, _n) for _k, _n in mgr.free_bin_depth_by_bucket())' in src
-    assert src.index('_free = mgr.free_bin_depth()') < src.index('fi.extend((i, *_k, _n)')
-    assert src.count('free_index=fi)') == 2, 'both bundle flushes carry the per-bucket rows'
-    assert 'fi.clear()' in src
+    # Both halves of the leaf since ticket 06: `_build_arm` constructs (and declares the
+    # buffer channels), `_build_leaf` steps.
+    src = inspect.getsource(sr._build_arm) + inspect.getsource(sr._build_leaf)
+    assert 'asm.fi.extend((i, *_k, _n) for _k, _n in asm.mgr.free_bin_depth_by_bucket())' in src
+    assert (src.index('_free = asm.mgr.free_bin_depth()')
+            < src.index('asm.fi.extend((i, *_k, _n)')), (
+        'the per-bucket rows are no longer taken beside the whole-geometry level')
+    # "Both bundle flushes carry the rows" became "the rows ARE a channel" (ticket 07):
+    # `fi` is the buffer's own `free_index` list, so there is no second keyword list to
+    # leave it out of.
+    assert "fi  = buf.rows('free_index')" in src, (
+        'the free index is no longer a checkpoint-buffer channel')
+    # the buffer clears its own channels in `flush`; a hand-written clear naming every
+    # list is what used to lose one
     assert src.count('_bs.put_spills,') == 1 and src.count('bs.put_spills, bs.recv_repacks') == 1, (
         'the 4-tuple must be unpacked at the skipped-batch site AND the normal site')
 
@@ -513,8 +558,7 @@ class _Ctx:
         from Optimization.Performance_Evaluations.core import requests as rq
         self._rq = rq
         self._by_key = {'fifo': {'db_path': db, 'run_id': run_id}}
-        self._bcache, self._tcache, self._wcache = {}, {}, {}
-        self._ccache, self._ficache = {}, {}
+        self._frames: dict = {}      # one cache for every frame kind
         self.aisle_unittype_map, self.aisle_handling_map = {}, {}
 
     def batch_df(self, key):
@@ -532,17 +576,17 @@ class _Ctx:
 
 def test_a_forced_spill_fails_the_clause_through_the_audits_call_site(tmp_path):
     from Optimization.Performance_Evaluations.common.frames import _sdf
-    from Optimization.persistence.Picking_Data import (
-        load_shift_days, save_checkpoint_bundle, save_shift_days)
+    from Optimization.persistence.Picking_Data import load_shift_days
+    from Optimization.persistence.checkpoint_buffer import write_rows
     db, run_id = _fresh_db(tmp_path)
     batches = [_bs(run_id, d, day=d, makespan=0.50 * 2 * S, items=1000, demanded=1000)
                for d in range(2)]
     batches[1].put_spills = 1
-    save_checkpoint_bundle(db, run_id, batch_stats=batches, task_stats=[], picker_events=[],
-                           picks=[], bin_placements=[], bin_evictions=[], aisle_metrics=[],
-                           reorder_queue=[], free_index=_rows(0, 3, 40) + _rows(1, 0, 40))
-    save_shift_days(db, run_id, [(0, S, S - 500, True, 0, 0, 0, 0, 0, 0, S - 500),
-                                 (1, 2 * S, 2 * S - 500, True, 0, 0, 0, 0, 0, 0, 2 * S - 500)])
+    write_rows(db, run_id, batch_stats=batches, task_stats=[], picker_events=[],
+               picks=[], bin_placements=[], bin_evictions=[], aisle_metrics=[],
+               reorder_queue=[], free_index=_rows(0, 3, 40) + _rows(1, 0, 40))
+    write_rows(db, run_id, shift_days=[(0, S, S - 500, True, 0, 0, 0, 0, 0, 0, S - 500),
+                                       (1, 2 * S, 2 * S - 500, True, 0, 0, 0, 0, 0, 0, 2 * S - 500)])
     ctx = _Ctx(db, run_id)
     exp = _exp(setup_free={A: 3, B: 40})
     sdf = _sdf(load_shift_days(db, run_id), ctx.batch_df('fifo'), ctx.work_df('fifo'), exp)
@@ -550,4 +594,5 @@ def test_a_forced_spill_fails_the_clause_through_the_audits_call_site(tmp_path):
     c = v.clauses['rework']
     assert not c.passed and '1 tier spill(s)' in c.reason and A in c.reason, c.reason
     assert c.reading['buckets'][A]['dry_batches'] == [1]
-    assert ctx._ficache['fifo'] is ctx.free_index_df('fifo'), 'memoised like every frame'
+    assert ctx._frames['free_index']['fifo'] is ctx.free_index_df('fifo'), \
+        'memoised like every frame'

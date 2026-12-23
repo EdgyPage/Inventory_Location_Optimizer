@@ -149,21 +149,103 @@ def write_batches(path: str, fingerprint: str, batches: list) -> None:
     os.replace(tmp, path)
 
 
-def load_batches(path: str, expected_fingerprint: str) -> list | None:
-    """Return the stored batch list IFF the stored fingerprint matches expected; else None so the
-    caller falls back to inline sampling (never the wrong family's list).
+def read_batches_blob(path: str) -> tuple[str, list] | None:
+    """`(fingerprint, batches)` as stored, or None for a file that cannot be read.
+
+    The reader for a consumer that does NOT know the fingerprint in advance -- a ranking tool
+    walking a finished run's pair directory, where a leaf written before 2026-09-22 recorded
+    no `batches_fingerprint` in its meta record and the two channels' lists sit side by
+    side.  Such a caller matches the list to the channel by its SKUs; a worker never does,
+    because `load_batches` below already knows what it expects.
 
     ImportError/AttributeError guard: a cache written before a module rename/move (e.g. the
-    flat->package conversion) embeds the OLD class paths — unpicklable now.  Treat it exactly
-    like a corrupt file (fall back inline; delete stale _batches_*.pkl to regain the dedup)."""
+    flat->package conversion) embeds the OLD class paths -- unpicklable now.  Treat it exactly
+    like a corrupt file."""
     try:
         with open(path, 'rb') as f:
             blob = pickle.load(f)
     except (OSError, pickle.UnpicklingError, EOFError, ValueError, ImportError, AttributeError):
         return None
-    if not isinstance(blob, dict) or blob.get('fingerprint') != expected_fingerprint:
+    if not isinstance(blob, dict) or not isinstance(blob.get('batches'), list):
         return None
-    return blob.get('batches')
+    return str(blob.get('fingerprint')), blob['batches']
+
+
+def load_batches(path: str, expected_fingerprint: str) -> list | None:
+    """Return the stored batch list IFF the stored fingerprint matches expected; else None so the
+    caller falls back to inline sampling (never the wrong family's list)."""
+    got = read_batches_blob(path)
+    if got is None or got[0] != expected_fingerprint:
+        return None
+    return got[1]
+
+
+def planned_lines(batches: list, n_batches: int | None = None) -> dict:
+    """{sku: planned lines} over the first `n_batches` batches -- the SCRIPT's weight.
+
+    ONE construction, because two things read it and must agree to the line: the worker
+    hands it to `Inventory_Manager.enable_pick_owed` as the weight `pick_owed_s` prices the
+    placement against (`strategy_runner._build_arm`), and `run_unload_ranking` rebuilds its
+    TOTAL to price the lines that score declined to price (`unservable_weight`) at the leaf's
+    mean line.  A second spelling would not fail; it would adjust the score by a weight the
+    score was never measured on, silently.
+
+    A batch's `items` is keyed by SKU, one key per line, so a SKU's weight is the number of
+    batches that ask for it -- not the units, which is what makes the score a count of
+    walks rather than of pieces.
+    """
+    lines: dict = {}
+    for b in (batches if n_batches is None else batches[:n_batches]):
+        for sku in b.items:
+            lines[sku] = lines.get(sku, 0.0) + 1.0
+    return lines
+
+
+def _sibling_batches(out_dir: str, name: str) -> str | None:
+    """The same family's batch file under a SIBLING CELL's pair dir, copied into `out_dir`;
+    the copied path, or None when no sibling holds one.
+
+    `out_dir` is `<run_root>/<cell>/<pair>`.  On a frozen matrix every cell samples the
+    identical script -- same inventory, same seed, same batch content whenever the cells
+    share a geometry (the whole `inbound_unload` matrix does) -- and until 2026-09-19 every
+    cell recomputed it (~2 min a cell at campaign scale) because the cache path is per cell.
+    Now the parent sets a cell up while the pool is running the previous cells' units, so
+    that recompute also stole the pool's cores.  A sibling's file is the same bytes: the
+    name IS the fingerprint, and the worker re-verifies the full fingerprint on load.
+
+    Reserved (`_`-prefixed) siblings are skipped -- the frozen-inventory subtree holds no
+    batches -- and a copy that fails for any reason is a miss, never an error.  Copied rather
+    than referenced so the run tree's contract is unchanged: the artifact still exists per
+    cell."""
+    pair = os.path.basename(os.path.normpath(out_dir))
+    cell_dir = os.path.dirname(os.path.normpath(out_dir))
+    run_root = os.path.dirname(cell_dir)
+    if not pair or not os.path.basename(cell_dir) or not os.path.isdir(run_root):
+        return None
+    try:
+        siblings = sorted(os.listdir(run_root))
+    except OSError:
+        return None
+    for d in siblings:
+        if d.startswith('_') or d == os.path.basename(cell_dir):
+            continue
+        src = os.path.join(run_root, d, pair, name)
+        if os.path.isfile(src):
+            dst = os.path.join(out_dir, name)
+            tmp = f'{dst}.tmp.{os.getpid()}'
+            try:
+                import shutil
+                os.makedirs(out_dir, exist_ok=True)
+                shutil.copyfile(src, tmp)
+                os.replace(tmp, dst)
+                return dst
+            except OSError:
+                try:
+                    os.remove(tmp)
+                except OSError:
+                    pass
+                continue
+    return None
 
 
 def ensure_batches(out_dir: str, inv_db: str, max_skus, sku_allowlist, aff_db, batch_cfg,
@@ -173,7 +255,8 @@ def ensure_batches(out_dir: str, inv_db: str, max_skus, sku_allowlist, aff_db, b
 
     The file is named by the fingerprint so different families never collide and identical families
     (e.g. configs that don't change inventory) share one file.  Existence ⇒ reuse (write is atomic);
-    the worker re-verifies the full fingerprint on load.
+    the worker re-verifies the full fingerprint on load.  A sibling cell's copy of the same file
+    is reused before anything is computed (`_sibling_batches`).
 
     ``channel_regime`` (store/fulfillment) makes the precompute regime-pure so a mixed-catalog
     channel shares ONE list across all its configs (store and fulfillment necessarily get distinct
@@ -187,6 +270,12 @@ def ensure_batches(out_dir: str, inv_db: str, max_skus, sku_allowlist, aff_db, b
         if log is not None:
             log.info(f'  Batches: reuse {os.path.basename(path)} ({n_batches} batches, fp {fp[:8]})')
         return path, fp
+    copied = _sibling_batches(out_dir, os.path.basename(path))
+    if copied is not None:
+        if log is not None:
+            log.info(f'  Batches: copied {os.path.basename(path)} from a sibling cell '
+                     f'({n_batches} batches, fp {fp[:8]})')
+        return copied, fp
     if log is not None:
         log.info(f'  Batches: precompute {n_batches} (workers={workers}) -> '
                  f'{os.path.basename(path)} (fp {fp[:8]})')

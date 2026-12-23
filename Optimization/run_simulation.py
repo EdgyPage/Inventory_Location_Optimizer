@@ -39,12 +39,14 @@ if _REPO_ROOT not in sys.path:
 # Diagnostics/bucket_fill import them from run_simulation.  CONFIG binds the SAME
 # dict object as sim_config.CONFIG (tests mutate it in place) — never rebind it.
 from Optimization.config.sim_config import (            # noqa: F401
-    CONFIG, INBOUND_KEYS, STAFFING_KEYS, REGRESSION_CONFIGS, STORE_CONFIGS, FULFILLMENT_CONFIGS,
+    CONFIG, INBOUND_KEYS, STAFFING_KEYS, SPEC_KNOB_NAMES,
+    apply_cli_overrides as _apply_cli_overrides, run_spec_record as _run_spec_record,
+    REGRESSION_CONFIGS, STORE_CONFIGS, FULFILLMENT_CONFIGS,
     seed_world, seed_batches, n_batches, k_pickers, channel_pickers, staffing_spec,
     staffing_provenance, CALIBRATION_KEYS, ERA_ONLY_KEYS, FLAG_OFF_ONLY_KEYS, era_on,
     couple_channels,
     store_restocks, store_fill,
-    _OUTPUT_DIR, _DEFAULT_PROFILES_DIR, _CATEGORIES, _HANDLINGS, _AISLE_W, _AISLE_H,
+    _OUTPUT_DIR, _DEFAULT_PROFILES_DIR, _CATEGORIES, _HANDLINGS, aisle_geometry,
     _STORE_PICKERS, _FF_PICKERS, _CART_TYPES,
     regime_sizing_from_config, _setup_logging, _checkpoint_every,
     _config_name, _build_pick_cfg, _clean_path, _load_env,
@@ -82,22 +84,23 @@ from Optimization.simdriver.batch_precompute import ensure_batches
 from Optimization.runschema.runlayout import discover_db_pairs, find_latest_db_pairs, iter_sim_dbs  # noqa: F401,E402
 
 # ── Driver package (Phase 2 extraction) ──────────────────────────────────────────
-# The cell matrix, work-unit builder, crash-recovery supervisor, and scenario driver moved to
+# The cell matrix, work-unit builder, the pool's sim-side books, and the scenario driver moved to
 # Optimization.simdriver.  Re-exported here because tests, Diagnostics, and the arch graph reference
 # them as rs.<name>.  CONFIG stays the SAME object (from sim_config above), never rebound —
-# _apply_cell / _run_whatif_matrix mutate it in place.
+# `cells.cell_scope` / _run_whatif_matrix mutate it in place (and the scope restores it).
 from Optimization.simdriver.cells import (                # noqa: F401,E402
-    _SCHED_SHORT, _build_cells, _apply_cell, _tightest_split, _cell_complete,
+    _SCHED_SHORT, _build_cells, _apply_cell, _tightest_split, cell_scope,
     reference_cell,
 )
 from Optimization.simdriver.workunits import (            # noqa: F401,E402
     _plan_strategy_start, _prepare_channel_run, _channel_runs_for, _build_work_units,
 )
 from Optimization.simdriver.supervisor import (           # noqa: F401,E402
-    _finalize_config_run, _finalize_ready_groups, _run_pool, _supervise, _run_workers_flat,
+    _finalize_config_run, _finalize_ready_groups, SimBooks, sim_jobs, _sim_executor,
 )
+from Optimization.simdriver.workpool import WorkPool      # noqa: F401,E402
 from Optimization.simdriver.scenario import (             # noqa: F401,E402
-    _warn_blank_arms, _run_scenario, _run_whatif_matrix,
+    _warn_blank_arms, _run_cells, _run_whatif_matrix,
 )
 
 
@@ -254,52 +257,36 @@ def _apply_run_spec(args, spec, explicit):
     # its keys are simply absent and the flags' CONFIG defaults stand -- never a KeyError.
     _staffing_inputs = (spec.get('staffing') or {}).get('inputs') or {}
     spec = {**spec, **{k: _staffing_inputs[k] for k in STAFFING_KEYS if k in _staffing_inputs}}
-    for f in ('n_batches', 'max_skus', 's_max_aisles', 's_max_bins', 's_min_bins',
-              'ff_max_aisles', 'ff_max_bins', 'ff_min_bins', 'keyframe_interval', 'whatif', 'spec',
-              'profiles_dir', 'all_profiles', 'workers', 'max_tasks_per_child',
-              'max_retries', 'resume_granularity',
-              # Sizing params: a resume MUST rebuild the same warehouse, so these are as
-              # load-bearing here as the bin caps beside them.
-              'store_fill', 'ff_fill', 'checkpoint_frac',
-              # Batch-sampler era: a resume MUST regenerate the same batch sequence.
-              'sampler',
-              # The working day decides when batches are released and when pickers stop, so
-              # a resume that forgot it would finish the arm on a different clock than it
-              # started on.
-              'work_day_seconds', 'releases_per_day', 'cut_at_day_end',
-              'roll_over_unpicked',
-              # ...and the ERA, for the same reason squared: an arm that resumed without the
-              # drain-or-cap shift would finish on a continuous clock with declared crews
-              # where it started with a site day and derived ones.
-              'shift_drain_or_cap',
-              # ...and the SITE DOCK, for the same reason cubed: a run that resumed without
-              # it would rebuild per-channel units over a tree whose leaves were written by
-              # coupled ones -- two independent arms finishing what one unit started, with
-              # nothing in the tree to say the halves were fielded differently.
-              'couple_channels',
-              # ...and the receiving crew, for the same reason: an arm that resumed without
-              # its dock would finish having received for free.
-              'recv_crew_size', 'recv_day_seconds', 'recv_day_origin',
-              # ...and the put-away shape, for the same reason: an arm that resumed
-              # without its split would finish with one crew where it started with three.
-              'put_queue_split', 'put_cart_crew', 'put_pallet_crew', 'put_ff_crew',
-              'put_cart_staging', 'put_pallet_staging', 'put_ff_staging',
-              'put_swap_coef', 'put_crew_size',
-              # ...and the other crews' price, for the same reason: an arm that resumed
-              # with this checkout's scales would bill its second half at a different rate.
-              'put_intercept_scale', 'put_item_ratio', 'recv_intercept_scale',
-              # ...and the declared crews, for the same reason: an arm that resumed with this
-              # checkout's picker counts would finish under a crew its run spec never
-              # declared.  Spliced from the list; flattened from `staffing.inputs` above.
-              *STAFFING_KEYS,
-              # ...and the whole inbound family, for the same reason twice over: an arm that
-              # resumed without its yard would finish on v1's drain-everything dock, and one
-              # that resumed without its lead shape would redraw a different arrival schedule.
-              # Spliced from the one list rather than retyped, so a new inbound knob cannot be
-              # recorded and then not restored.
-              *INBOUND_KEYS,
-              # ...and the seeds it is drawn from, plus the world it is drawn against.
-              'seed_world', 'seed_batches'):
+    # EVERY knob the recorder wrote, plus the CLI-only names that are not CONFIG values.
+    #
+    # `SPEC_KNOB_NAMES` is derived from the same `spec_from` flag `run_spec_record` reads, so
+    # a knob that is recorded and then never restored is not expressible.  That defect shipped
+    # once -- `put_swap_coef` lost its restore and all 1,534 tests stayed green -- and the AST
+    # guard in Tests/unit/test_run_shaping_params.py was written for it; deriving both ends
+    # from one declaration makes the guard a tautology, which is the right outcome.
+    #
+    # Why each family is restored at all, kept because the reasons are not obvious: a resume
+    # MUST rebuild the same warehouse (the sizing params), regenerate the same batch sequence
+    # (the sampler and the seeds), finish on the clock it started on (the working day), and
+    # finish under the regime it started in -- the era, the site dock, the receiving crew and
+    # its day, the put-away split and its three crews, the other crews' price scalars, the
+    # declared picker counts, and the whole inbound family.  An arm that resumed without its
+    # yard would finish on v1's drain-everything dock; one that resumed without its lead shape
+    # would redraw a different arrival schedule.
+    #
+    # The staffing keys arrive flattened from `staffing.inputs` above, so one loop restores
+    # every family.
+    for f in (*SPEC_KNOB_NAMES,
+              # CLI-only run shaping -- none of these is a CONFIG value, so none is a knob.
+              's_max_aisles', 's_max_bins', 's_min_bins',
+              'ff_max_aisles', 'ff_max_bins', 'ff_min_bins',
+              'whatif', 'spec', 'profiles_dir', 'all_profiles', 'profile_run',
+              'max_tasks_per_child', 'max_retries', 'resume_granularity', 'pace_from',
+              # Per-CHANNEL rather than global, and skipped when None (the era derives the
+              # fill headroom from the fragmentation instead).
+              'store_fill', 'ff_fill',
+              # Spliced rather than retyped: flattened from `staffing.inputs` above.
+              *STAFFING_KEYS):
         if f not in spec:
             continue
         if f in explicit:
@@ -375,6 +362,17 @@ def _check_era_flags(args, explicit: set) -> list[str]:
     Raises `SystemExit` with the reason; returns the completion notes otherwise.
     Module-level so a test can hand it a Namespace.
     """
+    # THE FILL TRIAL is a coupled era run by construction (inbound-throughput 05): its
+    # crews are DERIVED from the declaration over the fill span, and the yard it fills
+    # through is the site's one yard.  Flag-off or uncoupled, a fill would either declare
+    # nothing to derive from or field two yards and two receiving crews.
+    if getattr(args, 'inbound_fill_span_days', None) is not None and not (
+            getattr(args, 'shift_drain_or_cap', False)
+            and getattr(args, 'couple_channels', False)):
+        raise SystemExit(
+            '--inbound-fill-span-days runs a FILL TRIAL, which derives its crews from the '
+            'declaration (the era) and fills through the site\'s one yard (coupling); it '
+            'needs both --shift-drain-or-cap and --couple-channels.')
     if not getattr(args, 'shift_drain_or_cap', False):
         # The era-only inputs (ADR-0004) typed WITHOUT the era: nothing reads them
         # flag-off -- the script's content is the channel's batch mean and the crew is
@@ -450,16 +448,22 @@ def _check_era_flags(args, explicit: set) -> list[str]:
     return notes
 
 
-def main():
-    # FIRST statement in main, before the parser exists: `--help` is printed and exited from
-    # INSIDE parse_args, so anything placed after it never runs on that path.  U+2192 (in
-    # --s-composition's help) has no cp1252 mapping — unlike the em/en dashes and ellipses
-    # elsewhere here — so `--help` on a legacy console died with UnicodeEncodeError.
-    try:
-        sys.stdout.reconfigure(errors='replace')   # tolerate non-utf-8 consoles (e.g. cp1252 → arrows)
-    except Exception:
-        pass
+def _build_parser() -> argparse.ArgumentParser:
+    """Every flag `run_simulation` accepts, and nothing else.
 
+    Split out of `main`, which was 875 lines holding four unrelated things: this parser, the
+    CONFIG override loop, the two contract prechecks, and the run.  Only the last three have
+    anything to do with each other.
+
+    DEFAULTS COME FROM `CONFIG`, NEVER FROM A LITERAL.  That is the invariant the whole
+    five-seam chain rests on -- a flag whose default were written out here would disagree
+    with `settings.py` the moment the setting moved, and the run would be shaped by
+    whichever of the two the reader happened to trust.  `Tests/unit/test_cli_surface.py`
+    checks the pairs against the live CONFIG rather than against this file's text.
+
+    Reads CONFIG; never writes it.  A parser can therefore be built by a test without
+    reshaping the run that follows.
+    """
     parser = argparse.ArgumentParser(
         description='Warehouse assignment comparison — uses the newest generated inventory+affinity pair.',
         formatter_class=argparse.ArgumentDefaultsHelpFormatter,
@@ -468,6 +472,13 @@ def main():
                         help='Root directory produced by generate_profile_suite.py')
     parser.add_argument('--all-profiles', action='store_true',
                         help='Run every profile pair instead of only the newest')
+    parser.add_argument('--profile-run', default=None, metavar='NAME',
+                        help='Bind the NAMED profile run under --profiles-dir instead of '
+                             'the newest. The default binds whichever was generated last, '
+                             'which is not necessarily the one big enough for the run you '
+                             'asked for: --max-skus above the catalogue is not an error, '
+                             'it silently takes everything. Lists the available names when '
+                             'given one that does not exist.')
     parser.add_argument('--resume', metavar='BASE_DIR', default=None,
                         help='Resume a previous run by passing its base directory')
     parser.add_argument('--workers', type=int, default=1, metavar='N',
@@ -479,7 +490,7 @@ def main():
                              'and older scripts, but a larger value is refused with a warning. '
                              'One fresh process per job is the cleanest memory flush, and the '
                              'only run that ever honoured a larger value deadlocked the pool at '
-                             'a cell boundary (see supervisor._supervise). Workers reload their '
+                             'a cell boundary (see supervisor._sim_executor). Workers reload their '
                              'assets per job anyway, so the spawn saving is ~10 s against a job '
                              'measured in minutes.')
     parser.add_argument('--max-skus', type=int, default=None, metavar='N',
@@ -524,6 +535,20 @@ def main():
                              'INDEPENDENT audit of that fold plus a quantity anchor. Lower K '
                              'buys more audit points, not more accuracy. Default '
                              f'{CONFIG["global"]["keyframe_interval"]}.')
+    # Same rule as --keyframe-interval above: defaulted FROM CONFIG, because both are
+    # assigned unconditionally into `g` below and a literal here would make the declared
+    # value dead.  The pair is the reference warehouse's aisle SHAPE, which until now had
+    # no flag at all -- so no run's own spec could say what geometry it was built on.
+    parser.add_argument('--aisle-columns', type=_positive_int,
+                        default=CONFIG['global']['aisle_columns'], metavar='C',
+                        help='Bin-width columns per aisle (structural; both channels '
+                             'share one aisle shape). Default '
+                             f'{CONFIG["global"]["aisle_columns"]}.')
+    parser.add_argument('--aisle-levels', type=_positive_int,
+                        default=CONFIG['global']['aisle_levels'], metavar='L',
+                        help='Bin-height levels per aisle. Fulfillment overrides only the '
+                             'HEIGHT (short shelves). Default '
+                             f'{CONFIG["global"]["aisle_levels"]}.')
     parser.add_argument('--n-batches', type=_positive_int, default=None, metavar='N',
                         help='Override the per-run batch count (default '
                              f'{CONFIG["global"]["n_batches"]}). Use a small value for quick smoke runs.')
@@ -818,11 +843,6 @@ def main():
              'trailer #N draws the same lead in every arm. 0 constructs no RNG at all. '
              'Above 0 REQUIRES --inbound-standing-yard and a non-zero median.')
     parser.add_argument(
-        '--inbound-global-policy', default=CONFIG['global']['inbound_global_policy'],
-        metavar='NAME',
-        help='v1 trailer order at BOTH dock moments (ignored once the standing yard splits '
-             'it into the yard and dock policies below).')
-    parser.add_argument(
         '--inbound-local-policy', default=CONFIG['global']['inbound_local_policy'],
         metavar='NAME', help='Load-pallet order WITHIN a trailer.')
     parser.add_argument(
@@ -851,6 +871,14 @@ def main():
         help='Crew <- which STAGED trailer (the dock-priority registry). Under door teams '
              'this is a worker-allocation preference.')
     parser.add_argument(
+        '--inbound-door-fill', choices=('drain', 'asap'),
+        default=CONFIG['global']['inbound_door_fill'],
+        help="How a free dock door is plugged. 'drain' (default): the yard admits arrivals "
+             "once a site day and a freed door takes the head of the drain-frozen ranking. "
+             "'asap': a door is plugged the instant it frees or a trailer arrives while it "
+             "stands free, re-ranking the standing trailers at every plug. Requires "
+             "--inbound-standing-yard and the 'split' crew allocation.")
+    parser.add_argument(
         '--inbound-door-team', type=_positive_int,
         default=CONFIG['global']['inbound_door_team'], metavar='N',
         help='TRAILER PHYSICS: at most N receivers support one trailer at once, every one '
@@ -874,12 +902,33 @@ def main():
              '= pure FIFO. Hours and days never blend into one score — the gate is the '
              'only place they meet.')
     parser.add_argument(
+        '--inbound-fill-span-days', type=_positive_float, metavar='DAYS',
+        default=CONFIG['global']['inbound_fill_span_days'],
+        help='FILL TRIAL: start EMPTY, dispatch the whole stock declaration through the site '
+             'yard, and begin the --n-batches pick stage once every declared unit is binned. '
+             'The value is the site days the fill crews are derived over. Needs '
+             '--couple-channels, --shift-drain-or-cap and the standing yard. Normally set by '
+             'a fill spec\'s run defaults, not here.')
+    parser.add_argument(
+        '--inbound-fill-ratio', type=_positive_float, metavar='R',
+        default=CONFIG['global']['inbound_fill_ratio'],
+        help='FILL TRIAL arrival pressure: the dispatch rate over the seated receiving rate, '
+             'strictly between 0 and 1. Read only with --inbound-fill-span-days.')
+    parser.add_argument(
+        '--inbound-plan-trace', type=int, metavar='N',
+        default=CONFIG['global']['inbound_plan_trace'],
+        help='PROBE INSTRUMENT: on a coupled run with a gain policy, record every Nth '
+             'batch\'s unload plans -- the exact per-round gains beside the merge-rung and '
+             'top-m reductions on the same frozen state -- into the site plan-trace '
+             'sidecar. Ranks byte-identically; costs wall on traced batches only. '
+             'Normally set per cell by a probe spec, not here.')
+    parser.add_argument(
         '--inbound-futuresight-batches', type=_futuresight_window, metavar='W',
         default=CONFIG['global']['inbound_futuresight_batches'],
         help="The futuresight arm's window, in SCRIPT BATCHES ahead of the one being "
              "released; 'all' is the oracle (w=inf). The arm REQUIRES it and requires the "
-             'precomputed batch script. A declared-UNLAWFUL upper-bound reference, never '
-             'in the recommendable set.')
+             'precomputed batch script. A declared-UNLAWFUL clairvoyance reference, never '
+             'in the recommendable set: it bounds pricing accuracy, not achievable gain.')
     for _flag, _key, _what in (
             ('--inbound-unload-intercept', 'inbound_unload_intercept', 'fixed seconds per unload'),
             ('--inbound-unload-weight-coef', 'inbound_unload_weight_coef', 'seconds per pound'),
@@ -926,11 +975,78 @@ def main():
                              '(default: CONFIG, 0.1). The interval is max(1, int(n_batches*F)), '
                              'so 0.5 on a 10-batch run checkpoints every 5 batches. Had no CLI '
                              'until 2026-08-15: a short run silently checkpointed every batch.')
+    parser.add_argument('--pace-from', metavar='RUN_ROOT', default=None,
+                        help='Dispatch units heaviest-first, and set the heavy cells up '
+                             "first, using a reference run's own runtime measurements. "
+                             'RESULT-NEUTRAL: the same jobs, the same workers, the same '
+                             'files, in a different order -- measured worth ~7%% of the '
+                             'matrix wall on a ten-cell shape. OPT-IN because a mismatched '
+                             'reference (different catalogue, different machine) makes the '
+                             'order worse than the spec order a reader is looking at. Point '
+                             'it at THIS run root to self-pace a resume off its own '
+                             'finished arms. Unreadable reference = a logged warning and '
+                             'submission order.')
     parser.add_argument('--resume-granularity', choices=('strategy', 'batch'), default='strategy',
                         help="On recovery, how to resume a partially-run strategy: 'strategy' "
                              '(default) restarts it from batch 0 (bit-identical to an uncrashed run, '
                              "comparison-safe); 'batch' continues from its last checkpoint (faster, "
                              'but NOT bit-identical — un-replayed cumulative physical state).')
+    return parser
+
+
+
+def _refuse_incomplete(info: dict, base_dir: str, log, attempt=None) -> None:
+    """Exit 1, and run NO analysis, when the matrix left units unrecovered.
+
+    THE DETECTION WAS NEVER MISSING; THE EXIT STATUS WAS.  The pool driver (today
+    `workpool.WorkPool.finish`, then `supervisor._supervise`) has always
+    logged the unrecovered units at ERROR with a resume command, and every level above it
+    returned None, so on 2026-09-05 a run whose all 68 arms died on a KeyError went on to run
+    the analysis stage over nothing (`Config stage: 0 job(s)`), write a dossier, print "All
+    simulations complete." and exit 0 (`pool-run-swallows-dead-arms`).  A scheduled or detached
+    driver has ONLY the exit status to read.
+
+    Analysis is refused rather than attempted because every downstream stage tolerates an
+    empty leaf set: the what-if writers would compare against holes and say nothing.  The run
+    root and every finished arm's checkpoint are left exactly as they are, and the resume
+    command reruns only what is missing -- after which the analysis runs as usual.
+    """
+    left = (info or {}).get('unfinished') or {}
+    if not left:
+        return
+    n = sum(len(v) for v in left.values())
+    # THE REFUSAL PATH RECORDS TOO, and it is the path that most needed to: a run that
+    # stopped here is exactly the one somebody will come back to days later asking what
+    # happened. It raises immediately after, so the stamp goes on first.
+    if attempt is not None:
+        from Optimization.runschema.sim_manifest import append_run_index, close_run_record
+        _by_cell = {c: len(u) for c, u in sorted(left.items())}
+        close_run_record(base_dir, attempt, status='incomplete', unfinished=_by_cell,
+                         analysis_ran=False)
+        append_run_index(base_dir, 'finished', {'attempt': attempt, 'status': 'incomplete',
+                                                'unfinished': n})
+    bar = '!' * 72
+    log.error(bar)
+    log.error(f'  {n} unit(s) UNRECOVERED across {len(left)} cell(s); the run is INCOMPLETE and '
+              f'the analysis stage is skipped.')
+    for cell, uids in sorted(left.items()):
+        log.error(f'    {cell or "(single cell)"}: {len(uids)} unit(s)')
+    log.error(f'  Resume with:  python -m Optimization.run_simulation --resume {base_dir}')
+    log.error(bar)
+    raise SystemExit(1)
+
+
+def main():
+    # FIRST statement in main, before the parser exists: `--help` is printed and exited from
+    # INSIDE parse_args, so anything placed after it never runs on that path.  U+2192 (in
+    # --s-composition's help) has no cp1252 mapping — unlike the em/en dashes and ellipses
+    # elsewhere here — so `--help` on a legacy console died with UnicodeEncodeError.
+    try:
+        sys.stdout.reconfigure(errors='replace')   # tolerate non-utf-8 consoles (e.g. cp1252 → arrows)
+    except Exception:
+        pass
+
+    parser = _build_parser()
     args = parser.parse_args()
     # Flags the user explicitly typed (used so a saved run_spec is the base but an explicit
     # flag on a resume command still wins).
@@ -980,58 +1096,20 @@ def main():
         os.makedirs(base_dir, exist_ok=True)
 
     # ── apply CLI overrides onto CONFIG (the single source of truth; reconciled w/ run_spec) ──
+    #
+    # ONE LOOP, over `sim_config.KNOBS`.  This was ~35 hand-typed assignments plus two family
+    # loops, and a knob missing from it was accepted at the command line and then silently
+    # ignored for the whole run.  Each knob declares how it is written back ('always' vs
+    # 'if_set', plus any coercion), so every behaviour that mattered is preserved per knob
+    # rather than per line: `--n-batches 0` is still not discarded (`is not None`, never
+    # truthiness), the store_true flags still become real bools, `--workers` still takes 1
+    # when unset, and the two families that already rode one list each still do.
+    #
+    # CONFIG is mutated in place and never rebound, so every call-time accessor
+    # (`seed_world()`, `channel_pickers()`, `inbound_spec()`, ...) sees this.
     g = CONFIG['global']
-    # `is not None`, not truthiness: `--n-batches 0` used to be silently discarded here and
-    # the run proceeded on CONFIG's value.  It is rejected at parse time now (_positive_int).
-    if args.n_batches is not None:
-        g['n_batches'] = args.n_batches
-    # Read at call time by sim_config.seed_world()/seed_batches(), so this reaches the
-    # warehouse build and every worker's batch stream.
-    if args.seed_world is not None:
-        g['seed_world'] = args.seed_world
-    if args.seed_batches is not None:
-        g['seed_batches'] = args.seed_batches
-    if args.max_skus is not None:
-        g['max_skus'] = args.max_skus
-    g['workers']           = args.workers or 1
-    g['keyframe_interval'] = args.keyframe_interval
-    g['sampler']           = args.sampler
-    g['work_day_seconds']  = args.work_day_seconds
-    g['releases_per_day']  = args.releases_per_day
-    g['cut_at_day_end']    = bool(args.cut_at_day_end)
-    g['roll_over_unpicked'] = bool(args.roll_over_unpicked)
-    g['shift_drain_or_cap'] = bool(args.shift_drain_or_cap)
-    g['couple_channels']    = bool(args.couple_channels)
-    g['recv_crew_size']    = args.recv_crew_size
-    g['recv_day_seconds']  = args.recv_day_seconds
-    g['recv_day_origin']   = args.recv_day_origin
-    g['put_queue_split']    = bool(args.put_queue_split)
-    g['put_cart_crew']      = args.put_cart_crew
-    g['put_pallet_crew']    = args.put_pallet_crew
-    g['put_ff_crew']        = args.put_ff_crew
-    g['put_cart_staging']   = args.put_cart_staging
-    g['put_pallet_staging'] = args.put_pallet_staging
-    g['put_ff_staging']     = args.put_ff_staging
-    g['put_swap_coef']      = args.put_swap_coef
-    g['put_crew_size']      = args.put_crew_size
-    g['put_intercept_scale']  = args.put_intercept_scale
-    g['put_item_ratio']       = args.put_item_ratio
-    g['recv_intercept_scale'] = args.recv_intercept_scale
-    # Staffing, unconditionally and from the list: read at call time by channel_pickers()
-    # and staffing_spec(), so it reaches the channel build, the run params and the payload.
-    for _k in STAFFING_KEYS:
-        g[_k] = getattr(args, _k)
-    # The inbound family, unconditionally: every flag defaults FROM CONFIG, so a flag-less run
-    # writes back exactly what was already there.  Assigning the whole list (rather than
-    # `if not None`) is what lets a cell's inbound record and a CLI value share one mechanism —
-    # both are just writes into CONFIG['global'], read at call time by `inbound_spec()`.
-    for _k in INBOUND_KEYS:
-        g[_k] = getattr(args, _k)
-    if args.checkpoint_frac is not None:
-        g['checkpoint_frac'] = args.checkpoint_frac
-    # Fill is per-CHANNEL and read at call time (sim_config.store_fill/ff_fill), so mutating
-    # CONFIG here reaches every consumer in this process — including the warehouse-DB
-    # provenance write, which an import-time snapshot used to miss.
+    _apply_cli_overrides(args)
+
     if args.store_fill is not None:
         CONFIG['channels']['store']['fill'] = args.store_fill
     if args.ff_fill is not None:
@@ -1062,7 +1140,7 @@ def main():
         log.warning(f'  --max-tasks-per-child {args.max_tasks_per_child} ignored: worker '
                     f'recycling is pinned at 1. A larger value deadlocked the pool at a cell '
                     f'boundary (18 workers, zero CPU, no error); the spawn saving it buys is '
-                    f'~10 s per multi-minute job. See supervisor._supervise.')
+                    f'~10 s per multi-minute job. See supervisor._sim_executor.')
 
     # Structural-floor check, HERE rather than mid-build: the store's bucket set is the
     # handling x category x tier cross-product, so its one-aisle-per-bucket floor is fixed by
@@ -1070,8 +1148,9 @@ def main():
     # correct, but it did so ~15 s into EVERY pair, after the inventory load.  Saying it once,
     # up front, costs microseconds and lets the operator retype the flag before anything runs.
     if args.s_max_bins is not None:
+        _aw, _ah = aisle_geometry()          # read at CALL time: --aisle-* has landed
         _floor_aisles, _floor_bins = structural_bin_floor(_HANDLINGS, _CATEGORIES,
-                                                          _AISLE_W, _AISLE_H)
+                                                          _aw, _ah)
         if args.s_max_bins < _floor_bins:
             log.warning(
                 f'  --s-max-bins {args.s_max_bins:,} is BELOW the store structural floor of '
@@ -1086,7 +1165,10 @@ def main():
         log.info('  Resuming from run_spec.json — run-shaping params reconstructed; no retyped flags needed')
     log.info(f'Output directory : {base_dir}')
     log.info(f'Profiles dir     : {args.profiles_dir}')
-    log.info(f'Mode             : {"all profiles" if args.all_profiles else "latest profile only"}')
+    log.info('Mode             : '
+             + ("all profiles" if args.all_profiles
+                else f"named profile run {args.profile_run!r}" if args.profile_run
+                else "latest profile only"))
 
     # On resume, use the pairs PINNED in run_spec.json — never re-discover (a newer profile
     # would silently swap the inventory out from under a resumed run).
@@ -1098,6 +1180,20 @@ def main():
                 log.warning(f'    run_spec pair path missing for {_lbl}: {_inv} | {_aff}')
     elif args.all_profiles:
         pairs = discover_db_pairs(args.profiles_dir)
+    elif args.profile_run:
+        # A NAMED run. `find_latest_db_pairs` can only ever return the newest, and newest
+        # is not biggest -- a rung asking for more SKUs than the bound catalogue holds is
+        # neither an error nor a warning, it just takes everything and reads as flat.
+        from Schema.profile_resolver import ProfileTree
+        _tree = ProfileTree(args.profiles_dir)
+        _known = list(_tree.runs())
+        if args.profile_run not in _known:
+            sys.exit(f'--profile-run {args.profile_run!r} is not under '
+                     f'{args.profiles_dir}. Available: '
+                     + (', '.join(_known) if _known else '(none)'))
+        pairs = _tree.pairs(args.profile_run)
+        log.info(f'  Binding NAMED profile run {args.profile_run!r} '
+                 f'({len(pairs)} pair(s)) instead of the newest')
     else:
         pairs = find_latest_db_pairs(args.profiles_dir)
 
@@ -1127,10 +1223,13 @@ def main():
     # for a NEW run, so a later crash resumes with `--resume DIR` and nothing retyped.
     if not args.resume:
         _write_run_spec(base_dir, {
+            # EVERY declared knob, each from the source its record declares
+            # (`sim_config.KNOBS`).  These were 49 hand-written entries, and both restore
+            # sites put back exactly this set, so "recorded but never restored" is no
+            # longer expressible.
+            **_run_spec_record(args),
             'argv'         : sys.argv,
-            'n_batches'    : g['n_batches'],  'max_skus'    : g['max_skus'],
             # A resume MUST rebuild the same world and redraw the same demand.
-            'seed_world'   : g['seed_world'], 'seed_batches': g['seed_batches'],
             's_max_aisles' : args.s_max_aisles, 's_max_bins' : args.s_max_bins, 's_min_bins': args.s_min_bins,
             'ff_max_aisles': args.ff_max_aisles, 'ff_max_bins': args.ff_max_bins, 'ff_min_bins': args.ff_min_bins,
             's_composition': _store_comp,
@@ -1141,44 +1240,21 @@ def main():
             # ("Derive the fill headroom from the fragmentation").
             'store_fill'   : None if g['shift_drain_or_cap'] else CONFIG['channels']['store']['fill'],
             'ff_fill'      : None if g['shift_drain_or_cap'] else CONFIG['channels']['fulfillment']['fill'],
-            'checkpoint_frac': g['checkpoint_frac'],
-            'sampler'      : g['sampler'],
             # The working day: two runs with different days are otherwise
             # indistinguishable after the fact, and a resume would finish an arm on a
             # different clock than it started on.
-            'work_day_seconds': g['work_day_seconds'],
-            'releases_per_day': g['releases_per_day'],
-            'cut_at_day_end'  : g['cut_at_day_end'],
-            'roll_over_unpicked': g['roll_over_unpicked'],
             # The calibrated era.  A RESULTS ERA: two runs on either side of it are not
             # comparable, and a resume must finish under the regime it started in.
-            'shift_drain_or_cap': g['shift_drain_or_cap'],
             # The site dock.  Recorded for the same reason as the era above: it decides how
             # the site's crews are FIELDED, so a resume must finish under the model it
             # started in and two runs on either side of it do not compare.
-            'couple_channels' : g['couple_channels'],
             # The receiving crew and its own day. Read from `g` (post-overlay), not from
             # `args`, so a value that came from CONFIG rather than the command line is
             # recorded too -- otherwise two runs with different docks look identical.
-            'recv_crew_size'  : g['recv_crew_size'],
-            'recv_day_seconds': g['recv_day_seconds'],
-            'recv_day_origin' : g['recv_day_origin'],
             # The split put-away configuration. Read from `g` (post-overlay) so a value
             # that came from CONFIG rather than the command line is recorded too.
-            'put_queue_split'   : g['put_queue_split'],
-            'put_cart_crew'     : g['put_cart_crew'],
-            'put_pallet_crew'   : g['put_pallet_crew'],
-            'put_ff_crew'       : g['put_ff_crew'],
-            'put_cart_staging'  : g['put_cart_staging'],
-            'put_pallet_staging': g['put_pallet_staging'],
-            'put_ff_staging'    : g['put_ff_staging'],
-            'put_swap_coef'     : g['put_swap_coef'],
-            'put_crew_size'     : g['put_crew_size'],
             # The other crews' price as scalars of the pickers' -- recorded so a resume and
             # a re-analysis price put-away and receiving as the run did.
-            'put_intercept_scale' : g['put_intercept_scale'],
-            'put_item_ratio'      : g['put_item_ratio'],
-            'recv_intercept_scale': g['recv_intercept_scale'],
             # THE STAFFING RECORD -- one nested key, not flat entries, because it is the
             # artifact the calibrated era exists to produce and it grows: `inputs` is what
             # was declared (the STAFFING_KEYS, read post-overlay through the accessor so a
@@ -1199,6 +1275,14 @@ def main():
                 'inputs'    : staffing_spec(),
                 'provenance': staffing_provenance(explicit),
                 'era'       : bool(g['shift_drain_or_cap']),
+                # THE CAMPAIGN PIN the run was LAUNCHED with (whatif_config.PHASE2_STAFFING_PIN
+                # through the spec; None for every non-campaign run).  Recorded here rather than
+                # re-read from the spec at setup for the same reason the era is: a resume must
+                # finish under the pin it started on, and `_record_derived` is handed this file
+                # already.  Checking the MATCH needs a derivation, which does not exist until
+                # the pair is prepared, so the shape half lives in `validate_spec` and this is
+                # how the value reaches the half that can compare.
+                'pin'       : (spec_dict or {}).get('staffing_pin'),
             },
             # The inbound family. Read from `g` (post-overlay) like the two families above,
             # and recorded WHOLE rather than only when on: a phase-2 cell that cannot say
@@ -1206,16 +1290,20 @@ def main():
             # the yard's derive-late fee report reads the threshold off this record (its
             # HEAD-default fallback exists for runs that predate recording — the campaign must
             # never exercise it).
-            **{k: g[k] for k in INBOUND_KEYS},
             # The lead draw's DOMAIN TAG, recorded beside the shape it keys. Un-re-derivable
             # by construction (a literal chosen to be stable), so a comparison spanning a TAG
             # change would silently span two different arrival schedules with nothing to
             # detect it from -- the same argument that puts `sampler` in this file.
             'inbound_lead_tag'  : _LEAD_TAG,
-            'keyframe_interval': args.keyframe_interval, 'whatif': args.whatif, 'spec': spec_name,
+            'whatif': args.whatif, 'spec': spec_name,
             'profiles_dir' : args.profiles_dir, 'all_profiles': args.all_profiles,
-            'workers'      : args.workers, 'max_tasks_per_child': args.max_tasks_per_child,
+            'profile_run'  : args.profile_run,
+            'max_tasks_per_child': args.max_tasks_per_child,
             'max_retries'  : args.max_retries, 'resume_granularity': args.resume_granularity,
+            # Recorded because it is part of HOW the run was constructed, and because a
+            # wall-clock comparison between two runs is only fair if both were dispatched
+            # the same way. It changes no result: same jobs, same workers, different order.
+            'pace_from'    : args.pace_from,
             'pairs'        : [list(p) for p in pairs],
             # WHICH catalogue version each pinned pair is (None = pre-contract catalogue).
             # `pairs` above answers WHERE and drives resume; this answers WHICH, so a catalogue
@@ -1294,12 +1382,54 @@ def main():
         f'config(s), swept independently per channel  |  flat pool workers={workers}'
     )
 
+    # THE LAUNCH RECORD, opened HERE: after the preflight gate (so a preflight that stops
+    # the run leaves no phantom record) and after the execution plan is resolved (so the
+    # record describes the run that is about to happen rather than the flags that asked for
+    # it). Both writes are best-effort inside the module -- a ledger must never sink a run.
+    _attempt = None
+    try:
+        from Optimization.runschema.sim_manifest import (
+            append_run_index, close_run_record, open_run_record)
+        # THE CELLS, from the same pure builder the driver uses, not from a `cells` key the
+        # spec does not have -- a spec declares AXES and the cells are their product. Read
+        # here rather than after the matrix so the record describes the run as CONSTRUCTED,
+        # which is what it is for; the driver builds the identical list moments later.
+        from Optimization.simdriver.cells import _build_cells as _bc
+        _cells = [c.name for c in _bc(spec_dict)]
+        _record = {
+            'argv': sys.argv[1:],
+            'spec': spec_name,
+            # DECLARED, never inferred from the spec name: the funnel's phases are a
+            # decision about what a run is FOR, and a name that happens to contain
+            # `inbound` says nothing about which phase ranks what.
+            'phase': spec_dict.get('phase'),
+            'pairs': [p[0] for p in pairs],
+            'workers': workers,
+            'resume': bool(args.resume),
+            'pace_from': args.pace_from,
+            'n_batches': CONFIG['global'].get('n_batches'),
+            'coupled': bool((spec_dict.get('run_defaults') or {}).get('couple_channels')),
+            'cells': _cells,
+            'no_analyze': bool(args.no_analyze),
+        }
+        _attempt = open_run_record(base_dir, _record)
+        append_run_index(base_dir, 'launched', {'attempt': _attempt,
+                                                'spec': spec_name,
+                                                'phase': _record['phase'],
+                                                'resume': _record['resume']})
+        log.info(f'  [history] launch {_attempt} recorded'
+                 + (f" (phase {_record['phase']})" if _record['phase'] else ''))
+    except Exception as exc:                           # noqa: BLE001 - never sink a run
+        log.warning(f'  [history] could not record this launch: {exc!r}')
+
     # EVERY run is a cell matrix (whatif_config.SPECS): a plain run is the single cell k1_off; a
     # sweep spec is >1 cell.  One driver, one tree — each cell is its own scenario subtree.
     log.info(f'Spec: {spec_name}')
     info = _run_whatif_matrix(base_dir, pairs, log, spec_dict, resume=bool(args.resume),
                               max_retries=args.max_retries, resume_granularity=args.resume_granularity,
-                              max_tasks_per_child=args.max_tasks_per_child)
+                              max_tasks_per_child=args.max_tasks_per_child,
+                              pace_from=args.pace_from)
+    _refuse_incomplete(info, base_dir, log, attempt=_attempt)
 
     # ── one command: run the analysis in-process right after the sim (unless --no-analyze) ──
     if not args.no_analyze:
@@ -1313,6 +1443,16 @@ def main():
         analyze_run(base_dir, log, cells=info['cells'],
                     workers=_aw, reference=info['reference'],
                     granularity=('graph' if _aw > 1 else 'config'))
+
+    if _attempt is not None:
+        # Re-imported rather than reused from the block above: that block is inside a `try`
+        # whose failure leaves `_attempt` None, and a name bound only on the success path is
+        # a NameError waiting for the first machine that cannot write the ledger.
+        from Optimization.runschema.sim_manifest import append_run_index, close_run_record
+        close_run_record(base_dir, _attempt, status='complete', unfinished={},
+                         analysis_ran=not args.no_analyze)
+        append_run_index(base_dir, 'finished', {'attempt': _attempt, 'status': 'complete',
+                                                'analysis_ran': not args.no_analyze})
 
     log.info(f'\nAll simulations complete.  Root: {base_dir}'
              + ('' if not args.no_analyze else

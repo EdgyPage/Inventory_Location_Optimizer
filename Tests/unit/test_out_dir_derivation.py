@@ -78,6 +78,7 @@ _LITERALS = {
     'task_time.breakdown':            ('figures', 'task_time'),
     'layout.churn':                   ('figures', 'layout'),
     'layout.travel':                  ('figures', 'layout'),
+    'layout.pick_owed':               ('figures', 'layout'),
     'diagnostics.metric_grids':       ('figures', 'diagnostics'),
     'diagnostics.scorecards':         ('figures', 'diagnostics'),
     'sig.suite':                      ('figures', 'significance'),
@@ -102,6 +103,9 @@ _LITERALS = {
     # The only production tuple declaration: a dossier document at the root that macros
     # load by name, plus its flat table beside the others.
     'catalog.inventory':              {'': (), 'tables': ('tables',)},
+    # The closed-form predictions: a dossier document at the root plus its one figure.
+    'closed_form.predicted':          {'': (), 'tables': ('tables',)},
+    'closed_form.figure':             ('figures', 'closed_form'),
 }
 
 

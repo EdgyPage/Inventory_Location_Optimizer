@@ -18,7 +18,7 @@ tunable reads it at call time.  See the block above `seed_world()`.
 import logging
 import os
 import sys
-from dataclasses import fields as _dataclass_fields
+from dataclasses import dataclass, fields as _dataclass_fields
 
 _HERE      = os.path.dirname(os.path.abspath(__file__))
 # NB two levels up: this module lives at Optimization/config/, not Optimization/.  _REPO_ROOT is
@@ -36,24 +36,10 @@ assert os.path.isdir(os.path.join(_REPO_ROOT, 'Warehouse')), (
 # Recognised variables:
 #   COMPARISON_OUTPUT_DIR  — parent directory for comparison_<ts>/ output folders
 #   PROFILE_INPUT_DIR      — root directory for inventory+affinity DB pairs
-def _load_env(path: str) -> None:
-    if not os.path.isfile(path):
-        return
-    with open(path, encoding='utf-8') as _f:
-        for _line in _f:
-            _line = _line.strip()
-            if not _line or _line.startswith('#') or '=' not in _line:
-                continue
-            _key, _, _val = _line.partition('=')
-            _key = _key.strip()
-            _val = _val.strip()
-            # Strip optional r"..." / r'...' raw-string notation and plain quotes
-            if _val.startswith(('r"', "r'")):
-                _val = _val[2:].rstrip('"').rstrip("'")
-            else:
-                _val = _val.strip('"').strip("'")
-            if _key and _key not in os.environ:
-                os.environ[_key] = _val
+# THE loader lives in `envfile`, which imports only `os` -- see that module for why it
+# sits in this package rather than in the kernel or at the repo root.  The underscore
+# names are kept as aliases: `run_simulation` imports them from here by those names.
+from Optimization.config.envfile import clean_path as _clean_path, load_env as _load_env
 
 _load_env(os.path.join(_REPO_ROOT, '.env'))
 
@@ -70,10 +56,15 @@ from Optimization.simconfig.constants import _STORE_PICKERS, _FF_PICKERS
 from Optimization.config import settings as _s
 
 # ── warehouse geometry (structural; shared by both channels) ────────────────────
-# Physical aisle dimensions: 50 pallet-width columns × 10 extra_large-height levels.
-# Actual bin counts per aisle depend on unit type and size distribution.
-_AISLE_W = aisle_width_for(50)    # 50 × 48 = 2400 physical units
-_AISLE_H = aisle_height_for(10)   # 10 × 48 = 480 physical units
+# Physical aisle dimensions: AISLE_COLUMNS pallet-width columns × AISLE_LEVELS
+# extra_large-height levels.  Actual bin counts per aisle depend on unit type and size
+# distribution.
+#
+# Read through `aisle_geometry()` below, NEVER as module scalars.  These were
+# `aisle_width_for(50)` / `aisle_height_for(10)` evaluated at import, which is the shape
+# `Tests/unit/test_config_reaches_the_worker.py` calls a shipped defect: a snapshot taken at
+# import cannot see a CLI override, and `_INITIAL_FILL` did exactly that and made a run
+# misreport its own sizing in its own warehouse DB.
 
 # Picker-pool DEFAULTS per channel live in Optimization/simconfig/constants.py (imported above as
 # _STORE_PICKERS / _FF_PICKERS; re-exported for the diagnostics that reach them via `rs.`).  The
@@ -81,17 +72,6 @@ _AISLE_H = aisle_height_for(10)   # 10 × 48 = 480 physical units
 # `channel_pickers(name)` below; a pick-config entry that names its own 'num_pickers' must agree
 # with its channel's declared count or setup raises (see `workunits._channel_runs_for`).
 
-
-def _clean_path(val: str) -> str:
-    """Strip r\"...\" / r'...' notation or plain quotes from an env-var path value.
-
-    Applied after os.getenv so that values set directly in the Windows session
-    environment (with literal r\"...\" text) are normalised the same way as
-    values parsed from the .env file.
-    """
-    if val.startswith(('r"', "r'")):
-        return val[2:].rstrip('"').rstrip("'")
-    return val.strip('"').strip("'")
 
 _OUTPUT_DIR = _clean_path(os.getenv(
     'COMPARISON_OUTPUT_DIR',
@@ -167,6 +147,8 @@ CONFIG = {
         # ~3.1M rows, to re-answer a question the log answers exactly.  25 keeps both roles
         # at a fifth of the cost.  0 still disables the sidecar entirely.
         'keyframe_interval': _s.KEYFRAME_INTERVAL,
+        'aisle_columns'   : _s.AISLE_COLUMNS,
+        'aisle_levels'    : _s.AISLE_LEVELS,
         'max_skus'        : _s.MAX_SKUS,   # input-catalog cap (preserves the store/ff mix)
         # Batch-sampler VERSION — a results ERA, not a tuning knob.  Each version draws the
         # same weight model but a different SEQUENCE, so runs across a flip are not
@@ -204,9 +186,11 @@ CONFIG = {
         'inbound_dock_doors'    : _s.INBOUND_DOCK_DOORS,
         'inbound_lead_minutes'  : _s.INBOUND_LEAD_MINUTES,
         'inbound_lead_spread'   : _s.INBOUND_LEAD_SPREAD,
-        'inbound_global_policy' : _s.INBOUND_GLOBAL_POLICY,
         'inbound_local_policy'  : _s.INBOUND_LOCAL_POLICY,
         'inbound_trailer_bound' : _s.INBOUND_TRAILER_BOUND,
+        'inbound_plan_trace'    : _s.INBOUND_PLAN_TRACE,
+        'inbound_fill_span_days': _s.INBOUND_FILL_SPAN_DAYS,
+        'inbound_fill_ratio'    : _s.INBOUND_FILL_RATIO,
         # The standing yard (real doors, split yard/dock priorities, door-team crews,
         # own unload coefficients).  All riding inbound_spec below, so the whole family
         # crosses the worker payload as one record.
@@ -215,6 +199,7 @@ CONFIG = {
         'inbound_yard_policy'      : _s.INBOUND_YARD_POLICY,
         'inbound_dock_policy'      : _s.INBOUND_DOCK_POLICY,
         'inbound_door_team'        : _s.INBOUND_DOOR_TEAM,
+        'inbound_door_fill'        : _s.INBOUND_DOOR_FILL,
         'inbound_fee_threshold_days'   : _s.INBOUND_FEE_THRESHOLD_DAYS,
         'inbound_urgency_horizon_days' : _s.INBOUND_URGENCY_HORIZON_DAYS,
         'inbound_futuresight_batches'  : _s.INBOUND_FUTURESIGHT_BATCHES,
@@ -371,6 +356,23 @@ def n_batches() -> int:
     return CONFIG['global']['n_batches']
 
 
+def aisle_geometry() -> tuple[int, int]:
+    """(width, height) of one aisle in physical units, read at CALL time.
+
+    A FUNCTION, not two module scalars, and deliberately: the pair used to be
+    `aisle_width_for(50)` / `aisle_height_for(10)` evaluated at import, so a CLI override
+    could never reach them. That is the `_INITIAL_FILL` defect this project has already
+    shipped once -- a run misreporting its own sizing in its own warehouse DB --
+    and `Tests/unit/test_config_reaches_the_worker.py` mutates the CONFIG key and calls
+    every accessor twice to keep it from coming back.
+
+    PARENT-SIDE. The warehouse is planned before any worker exists, so this is not in
+    the worker payload; it is listed in that test's `PARENT_ONLY` with the reason.
+    """
+    g = CONFIG['global']
+    return aisle_width_for(g['aisle_columns']), aisle_height_for(g['aisle_levels'])
+
+
 #: Every `CONFIG['global']` key the staffing record's INPUTS block carries -- the family's
 #: SHAPE in one place, on the `INBOUND_KEYS` precedent: the CLI flags, the run-spec record and
 #: BOTH restore sites iterate this list rather than retyping the keys, so a new staffing input
@@ -381,14 +383,199 @@ def n_batches() -> int:
 #: (.scratch/department-calibration, "Design the staffing record", decision 2; ADR-0004;
 #: "Derive the fill headroom from the fragmentation").  Derived values are NEVER on this
 #: list: the derivation's outputs live in the run spec's `staffing.derived` block and cannot
+
+# ══════════════════════════════════════════════════════════════════════════════════════
+# THE KNOB REGISTRY -- one declaration per tunable
+# ══════════════════════════════════════════════════════════════════════════════════════
+#
+# A knob used to be one fact written down in six places: a settings constant, a CONFIG key,
+# an `add_argument`, a write-back line in `run_simulation.main`, a `run_spec.json` entry, and
+# TWO restore sites (`run_simulation._apply_run_spec` for a resume, `run_analysis._apply_run_shape`
+# for a standalone re-analysis).  `run_analysis` calls its own "the sixth seam" in as many
+# words, because an analysis worker is spawned too and re-imports pristine defaults.
+#
+# Every omission was silent and lasted the whole run.  Two families -- staffing and inbound --
+# already rode a single tuple each for exactly that reason, and the mechanism worked; the other
+# 32 keys were retyped at every site, roughly 128 hand-written assignments for 32 facts.
+#
+# This is that mechanism, generalised.  A `Knob` declares what every downstream loop needs to
+# know, and the loops are derived rather than authored:
+#
+#   apply       how `main` writes the CLI value back onto CONFIG['global'].
+#               'always'  -- assign unconditionally; the flag defaults FROM CONFIG, so a
+#                            flag-less run writes back exactly what was already there.
+#               'if_set'  -- assign only when the flag was given.  `is not None`, never
+#                            truthiness: `--n-batches 0` was silently discarded once.
+#               'parent'  -- no CLI flag at all; nothing to write back.
+#   coerce      'bool' for store_true flags whose CONFIG value must be a real bool;
+#               'or_one' for `workers`, which takes 1 when unset.
+#   spec_from   where run_spec.json records this knob's value from, and None when it is not
+#               recorded at all.  'config' reads CONFIG POST-overlay, so a value that came
+#               from CONFIG rather than the command line is recorded too.  'args' reads the
+#               parsed namespace, and the distinction is load-bearing rather than stylistic:
+#               `workers` is `args.workers or 1` in CONFIG, so recording it from CONFIG would
+#               write 1 where the run recorded None.  Both restore sites put back exactly the
+#               set with a non-None `spec_from`, so "recorded but never restored" stops being
+#               expressible -- that defect shipped once (`put_swap_coef`) and all 1,534 tests
+#               stayed green.
+#
+# NOT derived from here, and deliberately: the argparse declarations themselves (70 flags with
+# bespoke help, types and choices) and the `workunits._shared` payload, which carries BUNDLES
+# (`*_spec()` accessors) rather than flat keys for most of its contents.  Both are recorded in
+# the ticket; this registry closes the write-back and the record/restore pair, which are the
+# two that could drift apart without any error.
+
+
+@dataclass(frozen=True)
+class Knob:
+    """One tunable of CONFIG['global'], declared once."""
+    name: str                      # the CONFIG key AND the argparse dest
+    family: str = ''               # 'staffing' | 'inbound' | '' (loose)
+    apply: str = 'always'          # 'always' | 'if_set' | 'parent'
+    coerce: str | None = None      # None | 'bool' | 'or_one'
+    spec_from: str | None = 'config'   # 'config' | 'args' | None (not recorded)
+
+
+def _knobs(names, **kw):
+    return tuple(Knob(n, **kw) for n in names)
+
+
+#: Order is the order the flags and the run-spec record are emitted in, so it reads for a
+#: human as much as for the loops.
+KNOBS: tuple[Knob, ...] = (
+    # ── the run's shape ───────────────────────────────────────────────────────────────
+    Knob('n_batches',           apply='if_set'),
+    Knob('max_skus',            apply='if_set'),
+    Knob('seed_world',          apply='if_set'),
+    Knob('seed_batches',        apply='if_set'),
+    Knob('workers',             coerce='or_one', spec_from='args'),
+    Knob('keyframe_interval',   spec_from='args'),
+    Knob('checkpoint_frac',     apply='if_set'),
+    Knob('sampler'),
+    Knob('aisle_columns',       spec_from='args'),
+    Knob('aisle_levels',        spec_from='args'),
+    # ── the working day ───────────────────────────────────────────────────────────────
+    Knob('work_day_seconds'),
+    Knob('releases_per_day'),
+    Knob('cut_at_day_end',      coerce='bool'),
+    Knob('roll_over_unpicked',  coerce='bool'),
+    Knob('shift_drain_or_cap',  coerce='bool'),
+    #: No CLI flag: declared beside the site day and read by the parent only.
+    Knob('shift_seconds',       apply='parent', spec_from=None),
+    # ── the site dock ─────────────────────────────────────────────────────────────────
+    Knob('couple_channels',     coerce='bool'),
+    Knob('recv_crew_size'),
+    Knob('recv_day_seconds'),
+    Knob('recv_day_origin'),
+    # ── put-away: the split queues, their crews and their price ───────────────────────
+    Knob('put_queue_split',     coerce='bool'),
+    Knob('put_cart_crew'),
+    Knob('put_pallet_crew'),
+    Knob('put_ff_crew'),
+    Knob('put_cart_staging'),
+    Knob('put_pallet_staging'),
+    Knob('put_ff_staging'),
+    Knob('put_swap_coef'),
+    Knob('put_crew_size'),
+    Knob('put_intercept_scale'),
+    Knob('put_item_ratio'),
+    Knob('recv_intercept_scale'),
+    # ── the two families that already rode one list each ──────────────────────────────
+    *_knobs(('store_pickers', 'ff_pickers',
+             'store_demand', 'ff_demand', 'first_time_confidence',
+             'min_headroom',
+             'rho_pick', 'rho_put', 'rho_recv', 'f_put', 'f_recv', 'f_repack',
+             'band_tol', 'put_crew_mode',
+             'coverage_days', 'safety_days', 'floor_lines',
+             's_pick_store', 's_pick_ff', 's_put'), family='staffing', spec_from=None),
+    *_knobs(('inbound_trailer_type', 'inbound_dock_doors',
+             'inbound_lead_minutes', 'inbound_lead_spread',
+             'inbound_local_policy', 'inbound_trailer_bound', 'inbound_plan_trace',
+             'inbound_fill_span_days', 'inbound_fill_ratio',
+             'inbound_standing_yard', 'inbound_crew_allocation',
+             'inbound_yard_policy', 'inbound_dock_policy', 'inbound_door_team',
+             'inbound_door_fill', 'inbound_fee_threshold_days', 'inbound_urgency_horizon_days',
+             'inbound_futuresight_batches',
+             'inbound_unload_intercept', 'inbound_unload_weight_coef',
+             'inbound_unload_volume_coef'), family='inbound'),
+)
+
+KNOB_BY_NAME: dict[str, Knob] = {k.name: k for k in KNOBS}
+
+_COERCERS = {None: lambda v: v, 'bool': bool, 'or_one': lambda v: v or 1}
+
+
+def apply_cli_overrides(args) -> None:
+    """Write every declared knob's CLI value back onto CONFIG['global'].
+
+    THE write-back.  Replaces ~35 hand-typed assignments plus two family loops; a knob that
+    is declared above cannot now be accepted at the command line and then silently ignored
+    for the whole run, which is the defect this registry exists to make unrepresentable.
+
+    CONFIG is mutated in place and never rebound (see the module head): every accessor reads
+    at call time, so this reaches the warehouse build, the channel build and every worker
+    payload built after it.
+    """
+    g = CONFIG['global']
+    for k in KNOBS:
+        if k.apply == 'parent':
+            continue
+        v = getattr(args, k.name, None)
+        if k.apply == 'if_set' and v is None:
+            continue
+        g[k.name] = _COERCERS[k.coerce](v)
+
+
+def run_spec_record(args) -> dict:
+    """Every declared knob a run records, each from the source it declares.
+
+    `spec_from='config'` reads POST-overlay so a value that came from CONFIG rather than the
+    command line is recorded too -- otherwise two runs with different docks look identical
+    after the fact.  `spec_from='args'` reads the namespace, because a few knobs are recorded
+    as TYPED rather than as resolved (`workers` resolves to 1 in CONFIG and records None).
+
+    The caller adds the entries that are not plain knobs: argv, the sizing caps (which live on
+    `args` and never in CONFIG), the era-conditional per-channel fills, the store composition,
+    the nested staffing record, and the CLI-only run shaping.
+    """
+    g = CONFIG['global']
+    out = {}
+    for k in KNOBS:
+        if k.spec_from == 'config':
+            out[k.name] = g[k.name]
+        elif k.spec_from == 'args':
+            out[k.name] = getattr(args, k.name)
+    return out
+
+
+#: The names both restore sites put back.  Derived from the same flag the recorder reads, so
+#: "recorded but never restored" is not expressible -- that defect shipped once (`put_swap_coef`)
+#: and all 1,534 tests stayed green.
+SPEC_KNOB_NAMES: tuple[str, ...] = tuple(k.name for k in KNOBS if k.spec_from)
+
+
+#: Recorded knobs that `run_analysis._apply_run_shape` -- the SIXTH seam -- deliberately does
+#: NOT restore, each with the reason.  That function is not derived from this registry and
+#: should not be: every key there carries a bespoke absence rule ('or "v1"', 'bool(...)',
+#: 'or 0', a plain get that must never be an `or` because a declared 0.0 is real, a skip-if-
+#: None) encoding what a PRE-FIELD spec means for that one knob.  Flattening those into an
+#: enum would risk the silent wrong-regime re-analysis the rules exist to prevent.
+#:
+#: So the registry guards the SET rather than the semantics: a knob that is recorded and then
+#: neither restored nor named here fails `Tests/unit/test_knob_registry.py`, which is the drift
+#: that could otherwise ship unnoticed.
+ANALYSIS_EXEMPT: dict[str, str] = {
+    'workers': 'pool size. Nothing about re-analysis depends on how many processes the run '
+               'used, and a re-analysis picks its own --analysis-workers.',
+    'couple_channels': 'the analysis reads coupling off the TREE, not CONFIG: the flag reaches '
+                       'run_layout.json as `coupled`, which is what a downstream tool reads '
+                       '(see couple_channels()). Its only two callers build the run, and '
+                       'neither runs during a standalone re-analysis.',
+}
+
+
 #: be set from the command line.
-STAFFING_KEYS: tuple[str, ...] = ('store_pickers', 'ff_pickers',
-                                  'store_demand', 'ff_demand', 'first_time_confidence',
-                                  'min_headroom',
-                                  'rho_pick', 'rho_put', 'rho_recv', 'f_put', 'f_recv', 'f_repack',
-                                  'band_tol', 'put_crew_mode',
-                                  'coverage_days', 'safety_days', 'floor_lines',
-                                  's_pick_store', 's_pick_ff', 's_put')
+STAFFING_KEYS: tuple[str, ...] = tuple(k.name for k in KNOBS if k.family == 'staffing')
 
 #: The subset of STAFFING_KEYS that override an EXPECTED constant.  None = "take the
 #: closed-form expectation" (`simconfig/expected_travel.py`), which is why `staffing_spec()`
@@ -690,6 +877,79 @@ def recv_crew_spec(size: int | None = None) -> dict | None:
     }
 
 
+def _plan_trace_every(raw):
+    """Normalize INBOUND_PLAN_TRACE: None (off) or a positive int cadence in batches.
+
+    A probe instrument (`.scratch/inbound-throughput/` 03), never a policy: a traced cell
+    ranks byte-identically to an untraced one and only writes a sidecar.  `True` is refused
+    rather than read as 1, for the same reason the futuresight window refuses bools."""
+    if raw is None:
+        return None
+    if isinstance(raw, bool) or not isinstance(raw, int) or raw < 1:
+        raise ValueError(f'INBOUND_PLAN_TRACE must be None or a positive integer cadence '
+                         f'in batches (trace every Nth batch); got {raw!r}')
+    return raw
+
+
+def fill_spec() -> dict | None:
+    """The FILL TRIAL's record (CONTEXT.md: Fill trial), or None -- every run that is not one.
+
+    `{'span_days', 'ratio'}`: the site days the fill crews are derived over, and the arrival
+    pressure the declaration is dispatched at (dispatch rate over the seated receiving rate).
+    Both are declared; the crews, the dispatch rate and the fill's length are derived from
+    them (`staffing.derive_fill`, the worker's `_FillDispatch`).
+
+    Refused rather than degraded, every one of them a run that would complete under the fill's
+    name without being one:
+      * a fill with no trailer pipeline -- nothing would ever arrive, and the pick stage would
+        never start;
+      * a fill without the standing yard -- v1 drains everything at once, so there is no
+        queue for the unloading order to act on;
+      * a fill under a trailer bound -- refuted for ranking (memory
+        `the-trailer-bound-buys-wall-with-discrimination`) and the fill trial's cells exclude
+        it by decision (inbound-throughput Q23);
+      * a ratio outside (0, 1) -- at or above 1 the yard grows without bound and the policies
+        converge on arrival order (Q15/Q20), at or below 0 nothing is dispatched.
+    The coupled era is checked where the flags are (`run_simulation._check_era_flags`).
+    """
+    g = CONFIG['global']
+    span = g.get('inbound_fill_span_days')
+    if span is None:
+        return None
+    if isinstance(span, bool) or not isinstance(span, (int, float)) or not span > 0:
+        raise ValueError(f'INBOUND_FILL_SPAN_DAYS must be None (no fill) or a positive number '
+                         f'of site days; got {span!r}')
+    ratio = g.get('inbound_fill_ratio')
+    if isinstance(ratio, bool) or not isinstance(ratio, (int, float)) \
+            or not 0.0 < float(ratio) < 1.0:
+        raise ValueError(f'INBOUND_FILL_RATIO must lie strictly between 0 and 1 (arrivals '
+                         f'over the seated drain rate); got {ratio!r}')
+    if not g.get('inbound_trailer_type'):
+        raise ValueError(
+            'a FILL TRIAL needs a trailer pipeline (INBOUND_TRAILER_TYPE): the declaration '
+            'arrives by trailer, so with none nothing would ever land and the pick stage would '
+            'never start. An inbound-OFF cell places nothing in a fill (inbound-throughput Q23)')
+    if not g.get('inbound_standing_yard'):
+        raise ValueError(
+            'a FILL TRIAL needs INBOUND_STANDING_YARD: without real doors the v1 drain unloads '
+            'everything at once and there is no queue for an unloading policy to order')
+    _overlays = sorted(k for k in ('inbound_unload_intercept', 'inbound_unload_weight_coef',
+                                   'inbound_unload_volume_coef') if g.get(k) is not None)
+    if _overlays:
+        raise ValueError(
+            f'a FILL TRIAL refuses the unload-cost overlays {_overlays}: the fill crews and the '
+            f'dispatch rate are priced at the put-away-derived unload law '
+            f'(`staffing.declared_work`), so a dock charging a different price would press the '
+            f'yard at some ratio other than the declared one -- above 1, a queue that never '
+            f'clears')
+    if g.get('inbound_trailer_bound') is not None:
+        raise ValueError(
+            f'a FILL TRIAL refuses INBOUND_TRAILER_BOUND ({g["inbound_trailer_bound"]!r}): the '
+            f'bound was refuted as a ranking device and the fill trial excludes it by '
+            f'decision (inbound-throughput Q23)')
+    return {'span_days': float(span), 'ratio': float(ratio)}
+
+
 def _futuresight_batches(raw):
     """Normalize INBOUND_FUTURESIGHT_BATCHES for the spec: None | 'all' | int >= 0.
 
@@ -720,16 +980,7 @@ def _futuresight_batches(raw):
 #:
 #: Order is the order the flags and the run-spec record are emitted in, so it is read by a
 #: human as much as by the loops.
-INBOUND_KEYS: tuple[str, ...] = (
-    'inbound_trailer_type', 'inbound_dock_doors',
-    'inbound_lead_minutes', 'inbound_lead_spread',
-    'inbound_global_policy', 'inbound_local_policy', 'inbound_trailer_bound',
-    'inbound_standing_yard', 'inbound_crew_allocation',
-    'inbound_yard_policy', 'inbound_dock_policy', 'inbound_door_team',
-    'inbound_fee_threshold_days', 'inbound_urgency_horizon_days',
-    'inbound_futuresight_batches',
-    'inbound_unload_intercept', 'inbound_unload_weight_coef', 'inbound_unload_volume_coef',
-)
+INBOUND_KEYS: tuple[str, ...] = tuple(k.name for k in KNOBS if k.family == 'inbound')
 
 
 def inbound_lead_law() -> dict | None:
@@ -790,6 +1041,9 @@ def inbound_spec(recv_crew_size: int | None = None) -> dict | None:
     g = CONFIG['global']
     ttype = g.get('inbound_trailer_type')
     standing = bool(g.get('inbound_standing_yard'))
+    # THE FILL TRIAL, validated ABOVE the no-trailer return: a fill with no trailer type
+    # would otherwise come back as `None` -- an inbound-off run under the fill's name.
+    _fill = fill_spec()
     lead_min = float(g.get('inbound_lead_minutes') or 0.0)
     lead_sigma = float(g.get('inbound_lead_spread') or 0.0)
     # The lead guards sit ABOVE the trailer-type return: with no type there is no standing
@@ -864,6 +1118,24 @@ def inbound_spec(recv_crew_size: int | None = None) -> dict | None:
                 f'UNREAD without INBOUND_STANDING_YARD: v1\'s release() hands the whole '
                 f'drain over at once and never deals door teams, so the run would '
                 f'complete uncapped under the cap\'s name.  Set the flag or clear the cap')
+    # The door fill: how a free door is plugged ('drain' = once a day, the historical
+    # default; 'asap' = the instant it frees or a trailer arrives).  Like the cap above it
+    # is the standing yard's alone -- v1 has no doors to plug -- and 'asap' deals from an
+    # idle pool that only the 'split' door teams have.
+    door_fill = str(g.get('inbound_door_fill') or 'drain')
+    if door_fill not in ('drain', 'asap'):
+        raise ValueError(f"INBOUND_DOOR_FILL must be 'drain' or 'asap'; got {door_fill!r}")
+    if door_fill == 'asap':
+        if not standing:
+            raise ValueError(
+                "INBOUND_DOOR_FILL 'asap' is the standing yard's knob and is UNREAD without "
+                "INBOUND_STANDING_YARD: v1's release() has no doors to plug.  Set the flag "
+                "or clear the knob")
+        if allocation != 'split':
+            raise ValueError(
+                "INBOUND_DOOR_FILL 'asap' deals a plugged trailer from the idle receivers, "
+                "which only the 'split' door teams have; 'merged' pools one gang over every "
+                "door.  Use INBOUND_CREW_ALLOCATION 'split'")
     return {
         'trailer_type': str(ttype),
         'doors': int(g.get('inbound_dock_doors') or 4),
@@ -875,9 +1147,13 @@ def inbound_spec(recv_crew_size: int | None = None) -> dict | None:
         # else -- the draw is stateless, so there is no generator to re-plumb.
         'lead_sigma': lead_sigma,
         'lead_seed': int(seed_world()),
-        'global_policy': str(g.get('inbound_global_policy') or 'fifo'),
         'local_policy': str(g.get('inbound_local_policy') or 'fifo'),
         'bound': g.get('inbound_trailer_bound'),
+        # The plan-trace probe's cadence: None = off, else trace every Nth batch.
+        # Validated here like every count, so a typo raises at spec build.
+        'plan_trace': _plan_trace_every(g.get('inbound_plan_trace')),
+        # The fill trial: None = off (every run today), else `fill_spec()`'s record.
+        'fill': _fill,
         # The standing yard.  `standing` False keeps every key inert; the driver binds
         # the v1 transit and none of the rest is read.
         'standing': standing,
@@ -888,6 +1164,7 @@ def inbound_spec(recv_crew_size: int | None = None) -> dict | None:
         # reads it in BOTH allocation modes, because the cap is the trailer's, not the
         # dealing rule's.
         'door_team': door_team,
+        'door_fill': door_fill,
         # The gate's two days-denominated knobs.  Explicit None tests, not `or`:
         # a 0.0 threshold (everything overdue from arrival) is a legal sweep point
         # that `or` would silently revert to the default.

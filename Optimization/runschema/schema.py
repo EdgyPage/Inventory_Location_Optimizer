@@ -133,7 +133,7 @@ _FIGURE_FAMILY_EVALUATIONS: dict = {
                      'labor.production_legs'],
     'throughput':   ['throughput.audit', 'throughput.missed', 'throughput.volume'],
     'task_time':    ['task_time.breakdown', 'task_time.duration'],
-    'layout':       ['layout.churn', 'layout.travel'],
+    'layout':       ['layout.churn', 'layout.pick_owed', 'layout.travel'],
     'significance': ['sig.by_initial', 'sig.suite'],
     'yard':         ['yard.binding', 'yard.detention', 'yard.fee', 'yard.scorecard'],
     'diagnostics':  ['diagnostics.metric_grids', 'diagnostics.scorecards'],
@@ -226,6 +226,15 @@ ARTIFACTS = {
     'run_spec': {
         'path': 'run_spec.json', 'format': 'json', 'scope': 'run',
         'writer': '_write_run_spec@Optimization/runschema/sim_manifest.py'},
+    'run_history': {
+        'path': 'run_history.json', 'format': 'json', 'scope': 'run',
+        'writer': 'open_run_record@Optimization/runschema/sim_manifest.py',
+        'note': 'every LAUNCH of this run root, including each resume, and how each one '
+                'ended. `run_spec.json` beside it is the INVOCATION -- written once, never '
+                'rewritten, no timestamp and no status -- so before this nothing durable '
+                'said a run had finished, and a resume left no structured trace anywhere. '
+                'A record with a null `status` means that launch never reported back, '
+                'which is a different fact from one that failed.'},
     'run_log': {
         'path': 'run.log', 'format': 'text', 'scope': 'run',
         'writer': '_setup_logging@Optimization/config/sim_config.py'},
@@ -238,6 +247,15 @@ ARTIFACTS = {
                 "production hours, the chosen k, and the mandatory `fifo` rider. Not "
                 "run_layout.json's `arms`, which records the REQUESTED keys, is written before "
                 'simulation, and is resume-guarded.'},
+    'unload_ranking_json': {
+        'path': 'unload_ranking.json', 'format': 'json', 'scope': 'run', 'optional': True,
+        'condition': 'written only by run_unload_ranking, which a person invokes on a '
+                     'COUPLED phase-2 funnel run after its analysis; absent from every other run.',
+        'writer': 'rank@Optimization/run_unload_ranking.py',
+        'note': 'the phase-2 -> phase-3 hand-off: every cell (unloading policy) ranked per rule '
+                'pair on total site labour, ties inside the declared noise floor broken by yard '
+                'overage, the chosen k per pair, and every unit\'s two numbers. The twin of '
+                'restock_selection_json one level up the funnel.'},
     'runtime_metrics_db': {
         'family': 'runtime_metrics_db',   # -> Schema.identity family (unhashed link; see contract._shape_only)
         'path': RUNTIME_DB, 'format': 'sqlite', 'scope': 'run', 'tables': ['runtime'],
@@ -305,6 +323,25 @@ ARTIFACTS = {
         'condition': 'derived from the run tree alone, so present whenever the dossier is.',
         'evaluation': 'catalog.fixed',
         'writer': 'render@Optimization/Performance_Evaluations/catalog/fixed.py'},
+    'closed_form_json': {
+        'group': 'dossier',
+        'path': '_dossier/closed_form.json', 'format': 'json', 'scope': 'run',
+        'optional': True,
+        'condition': 'needs a readable planned inventory and a window (n_batches) in the '
+                     'run spec; the realised block also needs the sim DBs of the reference '
+                     'cell.',
+        'evaluation': 'closed_form.predicted',
+        'writer': 'render@Optimization/Performance_Evaluations/closed_form/evaluation.py',
+        'note': 'the closed-form models (Optimization/simconfig/models/) evaluated at the '
+                'record of the run itself, beside what the run did: levels, the fresh-bin '
+                'share.'},
+    'closed_form_pngs': {
+        'group': 'dossier',
+        'path': '_dossier/figures/closed_form/*.png', 'format': 'png', 'scope': 'run',
+        'optional': True,
+        'condition': 'written with the closed-form JSON when a realised share exists.',
+        'evaluation': 'closed_form.figure',
+        'writer': 'render_figure@Optimization/Performance_Evaluations/closed_form/evaluation.py'},
     'comparison_census_json': {
         'group': 'dossier',
         'path': '_dossier/comparison_census.json', 'format': 'json', 'scope': 'run',
@@ -382,7 +419,7 @@ ARTIFACTS = {
     'run_manifest': {
         'path': '{cell}/run_manifest.json', 'format': 'json', 'scope': 'cell',
         'writer': 'write_run_manifest@Optimization/runschema/sim_manifest.py',
-        'note': 'written PER CELL (_run_scenario receives the cell dir), not at the run root.'},
+        'note': 'written PER CELL (scenario._build_assets receives the cell dir), not at the run root.'},
     'channel_rollup_csv': {
         'path': '{cell}/channel_rollup.csv', 'format': 'csv', 'scope': 'cell',
         'writer': 'rollup@Optimization/run_channel_rollup.py'},
@@ -452,6 +489,18 @@ ARTIFACTS = {
         'note': 'a sim DB carrying only the two yard tables and the site dock own '
                 'per-batch receiving totals, so every analysis broker binds it with no '
                 'new loader: they key on db_path and run_id alone.'},
+    'site_plan_trace': {
+        'path': '{cell}/{pair}/_site/plan_trace_{strategy}.jsonl', 'format': 'jsonl',
+        'scope': 'pair', 'optional': True,
+        'condition': 'PROBE cells only: a coupled standing run whose cell record sets '
+                     'INBOUND_PLAN_TRACE, on a gain policy. `{strategy}` is the ARM PAIR, '
+                     'as for site_inbound_db. Absent from every production run.',
+        'writer': 'flush_trace@Optimization/simdriver/strategy_runner.py',
+        'note': 'one JSON line per gain plan on a traced batch: the exact per-round '
+                'gains and order beside the merge-rung and top-m reductions priced on '
+                'the same frozen drain, with placement counts and wall seconds '
+                '(inbound-throughput 03). Read by '
+                '.scratch/inbound-throughput/assets/score_plan_trace.py.'},
 
     # ── per pair (inside a cell) ────────────────────────────────────────────────
     'warehouse_db': {

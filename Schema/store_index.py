@@ -15,20 +15,41 @@ Two consumers, with opposite budgets:
     per-family documents, nothing more.  The fingerprint is a cheap TRIGGER, not proof: a
     docstring edit trips it, and the nag says "run --sync", which is idempotent and settles it.
 
-WHY THE FINGERPRINT IS COPIED, NOT IMPORTED
--------------------------------------------
-``Optimization/runschema/contract.source_fingerprint`` is the same ~15 lines, but importing it
-here is `schema -> optimization` — forbidden by `context/architecture.yml`, and enforced by
-`Tests/architecture/test_schema_compatibility.py::test_the_schema_package_imports_nothing_above_its_own_layer`.
-Paths-as-strings are data, not imports (the precedent is `contract.SHAPE_SOURCES` itself, which
-lists files across four layers).  A test keeps the copy honest by comparing the two algorithms on
-identical input.
+THE FINGERPRINT IS SHARED, NOT COPIED (it was a copy until `architecture-drift/05`)
+----------------------------------------------------------------------------------
+``Optimization/runschema/contract.source_fingerprint`` is the same ~15 lines, and importing IT
+here would be `schema -> optimization` — forbidden by `context/architecture.yml` and enforced by
+`Tests/architecture/test_schema_compatibility.py`.  The conclusion drawn from that was backwards:
+the shared half lives in `Schema.fingerprint`, the stdlib-only leaf, and `runschema/contract.py`
+imports DOWN.  Satisfied by DIRECTION rather than by copying.  The copy had already drifted --
+`contract` grew an auto-discovered-directory half and neither copy did.
+
+WHY THIS STORE IS NOT A `ContractStore` (ticket 13 expected it to become one)
+-----------------------------------------------------------------------------
+`Schema/contractstore.py` collapsed the run-tree and profiles-tree stores, and ticket 13 reads
+this file as "the third adapter over the family-keyed variant".  It is not the same concept, and
+a variant is exactly the wrong way to say so:
+
+  * its documents live per FAMILY (`shapes/<family>/<short>.json`), not in one flat tree;
+  * its INDEX is `{source_fingerprint, families}` — there is no `head`, because "which id is
+    current" is a question PER FAMILY, and no provenance chain, because a family's history is its
+    committed shapes rather than a parent pointer;
+  * it has no `adopt`, no `build` and no `schema_id`: it does not MINT anything.
+    ``scripts/schema_report.py --sync`` is the only writer and it arrives holding the ids.
+
+A `ContractStore` variant serving both would need a family dimension on every path and a flag
+turning off head, adopt, the parent chain and the document hash — an interface as complex as the
+two implementations under it, which is the failure this whole effort exists to remove.  What this
+file genuinely shares is the fingerprint, and it shares it.
 """
 from __future__ import annotations
 
-import hashlib
+import argparse
 import json
 import os
+import sys
+
+from Schema import fingerprint as _fingerprint
 
 _HERE = os.path.dirname(os.path.abspath(__file__))
 _REPO_ROOT = os.path.normpath(os.path.join(_HERE, '..'))
@@ -59,21 +80,12 @@ DDL_SOURCES = (
 def source_fingerprint(repo_root: str = _REPO_ROOT) -> str:
     """Hash of every DDL-defining source file (path + content), in declared order.
 
-    Same algorithm as ``runschema.contract.source_fingerprint`` (copied — see the module
-    docstring for why importing it is illegal): line endings normalised to \\n so a CRLF<->LF
-    rewrite is not a structural change, and a missing file contributes a MISSING marker so a
-    DELETED source is detected instead of silently matching.
+    THE ALGORITHM IS SHARED NOW (`Schema.fingerprint.of_files`) rather than copied from
+    `runschema.contract`.  The copy this replaces is the precedent `profile_tree`'s own test
+    cites, and it drifted for the same reason any uncompared copy does.  Files only, like
+    `profile_tree` and unlike `contract`: no DDL source is auto-discovered.
     """
-    h = hashlib.sha256()
-    for rel in DDL_SOURCES:
-        h.update(rel.encode('utf-8'))
-        p = os.path.join(repo_root, rel.replace('/', os.sep))
-        try:
-            with open(p, 'rb') as f:
-                h.update(f.read().replace(b'\r\n', b'\n'))
-        except OSError:
-            h.update(b'\x00MISSING')
-    return 'sha256:' + h.hexdigest()
+    return _fingerprint.of_files(DDL_SOURCES, repo_root)
 
 
 def read_index() -> dict | None:
@@ -123,3 +135,41 @@ def stale_reasons() -> list[str]:
             out.append(f'{family}: indexed declared shape {sid} has no committed document - '
                        f'run: python scripts/schema_report.py --sync')
     return out
+
+
+def main(argv=None) -> int:
+    """`python -m Schema.store_index --check`: exit 1 if the committed shape store is stale.
+
+    THE GATE THE STOP HOOK IS NOT.  `Schema/hook_check.py` runs this same `stale_reasons()`
+    at the end of every turn and ALWAYS exits 0 -- advisory by design, so it can never block.
+    Advisory means ignorable, and on 2026-09-18 it was: two DDL-defining sources
+    (`Warehouse_Data.py`, `runtime_metrics.py`) were edited and committed with every gate in
+    CLAUDE.md section 1 green, and the only check that noticed --
+    `test_schema_compatibility.py::test_the_committed_index_is_current_with_the_tree` --
+    sits in the slow architecture tier that a routine `Tests/unit Tests/integration` subset
+    never reaches.  `Schema.profile_tree --check` already gave the OTHER store in this
+    directory a blocking form; this is the DB-shape store's, and it is the hook's own cheap
+    read (file hashes and document stats, no writer imports), so it costs well under a second.
+
+    `--check` is accepted for symmetry with the other gates and is also the default: there is
+    nothing else this CLI could do, because `scripts/schema_report.py --sync` is the only writer.
+    """
+    ap = argparse.ArgumentParser(
+        description='Check the committed DB-shape store (Schema/shapes/INDEX.json) against the tree.')
+    ap.add_argument('--check', action='store_true',
+                    help='exit 1 if a DDL-defining source changed since the last --sync, or an '
+                         'indexed declared shape has no committed document (the default action)')
+    ap.parse_args(argv)
+    reasons = stale_reasons()
+    for r in reasons:
+        print(f'[schema-db] {r}')
+    if not reasons:
+        idx = read_index() or {}
+        fams = idx.get('families') or {}
+        print(f'DB-shape store current: {len(fams)} families indexed, '
+              f'fingerprint {str(idx.get("source_fingerprint", "")).split(":", 1)[-1][:12]}.')
+    return 1 if reasons else 0
+
+
+if __name__ == '__main__':                                  # pragma: no cover
+    sys.exit(main())

@@ -2,6 +2,7 @@ import csv
 import os
 import re
 import sqlite3
+import time
 from dataclasses import dataclass
 from datetime import datetime, timezone
 
@@ -34,8 +35,12 @@ class AisleMetricRecord:
     n_skus:        int    # unique SKUs placed in this aisle
     n_bins:        int    # occupied bin count in this aisle
     demand_sum:    float  # Σ f_i * q_i — trip-cost secondary score (demand mass)
-    lift_sum:      float  # affinity pairwise lift sum — co-location quality
-    pick_load_sum: float = 0.0  # Σ f_i*q_i*per-pick cost — labor-balance score (Rank_labor)
+    # `pick_load_sum` was here until 2026-09-17 (ticket 20).  `init_demand_state` priced it
+    # for every arm; only `rank_labor` and `rank_cartlabor` MAINTAIN it, so on the other
+    # fifteen it went stale at the first placed unit and then decayed, because `drop_sku`
+    # decrements it unconditionally.  No Quantity, figure, view or experiment read the
+    # column.  The in-memory `_aisle_pick_load_sum` stays -- its two readers are its two
+    # writers.
 
 
 @dataclass
@@ -55,6 +60,9 @@ class BatchStats:
     batch_start_time: float = 0.0 # min picker-event time (batch-relative clock)
     batch_end_time:   float = 0.0 # max picker-event time (≈ duration)
     sigma_fd: float = 0.0         # realised demand-weighted within-aisle travel (Sigma f*D)
+    pick_owed_s: float = 0.0      # pick seconds the PLANNED demand owes this placement
+    unservable_weight: float = 0.0  # planned weight pick_owed_s could not price (no shelf stock)
+    pick_owed_exact_s: float | None = None   # the closed form's s/unit, keyframe batches only
     reload_moves: int = 0         # re-slot bin moves this batch (layout churn)
     reorder_placements: int = 0   # reorder unit PLACEMENTS this batch (units binned; restock churn)
     skus_reordered: int = 0       # distinct SKUs reordered this batch (N in the reorder log line)
@@ -195,10 +203,12 @@ _CREATE_PICKS_BATCH_IDX = """
     CREATE INDEX IF NOT EXISTS ix_picks_run_batch ON picks (run_id, batch_id)
 """
 
-_CREATE_PICKS_SKU_IDX = """
-    CREATE INDEX IF NOT EXISTS ix_picks_run_sku ON picks (run_id, sku)
-"""
-
+# ix_picks_run_sku (run_id, sku) STOOD HERE.  NOTHING FILTERS, GROUPS OR ORDERS `picks` BY
+# `sku` -- queries select the column, none restrict by it.  EXPLAIN QUERY PLAN did name this
+# index, for `SELECT aisle_id, bayX, bayY, SUM(quantity) ... WHERE run_id=? GROUP BY ...` -- but
+# that query does not mention sku at all; the planner was simply picking the narrowest path to
+# filter `run_id`, and `ix_picks_run_batch` serves that identically.  A plan naming an index is
+# not the same as a query needing one.
 # ── Run DB schema ─────────────────────────────────────────────────────────────
 
 _CREATE_RUNS = """
@@ -253,19 +263,17 @@ _CREATE_AISLE_METRICS = """
         n_skus        INTEGER NOT NULL DEFAULT 0,
         n_bins        INTEGER NOT NULL DEFAULT 0,
         demand_sum    REAL    NOT NULL DEFAULT 0.0,
-        lift_sum      REAL    NOT NULL DEFAULT 0.0,
-        pick_load_sum REAL    NOT NULL DEFAULT 0.0,
         PRIMARY KEY (run_id, batch_id, aisle_id)
     )
 """
 
 # Trend query — how one aisle evolves over batches across strategies:
-#   SELECT am.batch_id, sr.run_type, am.demand_sum, am.lift_sum, am.n_skus
+#   SELECT am.batch_id, sr.run_type, am.demand_sum, am.n_skus
 #   FROM   aisle_metrics am JOIN simulation_runs sr USING (run_id)
 #   WHERE  am.aisle_id = ? ORDER BY sr.run_type, am.batch_id
 #
 # Snapshot query — all aisles at a given batch (e.g. batch 50):
-#   SELECT aisle_id, demand_sum, lift_sum, n_skus, n_bins
+#   SELECT aisle_id, demand_sum, n_skus, n_bins
 #   FROM   aisle_metrics WHERE run_id=? AND batch_id=50
 #   ORDER  BY demand_sum DESC
 
@@ -376,6 +384,59 @@ _CREATE_BATCH_STATS = """
         -- vintage (`_bdf` fills None, and the rework clause omits it) rather than as a floor
         -- of zero, which would read as an exhausted index.
         free_bins              INTEGER NOT NULL DEFAULT 0,
+        -- ── what the planned demand owes the current placement ───────────────────
+        -- SCORE: the pick seconds the run's PLANNED batches would cost served from where
+        -- the stock stands at this batch -- `Inventory_Manager.pick_owed`.  A placement
+        -- score, NOT a flow: do not sum it across batches.
+        --
+        -- IT DOES NOT DIVIDE `optimal_work`, though it shares that column's at-location
+        -- arithmetic.  The weight bases differ -- every catalogue SKU by relative
+        -- frequency there, this run's own planned lines here -- and they measured 206x
+        -- apart on the priced toy.  Comparable across the ARMS AND CELLS OF ONE RUN, which
+        -- share a script by construction; not across runs.
+        --
+        -- It exists because an INBOUND ORDERING policy changes only WHEN stock reaches a
+        -- shelf, never how much work a run contains, so every flow total is invariant to
+        -- it -- phase 2's ranking on `ss_prod_total` came out an exact tie on every cell
+        -- and fell through to name order.
+        --
+        -- 0 on every run before 2026-09-19 and on any run whose worker did not arm the
+        -- score.  0 is NOT a floor a real run could reach, so readers surface the pre-
+        -- vintage value as UNKNOWN rather than as a perfect placement (the `put_spills`
+        -- rule above, not the `put_topups` one).
+        pick_owed_s            REAL    NOT NULL DEFAULT 0,
+        -- The planned demand weight `pick_owed_s` DECLINED TO PRICE, because those SKUs
+        -- had nothing on a shelf.  The two are one reading: an absent SKU costs the score
+        -- nothing, so `pick_owed_s` alone would rank "leave it in the yard" first.  A run
+        -- where this is materially non-zero was decided by availability, not by placement,
+        -- and the ranking refuses it rather than reporting an order.
+        unservable_weight      REAL    NOT NULL DEFAULT 0,
+        -- THE SECOND OPINION, and the only thing that can fail `pick_owed_s` as a proxy.
+        -- The closed-form expected pick day (`simconfig/expected_travel`) re-taken over
+        -- the placement this run is standing in, written ONLY on keyframe batches and
+        -- NULL on every other row -- which is why this one column is nullable where its
+        -- two neighbours are NOT NULL: "not measured at this batch" is a different fact
+        -- from "measured as zero", and there is no default that could say the first.
+        --
+        -- It is a DIFFERENT MODEL, deliberately: `pick_owed_s` walks each SKU's own bins
+        -- and weights by the planned script; this routes carts through aisles and weights
+        -- by relative frequency. Two models agreeing on a VALUE would only prove one was
+        -- computed from the other; two models agreeing on an ORDER is evidence about the
+        -- placement. Seconds per unit, not per batch -- never compare it to pick_owed_s.
+        --
+        -- HOW MUCH OF A CHECK IT IS, measured (Tests/unit/test_pick_owed_agrees_with_
+        -- the_closed_form.py): the closed form models a day as ONE SWEEP PER AISLE, so its
+        -- travel term is ~0.4% of the modelled day and it is INSENSITIVE to which aisle a
+        -- SKU lands in.  Its placement signal is the height bracket and the within-aisle
+        -- span -- terms `pick_owed_s` also carries.  So agreement between the two is
+        -- weaker evidence than it looks and DISAGREEMENT is the informative direction.
+        -- Recorded anyway: a second model that moves the other way is the only signal in
+        -- the repo that the score has stopped tracking pick work.
+        --
+        -- NULL on every run before 2026-09-19, on any run that did not arm the score, and
+        -- on any run without the derived staffing block (the expectation needs its line
+        -- count and spread), which includes every flag-off store-only run.
+        pick_owed_exact_s      REAL,
         is_outlier             INTEGER NOT NULL DEFAULT 0
     )
 """
@@ -555,9 +616,9 @@ _CREATE_PICKER_EVENTS_TIME_IDX = """
 
 
 # NOTE: the standalone PickRecord CSV/SQLite pair (load/save_picks_csv, load/save_picks_db) and
-# their _pick_to_row/_pick_from_row helpers were removed — superseded by `save_picks` below, which
-# is what strategy_runner actually calls.  PickRecord itself is very much alive
-# (Simulation_Analytics.extract_picks builds them; save_picks persists them).
+# their _pick_to_row/_pick_from_row helpers were removed — superseded by `_insert_picks`, which
+# `CheckpointBuffer`'s `picks` channel calls.  PickRecord itself is very much alive
+# (Simulation_Analytics.extract_picks builds them; the `picks` channel persists them).
 
 
 # ── Run DB public API ─────────────────────────────────────────────────────────
@@ -577,13 +638,21 @@ def _open_db(path: str, timeout: float = 60.0) -> sqlite3.Connection:
       13 are `load_*` / `find_run` / `run_identity` / the two `declared_*_shape` helpers.
          Read-only or `:memory:`.  There is no WAL to fold back; converting them is noise.
 
-      12 are the per-flush writers — `save_batch_stats`, `save_task_stats`,
-         `save_picker_events`, `save_picks`, `save_bin_placements`, `save_bin_evictions`,
-         `save_aisle_metrics`, `save_reorder_queue`, `save_bin_keyframe`, and the two score
-         writers.  Each opens and closes ONCE PER CHECKPOINT FLUSH (default every 10 batches,
-         `strategy_runner.py:583`) against a sim DB that reaches ~1 GB.  A
-         `wal_checkpoint(TRUNCATE)` there would fold the whole WAL into the main file every
-         flush, on the hot path of a 40-minute arm, for no benefit — see below.
+       3 are the per-flush writers — `save_bin_keyframe` and the two score writers.  (This
+         read TWELVE until ticket 07: nine of them were `save_<table>` wrappers with no
+         production caller, and they are gone.  The checkpoint path's own open/close now
+         lives in `checkpoint_buffer._write`, one per flush for ALL fifteen channels instead
+         of one per table, and the reasoning below applies to it unchanged.)  A
+         `wal_checkpoint(TRUNCATE)` on that path would fold the whole WAL into the main file
+         every flush, on the hot path of a 40-minute arm, for no benefit — see below.
+
+         THAT ARGUMENT WAS RIGHT AND INCOMPLETE.  It refused an EXPLICIT fold per flush without
+         noticing the code was already paying an IMPLICIT one: closing the last connection to a
+         WAL database folds the log back and deletes it, and the buffer closed one every
+         checkpoint.  Since F4 the buffer HOLDS one connection for the whole arm and closes it
+         at run end, so the fold happens once.  Measured on 12 concurrent arms x 1.5M rows:
+         the write half fell from 11.1s to 5.6s.  The three remaining per-flush writers here
+         (`save_bin_keyframe`, the two score writers) keep the old shape and the old reasoning.
 
        3 are one-time setup: `init_run_db`, `create_run`, `init_keyframe_db`.  The connection
          is finished but the FILE is not; the run writes to it for the next 40 minutes, so a
@@ -806,11 +875,22 @@ _CREATE_BIN_PLACEMENT = """
     ) WITHOUT ROWID
 """
 
-_CREATE_BIN_PLACEMENT_IDX = """
-    CREATE INDEX IF NOT EXISTS ix_bp_bin
-        ON bin_placement (run_id, aisle_id, bayX, bayY, batch_id)
-"""
-
+# ── ix_bp_bin / ix_be_bin STOOD HERE, and the deletion test removed them ────────────
+# Both indexed BIN LOCATION, and no production query used either.  Checked with EXPLAIN QUERY
+# PLAN against a real sim database rather than by reading SQL: every reader of these two tables
+# filters on `run_id` and/or `batch_id`, or scans ordered by `batch_id, seq`, and on a WITHOUT
+# ROWID table the PRIMARY KEY (run_id, batch_id, seq) IS that index.  `precompute.py`'s own
+# docstring already said so -- "Both are single ordered scans over an existing index".  Every
+# OTHER index in this schema came back with a named consumer; these came back with none.
+#
+# They arrived with `bade79c0` ("record the bin-mutation log so spatial state is
+# reconstructible"), where indexing by bin location was the obvious bet: you would expect to ask
+# what happened at one bin over time.  The readers that were eventually written reconstruct
+# state by folding the whole log forward in batch order instead, which the primary key already
+# serves.  A reasonable bet that the implementation did not take.
+#
+# IF A READER EVER NEEDS BIN LOCATION, add the index back WITH the query that wants it, and
+# re-run the deletion test rather than trusting this note to still be true.
 _CREATE_BIN_EVICTION = """
     CREATE TABLE IF NOT EXISTS bin_eviction (
         run_id   INTEGER NOT NULL REFERENCES simulation_runs(run_id),
@@ -823,11 +903,6 @@ _CREATE_BIN_EVICTION = """
         qty      INTEGER NOT NULL,   -- units removed; the unit re-enters the stock queue
         PRIMARY KEY (run_id, batch_id, seq)
     ) WITHOUT ROWID
-"""
-
-_CREATE_BIN_EVICTION_IDX = """
-    CREATE INDEX IF NOT EXISTS ix_be_bin
-        ON bin_eviction (run_id, aisle_id, bayX, bayY, batch_id)
 """
 
 # ── the yard: RAW STAMPS ONLY ─────────────────────────────────────────────────
@@ -977,8 +1052,10 @@ _CREATE_FREE_INDEX = """
 # ── the drain-or-cap shift's LEDGER, one row per working day ─────────────────────────────
 # The persisted form of the `[shift] day N ended ...` log line ("Declare the equilibrium bands",
 # decision 5).  Written as each close-out fires -- and the close-out fires at the FIRST batch of
-# the NEXT day, so the final day never closes inside the loop and gets its own flush at run end
-# (`save_shift_days`, outside the checkpoint tail: memory `run-end-writers-miss-the-final-flush`).
+# the NEXT day, so the final day never closes inside the loop; the runner appends it to the
+# checkpoint buffer after the loop and `CheckpointBuffer.close` writes it, because a run-end close
+# always writes.  It needed a SEPARATE writer outside the checkpoint tail until ticket 07, when
+# that tail stopped being conditional (memory `run-end-writers-miss-the-final-flush`).
 # ZERO rows on every run without the drain-or-cap shift, which is every run before the era; its
 # own table rather than batch_stats columns for the same reason the yard tables are.
 # Joined to `batch_stats.work_day`.  Deriving drained/capped from batch_stats alone was rejected:
@@ -1024,47 +1101,88 @@ _CREATE_SHIFT_DAYS = """
 """
 
 
-def _apply_run_schema(con: sqlite3.Connection) -> None:
-    """Issue every CREATE for the run DB on an already-open connection.
+#: Every CREATE INDEX for the run DB, in the order `_apply_run_schema` always issued them.
+#:
+#: THEY ARE A TUPLE BECAUSE THE WRITE PATH SKIPS THEM.  An index is a second copy of some
+#: columns kept in a different sort order, and keeping it sorted on every insert is what made
+#: saving expensive: `bin_placement`'s primary key (run_id, batch_id, seq) only ever ascends, so
+#: a checkpoint appends to the tail of the table -- but an index keyed on BIN LOCATION scatters,
+#: so the same checkpoint rewrites pages across the whole index, and that page count grows with
+#: every checkpoint.  Measured on 12 concurrent arms x 1.5M rows x 15 flushes: the LAST
+#: checkpoint cost 20.27x the first for identical work, against 1.33x with the scattered index
+#: gone.  Building once at the end instead sorts the keys in a single pass and writes the tree
+#: bottom-up -- ~11,500 page writes against ~92,000, and the pages come out full rather than
+#: ~70% full, so the file is smaller too.
+#:
+#: THE DECLARED SHAPE IS UNCHANGED, which is the whole reason this is safe: `_apply_run_schema`
+#: below still applies both halves, so `sim_schema_id()` is byte-identical (verified: the split
+#: leaves it at d9854632d1b0) and a FINISHED database is the same artifact it always was.  Only
+#: the moment of creation moved, so no vintage, no era, and no consumer can tell.
+_RUN_INDEXES = (
+    _CREATE_PICKS_BATCH_IDX,
+    _CREATE_PICKER_EVENTS_IDX,
+    _CREATE_PICKER_EVENTS_TIME_IDX,
+    _CREATE_WORK_EVENTS_IDX,
+    _CREATE_WORK_EVENTS_TIME_IDX,
+    _CREATE_AISLE_METRICS_BATCH_IDX,
+    _CREATE_AISLE_METRICS_AISLE_IDX,
+    _CREATE_REORDER_QUEUE_IDX,
+    _CREATE_BIN_SCORES_IDX,
+    _CREATE_SKU_SCORES_IDX,
+)
 
-    Split out of init_run_db so sim_schema_id() can build the schema in memory and hash what
-    the writer ACTUALLY creates — the declared id is never a hand-maintained list of columns,
-    so it cannot drift from this function.
-    """
+
+def _apply_run_tables(con: sqlite3.Connection) -> None:
+    """Every table and view the run DB needs — and NO index.  What a writer creates."""
     con.execute(_CREATE_PICKS)
-    con.execute(_CREATE_PICKS_BATCH_IDX)
-    con.execute(_CREATE_PICKS_SKU_IDX)
     con.execute(_CREATE_RUNS)
     con.execute(_CREATE_BATCH_STATS)
     con.execute(_CREATE_TASK_STATS)
     con.execute(_CREATE_PICKER_EVENTS)
-    con.execute(_CREATE_PICKER_EVENTS_IDX)
-    con.execute(_CREATE_PICKER_EVENTS_TIME_IDX)
     con.execute(_CREATE_WORK_EVENTS)
-    con.execute(_CREATE_WORK_EVENTS_IDX)
-    con.execute(_CREATE_WORK_EVENTS_TIME_IDX)
     con.execute(_CREATE_WORK_EVENTS_MERGED)
     con.execute(_CREATE_AISLE_METRICS)
-    con.execute(_CREATE_AISLE_METRICS_BATCH_IDX)
-    con.execute(_CREATE_AISLE_METRICS_AISLE_IDX)
     con.execute(_CREATE_REORDER_QUEUE)
-    con.execute(_CREATE_REORDER_QUEUE_IDX)
     con.execute(_CREATE_PUT_QUEUE_STATE)
     con.execute(_CREATE_CARRYOVER)
     con.execute(_CREATE_BIN_SCORES)
-    con.execute(_CREATE_BIN_SCORES_IDX)
     con.execute(_CREATE_SKU_SCORES)
-    con.execute(_CREATE_SKU_SCORES_IDX)
     con.execute(_CREATE_BIN_PLACEMENT)
-    con.execute(_CREATE_BIN_PLACEMENT_IDX)
     con.execute(_CREATE_BIN_EVICTION)
-    con.execute(_CREATE_BIN_EVICTION_IDX)
     con.execute(_CREATE_YARD_TRAILERS)
     con.execute(_CREATE_YARD_DRAINS)
     con.execute(_CREATE_SITE_RECEIVING)
     con.execute(_CREATE_SHIFT_DAYS)
     con.execute(_CREATE_FREE_INDEX)
     _migrate_run_columns(con)
+
+
+def _apply_run_indices(con: sqlite3.Connection) -> None:
+    """Every index, idempotently.  Called once at run end, never on the write path.
+
+    Every statement is `IF NOT EXISTS`, so this is safe to re-run: an arm that was killed before
+    its run end and then resumed builds them when it finally finishes, and an arm that already
+    has them pays nothing.
+    """
+    for ddl in _RUN_INDEXES:
+        con.execute(ddl)
+
+
+def _apply_run_schema(con: sqlite3.Connection) -> None:
+    """Issue every CREATE for the run DB on an already-open connection.
+
+    Split out of init_run_db so sim_schema_id() can build the schema in memory and hash what
+    the writer ACTUALLY creates — the declared id is never a hand-maintained list of columns,
+    so it cannot drift from this function.
+
+    THIS IS THE DECLARED SHAPE and it applies BOTH halves.  The write path deliberately does
+    not: `init_run_db` creates tables only, and `build_run_indices` adds the rest once the last
+    row is in.  Keeping both halves here is what makes that invisible — a finished database
+    matches this declaration exactly, so the stamp, the vintage list and every consumer are
+    untouched.  Do not "simplify" this to the tables half.
+    """
+    _apply_run_tables(con)
+    _apply_run_indices(con)
 
 
 # Columns added to simulation_runs after runs already existed.  Every CREATE here is
@@ -1088,14 +1206,46 @@ def _migrate_run_columns(con: sqlite3.Connection) -> None:
             con.execute(f'ALTER TABLE simulation_runs ADD COLUMN {name} {decl}')
 
 
-def init_run_db(path: str) -> None:
-    """Create all tables and indexes if they don't already exist, and enable WAL mode."""
+def init_run_db(path: str, *, defer_indices: bool = False) -> None:
+    """Create the run DB and enable WAL mode.  Indexes too, unless the caller defers them.
+
+    `defer_indices=True` creates the TABLES ONLY, and the caller then owes a
+    `build_run_indices` call once its last row is written.  See `_RUN_INDEXES` for the saving
+    that buys and for why a FINISHED database is unchanged by it.
+
+    IT IS OPT-IN, AND THAT IS THE POINT.  `Schema.identity.resolve(..., verify=True)` re-derives
+    a sim DB's shape and raises `SchemaDrift` against the stamp, so a half-built database is
+    visible to any consumer that looks -- correctly, because it really is half-built.  Only a
+    writer that owns the whole lifecycle and is certain to reach its run end may take this;
+    everything else gets a complete database, because that is what it is pretending to be.
+    """
     con = _open_db(path)
     try:
-        _apply_run_schema(con)
+        _apply_run_tables(con)
+        if not defer_indices:
+            _apply_run_indices(con)
         con.commit()
     finally:
         con.close()
+
+
+def build_run_indices(path: str) -> float:
+    """Build every index in one pass, after every row is in.  Returns the seconds it took.
+
+    IT RETURNS THE SECONDS BECAUSE THE CALLER MUST CHARGE THEM.  Deferring index maintenance
+    does not delete the work, it relocates it — and relocating cost out of a measured window
+    into an unmeasured one reads as a saving and is a lie.  `strategy_runner` adds this to the
+    same `save` section the per-checkpoint writes are charged to, so `runtime_metrics.save_s`
+    still accounts for every second of it.
+    """
+    t0 = time.perf_counter()
+    con = _open_db(path)
+    try:
+        _apply_run_indices(con)
+        con.commit()
+    finally:
+        con.close()
+    return time.perf_counter() - t0
 
 
 # ── Schema identity ───────────────────────────────────────────────────────────
@@ -1252,7 +1402,62 @@ SIM_DB_FAMILY = _identity.register(_identity.Family(
     #                 is no optional-fill to negotiate because there is no column on an
     #                 existing table.  The only thing that MOVED on an uncoupled run is this
     #                 stamp itself.
-    known_ids=('b87cfbb8d041',  # the per-bucket free index, before the site dock's own
+    known_ids=('f6e58d087767',  # the placement score without its second opinion:
+                                # 2026-09-19 (0b4eb92a) .. 2026-09-19 (990386d8), a
+                                # few hours.  `batch_stats` gains `pick_owed_exact_s`,
+                                # the closed-form expected pick re-taken over the
+                                # placement at each KEYFRAME batch and NULL on every
+                                # other row -- the only check that can fail
+                                # `pick_owed_s` as a proxy, because it is a different
+                                # model (cart routing, relative frequency) over the
+                                # same bins.  A pure addition, so it needs its own
+                                # `batch_frame` override omitting it
+                                # (`PRE_EXACT_CHECK_SIM_SCHEMA_ID`) or this vintage
+                                # falls to the frozen legacy body.
+              '4e13ed321df9',  # before the placement score: 2026-09-17 (145800bb) ..
+                                # 2026-09-19 (0b4eb92a).  `batch_stats` gains `pick_owed_s`
+                                # and `unservable_weight` -- what the PLANNED demand owes
+                                # the current placement, and the weight that score declined
+                                # to price.  A pure addition, so this id is served by the
+                                # `PRE_PICK_OWED_SIM_SCHEMA_ID` override, which omits both
+                                # and lets the optional fill read them UNKNOWN: a 0 would
+                                # be the best score the column can take, and every
+                                # unscored run would outrank every measured one.
+              'd9854632d1b0',  # the three unread indexes, before the deletion test:
+                                # 2026-09-17 (145800bb .. e54489bb).  `ix_bp_bin`,
+                                # `ix_be_bin` and `ix_picks_run_sku` existed on every
+                                # run written in this window and are absent after it.
+                                # NOTHING READ ANY OF THEM -- verified with EXPLAIN
+                                # QUERY PLAN against a real sim DB -- so no consumer
+                                # loses an access path and no data moved: the rows,
+                                # the columns and the primary keys are identical on
+                                # both sides of this id.  The only difference is three
+                                # sorted copies nobody asked for.  A file from this
+                                # window still carries them and still reads correctly;
+                                # that is the whole reason this entry exists.
+              'c37b50bf2b84',  # aisle_metrics WITH pick_load_sum: 2026-09-16 .. 2026-09-17.
+                                # Same shape of finding as lift_sum above, one level subtler:
+                                # `init_demand_state` PRICED the level for every arm, but only
+                                # `rank_labor` and `rank_cartlabor` MAINTAIN it (see
+                                # PlacementPolicy.ledger_terms), so on the other fifteen it
+                                # went stale at the first placed unit and then decayed --
+                                # `drop_sku` decrements it unconditionally.  65 of 65 aisles
+                                # drifted on a cluster_map fixture, measured identical on both
+                                # sides of the ledger refactor, so it predates it.  No
+                                # Quantity, figure, view or experiment read the column.  The
+                                # in-memory `_aisle_pick_load_sum` STAYS: its two readers are
+                                # its two writers.  Archived files keep the column and still
+                                # vet under this id.
+              'c6bacfdb5c77',  # aisle_metrics WITH lift_sum: .. 2026-09-16.  The column was
+                                # write-only end to end -- no Quantity, figure, view or
+                                # published experiment ever read it, and CAP_AISLE_METRICS
+                                # already excluded it from the negotiable surface.  Its only
+                                # in-memory reader was the load_min/load_max family, which had
+                                # no _RESTOCKS row and no production caller, so the number it
+                                # recorded decayed monotonically in every shipped arm.  Dropped
+                                # with that family.  Archived files keep the column and still
+                                # vet under this id; nothing reads it from either side.
+              'b87cfbb8d041',  # the per-bucket free index, before the site dock's own
                                 # per-batch totals: 2026-09-10 .. 2026-09-12.  Every run in
                                 # the archive is uncoupled and therefore has no site
                                 # receiving row to be missing -- the site DB is the only
@@ -1324,8 +1529,7 @@ REQUIRES = _compat.Requires(
                           'bayX', 'bayY', 'sku', 'quantity', 'bins_completed', 'total_bins',
                           'items_picked', 'total_items', 'pick_travel_x', 'pick_travel_y',
                           'non_pick_travel_x', 'non_pick_travel_y', 'cart_move'),
-        'aisle_metrics': ('run_id', 'batch_id', 'aisle_id', 'n_skus', 'n_bins', 'demand_sum',
-                          'lift_sum', 'pick_load_sum'),
+        'aisle_metrics': ('run_id', 'batch_id', 'aisle_id', 'n_skus', 'n_bins', 'demand_sum'),
         # `unit_type`/`storage_size` are in the PRIMARY select; the inner OperationalError
         # fallback re-queries without them for a pre-enrichment file.  Both are nonetheless in
         # the guaranteed surface — every vetted vintage has them — so the fallback is dead code
@@ -1407,6 +1611,7 @@ CAP_VIZ_CACHE = 'viz_cache'          # a FRESH derived sidecar — not table-pro
 CAP_YARD = 'yard'                    # the standing yard's stamps + per-drain levels
 CAP_CARRYOVER = 'carryover'          # what did not get done this batch, and why
 CAP_SHIFT_DAYS = 'shift_days'        # the drain-or-cap ledger: one close-out per working day
+CAP_PLACEMENT_SCORE = 'placement_score'   # batch_stats' pick_owed_s / unservable_weight
 
 SIM_CAPABILITIES = {c.name: c for c in (
     # The calibrated era's ledger, added 2026-09-06 with the equilibrium check.  Rows exist
@@ -1487,6 +1692,18 @@ SIM_CAPABILITIES = {c.name: c for c in (
     _capability.Capability(
         name=CAP_REORDER_QUEUE, table='reorder_queue', exact=True,
         phase='start-of-batch', caveat=''),
+    # The phase-2 placement score, added 2026-09-19.  NOT table-probed, and it is the first
+    # capability whose evidence is a COLUMN rather than a table: `batch_stats` is in every
+    # vetted shape and carries rows in every run, so a row probe would report this available
+    # on an archived vintage that has neither column and the evaluation would render zeros.
+    # `table=None` is the registry's own idiom for "the caller establishes this by other
+    # means" (`Schema/capability.py`), and the caller is
+    # `Performance_Evaluations/core/context.py:_probe_capabilities`, which asks each arm's
+    # `batch_stats` for the columns by name and passes the result through `probe(extra=...)`.
+    _capability.Capability(
+        name=CAP_PLACEMENT_SCORE, table=None, exact=True,
+        phase='end-of-batch, folded over every occupied bin in the pre-snapshot pass',
+        caveat=''),
     _capability.Capability(
         name=CAP_KEYFRAMES, table=None, exact=True,
         phase='the keyframe batch itself', caveat=''),
@@ -1577,17 +1794,76 @@ _BATCH_OPTIONAL = {'task_makespan': 0.0, 'thr_task': 0.0, 'thr_batch': 0.0,
                    'free_bins': None,
                    # None for the same reason: the chain spilled up on every vintage that
                    # had a tier ladder, and only this one counts it.
-                   'put_spills': None}
+                   'put_spills': None,
+                   # None for the same reason again, and it is the sharper case of the two:
+                   # every earlier run HAD a placement that owed the planned demand real
+                   # seconds and simply never scored it.  A 0 here would read as a perfect
+                   # placement -- the best score the column can take -- so a pre-vintage run
+                   # would outrank every run that measured itself.
+                   'pick_owed_s': None,
+                   'unservable_weight': None,
+                   # None on its own terms: this column is NULL on most rows of a run that
+                   # DOES record it, so None here is the same statement the live column
+                   # makes -- not measured at this batch -- rather than a stand-in.
+                   'pick_owed_exact_s': None}
 #: The optional columns whose fill is None BY DESIGN -- a vintage that never recorded them
 #: reads UNKNOWN, never zero -- so the type gate (`test_written_columns_are_readable`) asserts
 #: the None rather than the column's INTEGER.  Every other optional default is the true
 #: pre-vintage value in the column's own type.  The legacy loader body (unvetted archive
 #: vintages) sets the same two to None explicitly, since the dataclass default is a WRITER's
 #: default and that body is the one place it would otherwise be READ.
-BATCH_UNKNOWN_ON_OLDER_VINTAGES = ('free_bins', 'put_spills')
+BATCH_UNKNOWN_ON_OLDER_VINTAGES = ('free_bins', 'put_spills',
+                                   'pick_owed_s', 'unservable_weight',
+                                   'pick_owed_exact_s')
+
+#: The placement score's two columns, named once so the runtime capability probe and the
+#: DDL cannot drift apart. `CAP_PLACEMENT_SCORE` is settled by asking a file whether
+#: `batch_stats` CARRIES these, not by asking whether the table holds rows -- it always
+#: does. See the capability's own comment for why that distinction is the whole point.
+BATCH_PLACEMENT_SCORE_COLS = ('pick_owed_s', 'unservable_weight')
 _BATCH_COLS = ('run_id', 'batch_id', 'duration', 'num_tasks', 'total_items',
                'avg_concurrent_pickers', 'picking_pct', 'traveling_pct', 'is_outlier',
                *_BATCH_OPTIONAL)
+
+# ── the WRITE surface, and the check that joins it to the read surface ────────────────
+#
+# `_insert_batch_stats` carried a 34-name column STRING and a parallel 34-value TUPLE, kept
+# in step by hand.  One declaration now, and the two are zipped from it -- so the misalignment
+# that shape invites (a column inserted in one list and not the other, shifting every value
+# after it by one) is not expressible.
+#
+# ORDER IS THE HISTORICAL INSERT ORDER, not `_BATCH_COLS`'.  An INSERT with an explicit column
+# list writes the same rows under any order, and keeping this one makes the diff that
+# introduced it readable.
+_BATCH_WRITE_COLS = (
+    'run_id', 'batch_id', 'duration', 'num_tasks', 'total_items',
+    'task_makespan', 'thr_task', 'thr_batch',
+    'avg_concurrent_pickers', 'picking_pct', 'traveling_pct',
+    'batch_start_time', 'batch_end_time',
+    'sigma_fd', 'reload_moves', 'reorder_placements', 'skus_reordered', 'units_ordered',
+    'queue_depth', 'lead_queue_depth', 'in_transit_qty', 'items_demanded',
+    'work_day', 'released_late',
+    'recv_depth', 'recv_unloaded', 'recv_cut', 'recv_seconds',
+    'put_topups', 'put_spills', 'recv_repacks', 'recv_repacked_packs', 'free_bins',
+    'pick_owed_s', 'unservable_weight', 'pick_owed_exact_s',
+    'is_outlier',
+)
+
+# NO PER-COLUMN FALLBACK, and that is a change.  The insert used to read eleven of these
+# through `getattr(r, 'work_day', 0)` -- a default spelled out a second time beside
+# `work_day: int = 0` on the record, so a change to one would not have moved the other.  Every
+# caller passes a real `BatchStats`, which always HAS every field, so the fallback could only
+# ever fire for a duck-typed stub -- and for one of those, silently writing 0 into a column
+# the caller forgot is the failure mode this whole table's history is about.  A missing
+# attribute is now an `AttributeError` at the write.
+#
+# (The writer's defaults and `_BATCH_OPTIONAL`'s reader fills genuinely differ for `free_bins`
+# and `put_spills` -- 0 means "this run measured zero", None means "a vintage that never
+# recorded it".  Ticket 11 predicted a disagreement there; it is a real distinction, and
+# deleting the writer's copy is what makes the record's own default the only one.)
+
+#: `batch_stats`' write surface. Registered in `WRITE_SURFACES` below with every other
+#: table, where the import-time readable-check covers all nineteen at once.
 
 def _batch_frame_sql(*omit: str) -> str:
     """The `batch_frame` select list minus the columns a vintage lacks -- an override for a
@@ -1606,19 +1882,64 @@ _dataset.register_query(_dataset.Query(
     tables={'batch_stats': _BATCH_COLS},
     optional=_BATCH_OPTIONAL))
 
+#: `items_realized` and `bins_realized` were WRITTEN and never selected -- on the dataclass,
+#: in the DDL, in the INSERT, in `REQUIRES` and in `sim_semantics`, and absent from here, which
+#: is what the `task_frame` SELECT list is built from. Demonstrated end to end before the fix:
+#: 7 and 2 went into the file and 0 and 0 came back. Found 2026-09-17 by ticket 11's
+#: import-time check, on its first run; the third instance of the shape after
+#: `work_day`/`released_late` and `free_bins`.
 _TASK_COLS = ('run_id', 'batch_id', 'aisle_id', 'picker_id', 'task_start_time',
               'task_end_time', 'duration', 'W', 'lift_sum', 'num_bins_visited',
-              'total_items', 'is_outlier')
+              'total_items', 'items_realized', 'bins_realized', 'is_outlier')
+
+#: The realized pair reads UNKNOWN on a vintage that predates it, never 0: an older run DID
+#: realize items and bins and simply never recorded the counts, so a 0 there would be a
+#: measurement rather than an absence. Same rule, and the same reason, as
+#: `BATCH_UNKNOWN_ON_OLDER_VINTAGES`.
+TASK_UNKNOWN_ON_OLDER_VINTAGES = ('items_realized', 'bins_realized')
+
+
+def _task_frame_sql(*omit: str) -> str:
+    """The `task_frame` select list minus the columns a vintage lacks -- `_batch_frame_sql`'s
+    rule, one table over. Every name in `omit` must be optional, or the contract check in
+    `dataset.query` raises for the vintage."""
+    assert set(omit) <= set(_TASK_OPTIONAL), sorted(set(omit) - set(_TASK_OPTIONAL))
+    return ('SELECT ' + ', '.join(c for c in _TASK_COLS if c not in omit)
+            + ' FROM task_stats WHERE run_id = :run_id')
+
+
+#: `W` was already optional; the realized pair joins it, filled None rather than 0.
+_TASK_OPTIONAL = {'W': 0.0, 'items_realized': None, 'bins_realized': None}
 
 _dataset.register_query(_dataset.Query(
     name='task_frame', family='sim_db',
-    sql=('SELECT ' + ', '.join(_TASK_COLS)
-         + ' FROM task_stats WHERE run_id = :run_id'),
+    sql=_task_frame_sql(),
     # `tables` = what the CANONICAL sql reads — `W` included: a vintage without it is unservable
     # by this SQL and needs an override that omits the column (optional-fill then supplies 0.0).
     columns=_TASK_COLS,
     tables={'task_stats': _TASK_COLS},
-    optional={'W': 0.0}))
+    optional=_TASK_OPTIONAL))
+
+#: The nine vetted vintages that predate the realized pair. Read off the shape store rather
+#: than remembered: a pure column addition needs a per-vintage override that OMITS the column,
+#: or the canonical SQL is unservable there and the loader falls to its frozen legacy body --
+#: whose answer is the WRITER's dataclass default, which is how `free_bins` read 0 instead of
+#: None for two months (memory `optional-fill-only-answers-through-an-override`).
+PRE_REALIZED_SIM_SCHEMA_IDS = (
+    '1a594605a10e',
+    '23d0c7f167bc',
+    '2b7913bcd7e6',
+    '6ad0b34af9f1',
+    '8114cc4332eb',
+    '96b8e37f158d',
+    'c33feeed3975',
+    'ee5ebabe74fb',
+    'f43d8b5931a4',
+)
+
+for _sid in PRE_REALIZED_SIM_SCHEMA_IDS:
+    _dataset.override('sim_db', 'task_frame', _sid,
+                      _task_frame_sql('items_realized', 'bins_realized'))
 
 _EVENT_OPTIONAL = {'pick_travel_x': 0.0, 'pick_travel_y': 0.0, 'non_pick_travel_x': 0.0,
                    'non_pick_travel_y': 0.0, 'cart_move': 0.0}
@@ -1729,11 +2050,36 @@ PRE_REWORK_SIM_SCHEMA_ID = '798778f4fae1'
 #: fake the vintage.
 PRE_FREE_INDEX_SIM_SCHEMA_ID = '02a78953886c'
 
+#: Everything before the placement score (2026-09-19).  `pick_owed_s` and
+#: `unservable_weight` are a pure ADDITION, and a pure addition still needs its own
+#: override: the canonical SQL names every column, so a vintage lacking these two is
+#: UNSUPPORTED by it and `load_batch_stats` would fall to its frozen legacy body instead of
+#: to the optional fill.  Omitting them here is what makes the None in `_BATCH_OPTIONAL`
+#: reachable, and therefore what stops an unscored run reading as a perfect placement.
+PRE_PICK_OWED_SIM_SCHEMA_ID = '4e13ed321df9'
+
+#: The placement score before its closed-form second opinion (2026-09-19, hours apart).
+#: `pick_owed_exact_s` is another pure ADDITION and takes the same treatment for the same
+#: reason as the pair above: without an override omitting it, the canonical SELECT names a
+#: column this vintage lacks, the query is UNSUPPORTED, and `load_batch_stats` falls to the
+#: frozen legacy body instead of to the None fill.  Two vintages hours apart looks like
+#: churn and is not: a run made between the two commits is a real file, and a reader that
+#: cannot open it is a reader that quietly loses it.
+PRE_EXACT_CHECK_SIM_SCHEMA_ID = 'f6e58d087767'
+
+_dataset.override('sim_db', 'batch_frame', PRE_EXACT_CHECK_SIM_SCHEMA_ID,
+                  _batch_frame_sql('pick_owed_exact_s'))
+_dataset.override('sim_db', 'batch_frame', PRE_PICK_OWED_SIM_SCHEMA_ID,
+                  _batch_frame_sql('pick_owed_s', 'unservable_weight',
+                                   'pick_owed_exact_s'))
 _dataset.override('sim_db', 'batch_frame', PRE_FREE_INDEX_SIM_SCHEMA_ID,
-                  _batch_frame_sql('put_spills'))
+                  _batch_frame_sql('put_spills', 'pick_owed_s', 'unservable_weight',
+                                   'pick_owed_exact_s'))
 _dataset.override('sim_db', 'batch_frame', PRE_REWORK_SIM_SCHEMA_ID,
                   _batch_frame_sql('put_spills', 'put_topups', 'recv_repacks',
-                                   'recv_repacked_packs', 'free_bins'))
+                                   'recv_repacked_packs', 'free_bins',
+                                   'pick_owed_s', 'unservable_weight',
+                                   'pick_owed_exact_s'))
 _dataset.override(
     'sim_db', 'shift_day_frame', PRE_CARRY_SPLIT_SIM_SCHEMA_ID,
     'SELECT ' + _shift_day_select(c for c in _SHIFT_DAY_COLS
@@ -1870,6 +2216,27 @@ _dataset.register_query(_dataset.Query(
     tables={'bin_scores': ('run_id', *_BIN_SCORE_COLS)}))
 
 _dataset.register_query(_dataset.Query(
+    # Every pick at BIN grain -- (sku, bin) per batch with the units taken -- for a reader
+    # that joins picks onto `bin_placement` by the same key: `run_unload_ranking` prices
+    # how much of what inbound put away was picked again inside the window (the
+    # re-pick share Experiment 9's readers asked for).  Aggregated per (sku, bin, batch)
+    # so the row count is the distinct bins visited, not the pick events.
+    name='pick_bins', family='sim_db',
+    sql=('SELECT sku, batch_id, aisle_id, bayX, bayY, SUM(quantity) AS units'
+         ' FROM picks WHERE run_id = :run_id'
+         ' GROUP BY sku, batch_id, aisle_id, bayX, bayY ORDER BY batch_id'),
+    columns=('sku', 'batch_id', 'aisle_id', 'bayX', 'bayY', 'units'),
+    tables={'picks': ('run_id', 'batch_id', 'aisle_id', 'bayX', 'bayY', 'sku', 'quantity')}))
+
+
+def load_pick_bins(path: str, run_id: int) -> list:
+    """Units picked per (sku, bin, batch), the `pick_bins` named query; `[]` on an
+    unservable vintage.  Read-only and immutable, like every loader beside it."""
+    rows = _query_rows('pick_bins', path, run_id=run_id)
+    return [dict(r) for r in rows] if rows is not None else []
+
+
+_dataset.register_query(_dataset.Query(
     name='sku_series_live', family='sim_db',
     sql=('SELECT sku, batch_id, COUNT(*) AS picks, SUM(quantity) AS units'
          ' FROM picks WHERE run_id = :run_id'
@@ -1964,7 +2331,7 @@ def create_run(path: str, run_type: str, params: dict | None = None,
     # sim_schema_id describes the FILE, not the run, so it is defaulted here rather than being
     # threaded through every caller.  An explicit value still wins (tests pin an older id).
     identity = {'sim_schema_id': sim_schema_id(), **(identity or {})}
-    cols = ('run_type', 'created') + _IDENTITY_COLS + _RUN_PARAM_COLS
+    cols = WRITE_SURFACES['simulation_runs']
     vals = ([run_type, datetime.now(timezone.utc).isoformat()]
             + [identity.get(k) for k in _IDENTITY_COLS]
             + [params.get(k) for k in _RUN_PARAM_COLS])
@@ -2086,9 +2453,7 @@ def save_bin_keyframe(path: str, run_id: int, batch_id: int, records: list) -> N
     try:
         con.execute(_CREATE_BIN_KEYFRAME)
         con.executemany(
-            'INSERT OR REPLACE INTO bin_keyframe '
-            '(run_id,batch_id,aisle_id,bayX,bayY,sku,unit_type,storage_size,qty) '
-            'VALUES (?,?,?,?,?,?,?,?,?)',
+            _INSERT_SQL['bin_keyframe'],
             [(run_id, batch_id, r['aisle_id'], r['bayX'], r['bayY'], r['sku'],
               r['unit_type'], r['storage_size'], r['qty']) for r in records],
         )
@@ -2099,45 +2464,28 @@ def save_bin_keyframe(path: str, run_id: int, batch_id: int, records: list) -> N
 
 # ── BatchStats DB ─────────────────────────────────────────────────────────────
 
-def _insert_batch_stats(con: sqlite3.Connection, run_id: int, records: list) -> None:
-    con.executemany(
-        'INSERT INTO batch_stats '
-        '(run_id,batch_id,duration,num_tasks,total_items,'
-        'task_makespan,thr_task,thr_batch,'
-        'avg_concurrent_pickers,picking_pct,traveling_pct,'
-        'batch_start_time,batch_end_time,'
-        'sigma_fd,reload_moves,reorder_placements,skus_reordered,units_ordered,'
-        'queue_depth,lead_queue_depth,in_transit_qty,items_demanded,'
-        'work_day,released_late,'
-        'recv_depth,recv_unloaded,recv_cut,recv_seconds,'
-        'put_topups,put_spills,recv_repacks,recv_repacked_packs,free_bins,is_outlier) '
-        'VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
-        [
-            (run_id, r.batch_id, r.duration, r.num_tasks, r.total_items,
-             r.task_makespan, r.thr_task, r.thr_batch,
-             r.avg_concurrent_pickers, r.picking_pct, r.traveling_pct,
-             r.batch_start_time, r.batch_end_time,
-             r.sigma_fd, r.reload_moves, r.reorder_placements, r.skus_reordered, r.units_ordered,
-             r.queue_depth, r.lead_queue_depth, r.in_transit_qty, r.items_demanded,
-             getattr(r, 'work_day', 0), getattr(r, 'released_late', 0.0),
-             getattr(r, 'recv_depth', 0), getattr(r, 'recv_unloaded', 0),
-             getattr(r, 'recv_cut', 0), getattr(r, 'recv_seconds', 0.0),
-             getattr(r, 'put_topups', 0), getattr(r, 'put_spills', 0),
-             getattr(r, 'recv_repacks', 0),
-             getattr(r, 'recv_repacked_packs', 0), getattr(r, 'free_bins', 0),
-             int(r.is_outlier))
-            for r in records
-        ],
+def _batch_row(run_id: int, r) -> tuple:
+    """One `batch_stats` row, in `_BATCH_WRITE_COLS` order.
+
+    Zipped from the same declaration the column list is built from, so the two cannot get
+    out of step -- which is the whole point: a hand-kept pair shifts every value after the
+    inserted column by one, and SQLite accepts it as long as the types line up.
+
+    `is_outlier` is the one column with an expression rather than a read: SQLite has no
+    boolean, and `int()` says which integer a `bool` becomes rather than leaving it to the
+    adapter.
+    """
+    return tuple(
+        run_id if c == 'run_id' else
+        int(r.is_outlier) if c == 'is_outlier' else
+        getattr(r, c)
+        for c in _BATCH_WRITE_COLS
     )
 
 
-def save_batch_stats(path: str, run_id: int, records: list[BatchStats]) -> None:
-    con = _open_db(path)
-    try:
-        _insert_batch_stats(con, run_id, records)
-        con.commit()
-    finally:
-        con.close()
+def _insert_batch_stats(con: sqlite3.Connection, run_id: int, records: list) -> None:
+    con.executemany(_INSERT_SQL['batch_stats'],
+                    [_batch_row(run_id, r) for r in records])
 
 
 def load_batch_stats(path: str, run_id: int) -> list[BatchStats]:
@@ -2211,26 +2559,10 @@ def load_batch_stats(path: str, run_id: int) -> list[BatchStats]:
 # state the viewer shows draining into bins at t=0 of the batch).  Each record is a
 # (batch_id, kind, sku, qty, remaining_lead) tuple; kind ∈ {'lead','stock'}.
 
-def save_reorder_queue(path: str, run_id: int, records: list[tuple]) -> None:
-    """Persist per-batch queue snapshots.  Each record is
-    (batch_id, kind, sku, qty, remaining_lead, unit_type, storage_size, queue); the middle
-    two are None for 'lead' entries (in-transit) and carry the bin tier for 'stock' units,
-    and `queue` names the put-away stream (None while still in transit)."""
-    if not records:
-        return
-    con = _open_db(path)
-    try:
-        _insert_reorder_queue(con, run_id, records)
-        con.commit()
-    finally:
-        con.close()
-
 
 def _insert_reorder_queue(con: sqlite3.Connection, run_id: int, records: list) -> None:
     con.executemany(
-        'INSERT INTO reorder_queue '
-        '(run_id,batch_id,kind,sku,qty,remaining_lead,unit_type,storage_size,queue) '
-        'VALUES (?,?,?,?,?,?,?,?,?)',
+        _INSERT_SQL['reorder_queue'],
         [(run_id, int(b), str(k), int(s), int(q), int(rl), ut, ss, qn)
          for (b, k, s, q, rl, ut, ss, qn) in records],
     )
@@ -2238,10 +2570,7 @@ def _insert_reorder_queue(con: sqlite3.Connection, run_id: int, records: list) -
 
 def _insert_put_queue_state(con: sqlite3.Connection, run_id: int, records: list) -> None:
     con.executemany(
-        'INSERT OR REPLACE INTO put_queue_state '
-        '(run_id,batch_id,queue,depth,oldest_age,staging,admitted,placed,blocked,'
-        'cart_swaps,cut) '
-        'VALUES (?,?,?,?,?,?,?,?,?,?,?)',
+        _INSERT_SQL['put_queue_state'],
         [(run_id, int(r['batch_id']), str(r['queue']), int(r['depth']), r['oldest_age'],
           r['staging'], int(r['admitted']), int(r['placed']), int(r['blocked']),
           int(r['cart_swaps']), int(r['cut']))
@@ -2272,37 +2601,10 @@ def _insert_carryover(con: sqlite3.Connection, run_id: int, records: list) -> No
                 f'same reason for different quantities -- give one of them its own.')
         seen[k] = qty
     con.executemany(
-        'INSERT OR REPLACE INTO carryover (run_id,batch_id,reason,sku,qty) '
-        'VALUES (?,?,?,?,?)',
+        _INSERT_SQL['carryover'],
         [(run_id, int(b), str(reason), int(sku), int(qty))
          for (b, reason, sku, qty) in records],
     )
-
-
-def save_put_queue_state(path: str, run_id: int, records: list) -> None:
-    """Per-(batch, queue) stream state: depth and oldest age (LEVELS), admitted/placed/
-    blocked (FLOWS).  `blocked` is the only trace a refused admission leaves anywhere."""
-    if not records:
-        return
-    con = _open_db(path)
-    try:
-        _insert_put_queue_state(con, run_id, records)
-        con.commit()
-    finally:
-        con.close()
-
-
-def save_carryover(path: str, run_id: int, records: list) -> None:
-    """Work that did not happen when it should have, and why.  Each record is
-    (batch_id, reason, sku, qty)."""
-    if not records:
-        return
-    con = _open_db(path)
-    try:
-        _insert_carryover(con, run_id, records)
-        con.commit()
-    finally:
-        con.close()
 
 
 def load_reorder_queue(path: str, run_id: int, batch_id: int) -> list[dict]:
@@ -2341,9 +2643,7 @@ def save_bin_scores(path: str, run_id: int, records: list[tuple]) -> None:
         # Generator, not a list: records is ~400k rows and executemany consumes the
         # argument lazily — a list here briefly doubled the retained row storage.
         con.executemany(
-            'INSERT OR REPLACE INTO bin_scores '
-            '(run_id,aisle_id,bayX,bayY,travel_d,height_mult,layout_score,map_pref) '
-            'VALUES (?,?,?,?,?,?,?,?)',
+            _INSERT_SQL['bin_scores'],
             ((run_id, int(a), int(bx), int(by), float(td), float(hm), float(ls),
               None if mp is None else float(mp))
              for (a, bx, by, td, hm, ls, mp) in records),
@@ -2377,10 +2677,7 @@ def save_sku_scores(path: str, run_id: int, records: list[tuple]) -> None:
     try:
         con.execute(_CREATE_SKU_SCORES)
         con.executemany(
-            'INSERT OR REPLACE INTO sku_scores '
-            '(run_id,sku,map_target,labor_cost,handle_var,expected_popularity,'
-            'expected_labor,equilibrium_qty,reorder_point,lead_time_mean) '
-            'VALUES (?,?,?,?,?,?,?,?,?,?)',
+            _INSERT_SQL['sku_scores'],
             [(run_id, int(sku),
               None if mt is None else float(mt),
               float(lc), float(hv), float(ep), float(el),
@@ -2410,11 +2707,7 @@ def load_sku_scores(path: str, run_id: int) -> list[dict]:
 
 def _insert_task_stats(con: sqlite3.Connection, run_id: int, records: list) -> None:
     con.executemany(
-        'INSERT INTO task_stats '
-        '(run_id,batch_id,aisle_id,picker_id,task_start_time,task_end_time,'
-        'duration,W,lift_sum,num_bins_visited,total_items,'
-        'items_realized,bins_realized,is_outlier) '
-        'VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
+        _INSERT_SQL['task_stats'],
         [
             (run_id, r.batch_id, r.aisle_id, r.picker_id,
              r.task_start_time, r.task_end_time, r.duration,
@@ -2424,15 +2717,6 @@ def _insert_task_stats(con: sqlite3.Connection, run_id: int, records: list) -> N
             for r in records
         ],
     )
-
-
-def save_task_stats(path: str, run_id: int, records: list[TaskStats]) -> None:
-    con = _open_db(path)
-    try:
-        _insert_task_stats(con, run_id, records)
-        con.commit()
-    finally:
-        con.close()
 
 
 def load_task_stats(path: str, run_id: int) -> list[TaskStats]:
@@ -2470,11 +2754,7 @@ def load_task_stats(path: str, run_id: int) -> list[TaskStats]:
 
 def _insert_picker_events(con: sqlite3.Connection, run_id: int, records: list) -> None:
     con.executemany(
-        'INSERT INTO picker_events '
-        '(run_id,batch_id,picker_id,time,event_type,aisle_id,bayX,bayY,'
-        'sku,quantity,bins_completed,total_bins,items_picked,total_items,'
-        'pick_travel_x,pick_travel_y,non_pick_travel_x,non_pick_travel_y,cart_move) '
-        'VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
+        _INSERT_SQL['picker_events'],
         [
             (run_id, r.batch_id, r.picker_id, r.time, r.event_type,
              r.aisle_id, r.bayX, r.bayY, r.sku, r.quantity,
@@ -2491,55 +2771,150 @@ _WORK_EVENT_COLS = ('batch_id', 'seq', 't_abs', 't_local', 'shift_index', 'actor
                     'duration', 'source')
 
 
+# ── the WRITE SURFACE, one declaration per table ──────────────────────────────────────
+#
+# Adding or reading one column of a sim-DB table meant keeping eight hand-maintained lists in
+# step across three packages, and the INSERT was two of them: a column STRING and a parallel
+# VALUE TUPLE, aligned by eye. This is the first of the eight, for every table.
+#
+# **The defect it exists for.** `batch_stats` gained `work_day` and `released_late`. Both were
+# on the dataclass, both in the DDL, both in the INSERT -- and neither in the read surface the
+# SELECT list is built from. Every run wrote a real working day; every reader got 0, for three
+# days. The schema id did not move, the insert did not fail, and the loader did not fail: it
+# never asked. The check below is that failure as an import-time refusal.
+#
+# **Why a declaration and not a better scan.** The ratchet that caught nothing recovered a
+# writer's columns with `re.findall(r"\'([^\']*)\'", inspect.getsource(fn))`. Four writers
+# defeat it, and three of those for a reason no amount of regex fixes: an APOSTROPHE in their
+# docstring ("strategy_runner\'s close-out row") shifts the quote pairing and garbles
+# everything after it. A list the code is BUILT FROM cannot be misread.
+WRITE_SURFACES: dict[str, tuple[str, ...]] = {
+    'aisle_metrics': ('run_id', 'batch_id', 'aisle_id', 'n_skus', 'n_bins', 'demand_sum'),
+    'bin_eviction': ('run_id', 'batch_id', 'seq', 'aisle_id', 'bayX', 'bayY', 'sku', 'qty'),
+    'bin_keyframe': ('run_id', 'batch_id', 'aisle_id', 'bayX', 'bayY', 'sku', 'unit_type',
+        'storage_size', 'qty'),
+    'bin_placement': ('run_id', 'batch_id', 'seq', 'aisle_id', 'bayX', 'bayY', 'sku', 'qty',
+        'cause', 'bin_state', 'unit_size', 'bin_size', 'score', 'score_rank', 'policy'),
+    'bin_scores': ('run_id', 'aisle_id', 'bayX', 'bayY', 'travel_d', 'height_mult',
+        'layout_score', 'map_pref'),
+    'carryover': ('run_id', 'batch_id', 'reason', 'sku', 'qty'),
+    'free_index': ('run_id', 'batch_id', 'handling', 'category', 'size', 'unit', 'free'),
+    'picker_events': ('run_id', 'batch_id', 'picker_id', 'time', 'event_type', 'aisle_id',
+        'bayX', 'bayY', 'sku', 'quantity', 'bins_completed', 'total_bins', 'items_picked',
+        'total_items', 'pick_travel_x', 'pick_travel_y', 'non_pick_travel_x',
+        'non_pick_travel_y', 'cart_move'),
+    'picks': ('run_id', 'batch_id', 'picker_id', 'sim_time', 'aisle_id', 'bayX', 'bayY', 'sku',
+        'quantity'),
+    'put_queue_state': ('run_id', 'batch_id', 'queue', 'depth', 'oldest_age', 'staging',
+        'admitted', 'placed', 'blocked', 'cart_swaps', 'cut'),
+    'reorder_queue': ('run_id', 'batch_id', 'kind', 'sku', 'qty', 'remaining_lead',
+        'unit_type', 'storage_size', 'queue'),
+    'shift_days': ('run_id', 'day', 'cap_end', 'end_s', 'drained', 'standing', 'standing_put',
+        'standing_dock', 'standing_carry', 'standing_carry_labour', 'standing_carry_supply',
+        'last_finish'),
+    'site_receiving': ('run_id', 'batch', 'recv_depth', 'recv_unloaded', 'recv_cut',
+        'recv_seconds'),
+    'sku_scores': ('run_id', 'sku', 'map_target', 'labor_cost', 'handle_var',
+        'expected_popularity', 'expected_labor', 'equilibrium_qty', 'reorder_point',
+        'lead_time_mean'),
+    'task_stats': ('run_id', 'batch_id', 'aisle_id', 'picker_id', 'task_start_time',
+        'task_end_time', 'duration', 'W', 'lift_sum', 'num_bins_visited', 'total_items',
+        'items_realized', 'bins_realized', 'is_outlier'),
+    'yard_drains': ('run_id', 'batch', 'yard_start', 'free_doors_start', 'yard_end',
+        'staged_remainder_end'),
+    'yard_trailers': ('run_id', 'seq', 'arrived_s', 'staged_s', 'emptied_s', 'status'),
+    # Already derived: their writers built the column list from one tuple and the value
+    # list from the same one -- which is what every other row here has just become.
+    # `simulation_runs` has no `run_id` because it is AUTOINCREMENT, and no read surface
+    # because nothing selects the whole row (`run_identity` and `find_run` each ask for
+    # what they need).
+    'work_events': ('run_id', *_WORK_EVENT_COLS),
+    'simulation_runs': ('run_type', 'created', *_IDENTITY_COLS, *_RUN_PARAM_COLS),
+    # Declared beside its own derived INSERT above, with the check that motivated all of this.
+    'batch_stats': _BATCH_WRITE_COLS,
+}
+
+#: Tables whose writer uses a PLAIN `INSERT`. Everywhere else a re-flush of the same key is a
+#: re-run and `OR REPLACE` is right; here a duplicate key is a real conflict that must raise --
+#: `site_receiving` has one producer and one row per site day, and `carryover` learned this the
+#: expensive way (a level and a flow shared `reason='unplaced'` under `INSERT OR REPLACE` and
+#: 500 units vanished).
+_PLAIN_INSERT = frozenset({'batch_stats', 'picker_events', 'picks', 'reorder_queue', 'site_receiving', 'task_stats', 'work_events'})
+
+
+def _insert_sql(table: str) -> str:
+    """The INSERT for `table`, generated from its declared write surface.
+
+    The column list and the placeholder count come from one tuple, so they cannot disagree --
+    the misalignment a hand-kept pair invites shifts every value after the added column by
+    one, and SQLite accepts it whenever the types happen to line up.
+    """
+    cols = WRITE_SURFACES[table]
+    verb = 'INSERT INTO' if table in _PLAIN_INSERT else 'INSERT OR REPLACE INTO'
+    return (f'{verb} {table} (' + ','.join(cols) + ') '
+            + 'VALUES (' + ','.join('?' * len(cols)) + ')')
+
+
+#: Generated once at import, not re-joined per call.
+_INSERT_SQL: dict[str, str] = {t: _insert_sql(t) for t in WRITE_SURFACES}
+
+#: table -> the READ surface its loader selects from, where the table has one. A column
+#: WRITTEN but not readable is read back as its Python default forever, on every run including
+#: the ones holding real values.
+#:
+#: NOT every table has one, and the missing ones are missing for a reason rather than by
+#: omission: `picks` is only ever read in aggregate (`SELECT sku, COUNT(*), SUM(quantity)`)
+#: and through the timeline view, so there is no full-row surface to compare against;
+#: `bin_keyframe`, `sku_scores`, `bin_placement`, `bin_eviction`, `put_queue_state`,
+#: `reorder_queue`, `aisle_metrics` and `site_receiving` are read by `SELECT *` or by their
+#: own narrow queries. Adding a row here that is not a real full-row select list would turn
+#: this check into a source of false refusals, which is worse than no check.
+_READ_SURFACES: dict[str, tuple[str, ...]] = {
+    'batch_stats':    _BATCH_COLS,
+    'task_stats':     _TASK_COLS,
+    'picker_events':  _EVENT_COLS,
+    'carryover':      ('run_id', *_CARRYOVER_COLS),
+    'yard_trailers':  ('run_id', *_YARD_TRAILER_COLS),
+    'yard_drains':    ('run_id', *_YARD_DRAIN_COLS),
+    'free_index':     ('run_id', *_FREE_INDEX_COLS),
+    'shift_days':     ('run_id', *_SHIFT_DAY_COLS),
+    'work_events':    ('run_id', *_WORK_EVENT_COLS),
+}
+
+#: Columns a writer sets that no full-row reader asks for BY DESIGN. Named rather than
+#: tolerated by a loose rule: `is_outlier` is stamped by the outlier pass and read through its
+#: own path, and `run_id` is a WHERE parameter rather than an output column on some queries.
+_WRITE_ONLY_BY_DESIGN = frozenset({'is_outlier'})
+
+_unreadable = {
+    t: sorted(set(WRITE_SURFACES[t]) - set(read) - _WRITE_ONLY_BY_DESIGN)
+    for t, read in _READ_SURFACES.items()
+    if set(WRITE_SURFACES[t]) - set(read) - _WRITE_ONLY_BY_DESIGN
+}
+if _unreadable:
+    raise RuntimeError(
+        f'these columns are WRITTEN and no reader can ask for them: {_unreadable}. They read '
+        f'back as their Python default on every run, including runs that recorded a real '
+        f'value -- the schema id will not move, the insert will not fail, and the loader will '
+        f'not fail, it will simply never ask. Add them to the table\'s read surface (with the '
+        f'pre-column TRUE value as the optional fill) or stop writing them.')
+
+
 def _insert_work_events(con: sqlite3.Connection, run_id: int, rows: list) -> None:
     con.executemany(
-        'INSERT INTO work_events (run_id,' + ','.join(_WORK_EVENT_COLS) + ') '
-        'VALUES (?' + ',?' * len(_WORK_EVENT_COLS) + ')',
+        _INSERT_SQL['work_events'],
         [(run_id, *r) for r in rows])
-
-
-def save_work_events(path: str, run_id: int, rows: list) -> None:
-    """Append merged-stream rows.  Each row is `_WORK_EVENT_COLS` in order."""
-    if not rows:
-        return
-    con = _open_db(path)
-    try:
-        _insert_work_events(con, run_id, rows)
-        con.commit()
-    finally:
-        con.close()
-
-
-def save_picker_events(path: str, run_id: int, records: list) -> None:
-    con = _open_db(path)
-    try:
-        _insert_picker_events(con, run_id, records)
-        con.commit()
-    finally:
-        con.close()
 
 
 def _insert_picks(con: sqlite3.Connection, run_id: int, records: list) -> None:
     con.executemany(
-        'INSERT INTO picks '
-        '(run_id,batch_id,picker_id,sim_time,aisle_id,bayX,bayY,sku,quantity) '
-        'VALUES (?,?,?,?,?,?,?,?,?)',
+        _INSERT_SQL['picks'],
         [
             (run_id, r.batch_id, r.picker_id, r.sim_time,
              r.aisle_id, r.bayX, r.bayY, r.sku, r.quantity)
             for r in records
         ],
     )
-
-
-def save_picks(path: str, run_id: int, records: list) -> None:
-    """Persist individual pick events extracted from the picker event stream."""
-    con = _open_db(path)
-    try:
-        _insert_picks(con, run_id, records)
-        con.commit()
-    finally:
-        con.close()
 
 
 def load_picker_events(path: str, run_id: int, batch_id: int | None = None) -> list:
@@ -2662,30 +3037,13 @@ def load_bin_inventory(
 
 # ── AisleMetrics DB ───────────────────────────────────────────────────────────
 
-def save_aisle_metrics(path: str, run_id: int, records: list) -> None:
-    """Persist per-aisle trip-cost equation state snapshots.
-
-    Captured once per batch after check_reorders() — reflects the warehouse
-    layout as it evolves under the assignment function.  Strategy A rows carry
-    zeros because affinity state is not maintained for uniform placement.
-    """
-    con = _open_db(path)
-    try:
-        _insert_aisle_metrics(con, run_id, records)
-        con.commit()
-    finally:
-        con.close()
-
 
 def _insert_aisle_metrics(con: sqlite3.Connection, run_id: int, records: list) -> None:
     con.executemany(
-        'INSERT OR REPLACE INTO aisle_metrics '
-        '(run_id,batch_id,aisle_id,n_skus,n_bins,demand_sum,lift_sum,pick_load_sum) '
-        'VALUES (?,?,?,?,?,?,?,?)',
+        _INSERT_SQL['aisle_metrics'],
         [
             (run_id, r.batch_id, r.aisle_id,
-             r.n_skus, r.n_bins, r.demand_sum, r.lift_sum,
-             getattr(r, 'pick_load_sum', 0.0))
+             r.n_skus, r.n_bins, r.demand_sum)
             for r in records
         ],
     )
@@ -2732,9 +3090,8 @@ def load_aisle_metrics(
                 n_skus        = row['n_skus'],
                 n_bins        = row['n_bins'],
                 demand_sum    = row['demand_sum'],
-                lift_sum      = row['lift_sum'],
-                pick_load_sum = (row['pick_load_sum']
-                                 if 'pick_load_sum' in row.keys() else 0.0),
+                # An ARCHIVED file still carries `pick_load_sum`; `SELECT *` reads it and
+                # nothing asks for it, which is the whole point of dropping it.
             )
             for row in rows
         ]
@@ -2784,46 +3141,18 @@ class BinEvictionRecord:
     qty:      int
 
 
-def save_bin_placements(path: str, run_id: int, records: list) -> None:
-    """Persist PLACE events — the term the record was missing."""
-    if not records:
-        return
-    con = _open_db(path)
-    try:
-        _insert_bin_placements(con, run_id, records)
-        con.commit()
-    finally:
-        con.close()
-
-
 def _insert_bin_placements(con: sqlite3.Connection, run_id: int, records: list) -> None:
     con.executemany(
-        'INSERT OR REPLACE INTO bin_placement '
-        '(run_id, batch_id, seq, aisle_id, bayX, bayY, sku, qty, cause, bin_state, '
-        ' unit_size, bin_size, score, score_rank, policy) '
-        'VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
+        _INSERT_SQL['bin_placement'],
         [(run_id, r.batch_id, r.seq, r.aisle_id, r.bayX, r.bayY, r.sku, r.qty, r.cause,
           getattr(r, 'bin_state', 'empty'), getattr(r, 'unit_size', None),
           getattr(r, 'bin_size', None), r.score, r.score_rank, r.policy)
          for r in records])
 
 
-def save_bin_evictions(path: str, run_id: int, records: list) -> None:
-    """Persist EVICT events.  Zero rows on a `norsl` arm, which is every shipped arm today."""
-    if not records:
-        return
-    con = _open_db(path)
-    try:
-        _insert_bin_evictions(con, run_id, records)
-        con.commit()
-    finally:
-        con.close()
-
-
 def _insert_bin_evictions(con: sqlite3.Connection, run_id: int, records: list) -> None:
     con.executemany(
-        'INSERT OR REPLACE INTO bin_eviction '
-        '(run_id, batch_id, seq, aisle_id, bayX, bayY, sku, qty) VALUES (?,?,?,?,?,?,?,?)',
+        _INSERT_SQL['bin_eviction'],
         [(run_id, r.batch_id, r.seq, r.aisle_id, r.bayX, r.bayY, r.sku, r.qty)
          for r in records])
 
@@ -2838,8 +3167,7 @@ def _insert_yard_trailers(con: sqlite3.Connection, run_id: int, records: list) -
     collision.
     """
     con.executemany(
-        'INSERT OR REPLACE INTO yard_trailers '
-        '(run_id, seq, arrived_s, staged_s, emptied_s, status) VALUES (?,?,?,?,?,?)',
+        _INSERT_SQL['yard_trailers'],
         [(run_id, seq, arrived, staged, emptied, status)
          for seq, arrived, staged, emptied, status in records])
 
@@ -2847,9 +3175,7 @@ def _insert_yard_trailers(con: sqlite3.Connection, run_id: int, records: list) -
 def _insert_yard_drains(con: sqlite3.Connection, run_id: int, records: list) -> None:
     """`(batch, yard_start, free_doors_start, yard_end, staged_remainder_end)` tuples."""
     con.executemany(
-        'INSERT OR REPLACE INTO yard_drains '
-        '(run_id, batch, yard_start, free_doors_start, yard_end, staged_remainder_end) '
-        'VALUES (?,?,?,?,?,?)',
+        _INSERT_SQL['yard_drains'],
         [(run_id, batch, ys, fd, ye, sr)
          for batch, ys, fd, ye, sr in records])
 
@@ -2867,9 +3193,7 @@ def _insert_site_receiving(con: sqlite3.Connection, run_id: int, records: list) 
     table that raises is the fix that memory records.
     """
     con.executemany(
-        'INSERT INTO site_receiving '
-        '(run_id, batch, recv_depth, recv_unloaded, recv_cut, recv_seconds) '
-        'VALUES (?,?,?,?,?,?)',
+        _INSERT_SQL['site_receiving'],
         [(run_id, int(batch), int(depth), int(unloaded), int(cut), float(seconds))
          for batch, depth, unloaded, cut, seconds in records])
 
@@ -2880,174 +3204,17 @@ def _insert_shift_days(con: sqlite3.Connection, run_id: int, records: list) -> N
     close-out row, one per working day.  `standing_carry` is the labour and supply halves
     summed; the halves are what the drained verdict and the missed-share report read."""
     con.executemany(
-        'INSERT OR REPLACE INTO shift_days '
-        '(run_id, day, cap_end, end_s, drained, standing, standing_put, standing_dock, '
-        'standing_carry, standing_carry_labour, standing_carry_supply, last_finish) '
-        'VALUES (?,?,?,?,?,?,?,?,?,?,?,?)',
+        _INSERT_SQL['shift_days'],
         [(run_id, int(day), float(cap), float(end), int(bool(dr)), int(st), int(sp), int(sd),
           int(sc), int(scl), int(scs), float(lf))
          for day, cap, end, dr, st, sp, sd, sc, scl, scs, lf in records])
-
-
-def save_shift_days(path: str, run_id: int, records: list) -> None:
-    """Write shift close-out rows on their own connection -- the FINAL DAY's writer.
-
-    The close-out fires at the first batch of the NEXT day, so the last day of a run never
-    closes inside the loop; the runner closes it after the loop and writes it here, OUTSIDE
-    the checkpoint tail, for the same reason `save_yard_trailers` is separate: that tail only
-    fires when a batch window is unflushed, which it is not when the batch count divides
-    evenly by the checkpoint interval (memory `run-end-writers-miss-the-final-flush`).
-    """
-    if not records:
-        return
-    con = _open_db(path)
-    try:
-        _insert_shift_days(con, run_id, records)
-        con.commit()
-    finally:
-        con.close()
-
-
-def save_yard_trailers(path: str, run_id: int, records: list) -> None:
-    """Write trailer stamps on their own connection — the RUN-END flush's writer.
-
-    Separate from `save_checkpoint_bundle` because the censored tail is not a checkpoint
-    product: the bundle only fires when a batch window is unflushed, and a run whose batch
-    count divides evenly by its checkpoint interval has no such window. The trailers still
-    standing then are exactly the rows an adversarial ordering concentrates its overage in,
-    so they cannot ride a conditional.
-    """
-    if not records:
-        return
-    con = _open_db(path)
-    try:
-        _insert_yard_trailers(con, run_id, records)
-        con.commit()
-    finally:
-        con.close()
-
-
-def save_site_inbound(path: str, run_id: int, *, yard_trailers: list,
-                      yard_drains: list, site_receiving: list | None = None) -> None:
-    """Write a COUPLED unit's site-scoped inbound rows on one connection, one commit.
-
-    The third output of a coupled work unit (the run tree's `site_inbound_db`,
-    ADR-0005): trailer- and door-denominated rows belong to neither channel, because a
-    trailer's load is mixed by construction and a door is occupied by the trailer rather
-    than by either channel's share of it.
-
-    A SITE DB IS A SIM DB carrying only these two tables, which is why this takes the same
-    `(path, run_id)` every other writer here takes and inserts through the same two
-    helpers.  That is what lets the analysis brokers bind it with no new loader: they key
-    on `db_path` and `run_id` and nothing else, so a site scope is a different thing for
-    those keys to point AT rather than a second implementation of every frame.
-
-    `site_receiving` is the dock's OWN per-site-day totals (site-dock 15 section 7): the
-    third site-scoped table, and the one that gives `receiving_report.reconcile_pair` the
-    site half of its closure.  Keyword-OPTIONAL so a caller that predates it writes no rows
-    — and it is exactly the shape this function's own docstring warns about, so
-    `Tests/unit/test_site_receiving_totals.py` reads the FILE back rather than the
-    argument.
-
-    Separate from `save_checkpoint_bundle` rather than a call to it with eleven empty
-    lists: a bundle argument that is accepted and never inserted is that function's
-    characteristic failure, and eleven of them would be eleven chances at it.
-    """
-    if not yard_trailers and not yard_drains and not site_receiving:
-        return
-    con = _open_db(path)
-    try:
-        if yard_trailers:
-            _insert_yard_trailers(con, run_id, yard_trailers)
-        if yard_drains:
-            _insert_yard_drains(con, run_id, yard_drains)
-        if site_receiving:
-            _insert_site_receiving(con, run_id, site_receiving)
-        con.commit()
-    finally:
-        con.close()
-
-
-def save_checkpoint_bundle(
-    path           : str,
-    run_id         : int,
-    *,
-    batch_stats    : list,
-    task_stats     : list,
-    picker_events  : list,
-    picks          : list,
-    bin_placements : list,
-    bin_evictions  : list,
-    aisle_metrics  : list,
-    reorder_queue  : list,
-    work_events    : list | None = None,
-    put_queue_state: list | None = None,
-    carryover      : list | None = None,
-    yard_trailers  : list | None = None,
-    yard_drains    : list | None = None,
-    shift_days     : list | None = None,
-    free_index     : list | None = None,
-) -> None:
-    """All per-checkpoint writers on ONE connection with ONE commit.
-
-    `work_events`, `put_queue_state`, `carryover`, the two `yard_*` lists, `shift_days` and
-    `free_index` are keyword-OPTIONAL, so a caller that predates them -- a test, a
-    Diagnostics harness -- is unchanged and writes no rows.
-
-    A bundle argument that is accepted and never inserted is this function's characteristic
-    failure: `work_events` was one for a while, and the reconciliation that was supposed to
-    catch it passed over 68 databases holding zero rows. Every new argument here needs a
-    test that reads the FILE back.
-
-    strategy_runner's checkpoint flush used to call the eight `save_*` writers back to
-    back, each paying its own open + commit + close against a ~1 GB WAL DB — measured
-    at 40k as ~2s of CPU inside ~8.7s of t_save, the rest drive latency multiplied by
-    the per-writer connection churn (and the maker of the synchronized 18-worker save
-    storm early in a run).  This bundles them: the INSERT bodies are the writers' own
-    (shared `_insert_*` helpers), executed in exactly the historical call order, so
-    every table receives identical rows in identical order — per-table rowids and the
-    run digest are unchanged.  The three writers that early-return on empty keep that
-    skip here (parity; the tables all pre-exist from init_run_db either way).
-    """
-    con = _open_db(path)
-    try:
-        _insert_batch_stats(con, run_id, batch_stats)
-        _insert_task_stats(con, run_id, task_stats)
-        _insert_picker_events(con, run_id, picker_events)
-        _insert_picks(con, run_id, picks)
-        if bin_placements:
-            _insert_bin_placements(con, run_id, bin_placements)
-        if bin_evictions:
-            _insert_bin_evictions(con, run_id, bin_evictions)
-        _insert_aisle_metrics(con, run_id, aisle_metrics)
-        if work_events:
-            _insert_work_events(con, run_id, work_events)
-        if reorder_queue:
-            _insert_reorder_queue(con, run_id, reorder_queue)
-        if put_queue_state:
-            _insert_put_queue_state(con, run_id, put_queue_state)
-        if carryover:
-            _insert_carryover(con, run_id, carryover)
-        if yard_trailers:
-            _insert_yard_trailers(con, run_id, yard_trailers)
-        if yard_drains:
-            _insert_yard_drains(con, run_id, yard_drains)
-        if shift_days:
-            _insert_shift_days(con, run_id, shift_days)
-        if free_index:
-            _insert_free_index(con, run_id, free_index)
-        con.commit()
-    finally:
-        con.close()
 
 
 def _insert_free_index(con: sqlite3.Connection, run_id: int, records: list) -> None:
     """`(batch_id, handling, category, size, unit, free)` tuples -- the runner's
     `(i, *BinKey, free)` off `free_bin_depth_by_bucket`."""
     con.executemany(
-        'INSERT OR REPLACE INTO free_index '
-        '(run_id, batch_id, handling, category, size, unit, free) '
-        'VALUES (?,?,?,?,?,?,?)',
+        _INSERT_SQL['free_index'],
         [(run_id, b, h, c, s, u, n) for b, h, c, s, u, n in records])
 
 

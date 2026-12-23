@@ -4,12 +4,25 @@ Label: wayfinder:map
 
 ## Destination
 
+**REACHED 2026-09-13.** All 35 tickets are resolved and every deliverable below is committed on
+`develop`; the two live fog remnants were beyond this destination and moved to Out of scope as
+the successor effort's starting signposts. This map is closed.
+
 Inbound optimization landed on `develop`: heterogeneous seeded leads, a standing yard whose
 finite doors bind, the split yard-/dock-priority seams filled by space-aware policy arms
 (myopic + standing-demand forecasting) under the yard-overage fee proxy, a behavior-neutral
 caching contract at declared freeze points — all flag-off byte-identical — and the phased funnel
 (inbound-off top-k selection → top-k × inbound policies) decided and ready, so the campaign
 "does space-aware inbound beat FIFO, and at what fee cost" can run.
+
+**"Can run" is the destination, and it is met literally.** Phase 1 has run, its ranking is
+selected, the gain evaluator serves every family that ranking names, and
+`get_spec('inbound_policies')` builds rather than refuses — so the campaign is launchable with
+no edit and no decision in front of it. RUNNING it and PUBLISHING it are execution past this
+boundary: they decide nothing, they are a ~9 h / ~164 GiB campaign (restated 2026-09-14 by
+inbound-performance 16: ~13 h at 4 workers, ~9 h at 6) plus a publish loop, and
+scoping them in would have redrawn the destination rather than walked to it. They are the
+successor effort's first act (see Out of scope), and closing here is the 2026-09-13 call.
 
 ## Notes
 
@@ -459,100 +472,253 @@ caching contract at declared freeze points — all flag-off byte-identical — a
   only because the failing gate is not the regime the campaign runs. Successor:
   [Re-run the gate and fix the fee threshold](issues/29-rerun-the-gate-and-fix-the-threshold.md).
 
+- [Re-run the gate and fix the fee threshold](issues/29-rerun-the-gate-and-fix-the-threshold.md):
+  **the gate PASSES on both criteria and `PHASE2_THRESHOLD_DAYS` is committed at 0.40 — but 26's
+  sweep was read in SITE days while the knob is consumed in CALENDAR days, a factor of exactly
+  3.** Committing 26's ~1.3 d knee would have left the fee axis identically zero, the same
+  vacuity 3.0 had and reported as `0.00` rather than as an error. Proven three ways: raw seconds
+  (26's max span 52,902.9 s is 0.612 d at 86,400 and 1.837 d at 28,800 — 26's recorded figure to
+  three decimals), whole-table correspondence (26's grid reproduces exactly with every threshold
+  ×3), and both consumers agreeing on 86,400 (`frames._ydf` via `units.SECONDS_PER_DAY`, a
+  calendar day by declaration; the urgency gate at `Inbound/gain.py:146`). The knee's LOCATION
+  was right — 1.3 site days *is* 0.433 calendar days — only its label was wrong; the defect
+  recurred because the sweep was taken by hand rather than through `_ydf`, which is precisely
+  what `units.py` exists to prevent. No run was launched: `comparison_20260912_134002` already
+  was the gate run. Supply in band on both leaves at a fifth of tolerance (12 arms, 0 failed).
+  **The busier-yard prediction is half right and the other half matters:** trailers rose +5.4%
+  as predicted, but the yard got EASIER — binding cuts 11-12/20 → 8-9/20, contention 4-8 → 3-7
+  of 20, detention p50 0.389 → 0.365 d — because the derived crew grew 22 → 23 on the v3 line
+  count and outpaced the arrivals. It still binds on 8-9 of 20 drains so the criterion passes,
+  but with less headroom: one step from a yard that does not bind. `recv_depth` max 0 throughout.
+  The knee is stable across regimes (26's run bends one notch right at 0.42 d), the H grid is
+  un-degenerated to 0.10/0.20/0.40 d, and the "fulfillment-calibrated compromise" caveat is
+  retired — one dock has one detention distribution. **Phase 1 is launchable.**
+
+- [Re-size the funnel in site days](issues/24-resize-the-funnel-in-site-days.md): **phase 2 fits
+  on one drive — 120 work units and ~169 GiB against the old 480 and 1.1 TB, 37.8 h of
+  unit-seconds; phase 1 is 68 units, 12–17 h, ~47 GiB — and one build in the way was a DEFECT
+  FIX, not tidiness.** Measured off the passing gate run (`comparison_20260912_134002`, the
+  campaign's own regime): per-pair setup 3,633 s once, a coupled unit 1,134 s mean for BOTH
+  leaves at 28.3 s per site day, peak RSS 3.2–4.1 GiB, ~1.4 GiB of disk. A coupled unit runs two
+  leaves in the wall and at LESS RAM than one old leaf built (one warehouse for the site, not one
+  per channel), and the old counts assumed two inventory pairs where the era's reference
+  catalogue is one — those two together are the 4x and the 6x. **The phase-2 figure is a FLOOR:**
+  the gate priced nothing (`yard_policy='fifo'`, one cell), so the eight gain cells' multiplier
+  and the per-cell reshape are both unmeasured — graduated as
+  [Measure what a gain cell actually costs](issues/31-measure-what-a-gain-cell-costs.md), which
+  must land before phase 2 but not before phase 1. **The defect: phase 2 named its arrival regime
+  only on its inbound AXIS, and a multi-cell run freezes its inventory before any cell starts.**
+  Since department-calibration decision 11 that freeze reads the trailer's lead law and solves the
+  line floor at it — so phase 2 would have frozen a warehouse stocked for transit 0 and run nine
+  inbound-on cells against it, logging `0.000` that nothing compares with the cells'. The regime
+  is now `INBOUND_ARRIVAL_REGIME`, declared once and carried at RUN level by all three campaign
+  specs, which also makes `inb_off` a better control (same warehouse, same stock, no yard). The
+  window is declared once too (`CAMPAIGN_DEPTH_DAYS` / `CAMPAIGN_WINDOW_DAYS`, site days, on
+  `run_defaults` and behind `equilibrium_report --window campaign`), so the two phases cannot be
+  typed to different depths — which matters because the staffing derivation reads the sampled
+  SCRIPT. **Phase 1 now runs the arrival regime ON and stays UNCOUPLED** (`PHASE1_RUN_DEFAULTS`):
+  the 2026-09-10 instruction to take `PILOT_RUN_DEFAULTS` could not be followed literally once 26
+  put coupling in it, and phase 1 may not couple — `run_restock_selection.select` refuses a
+  coupled root. **The calibration pin's rationale changed and got stronger:** there is no
+  calibration record to go stale any more, but the funnel puts a legal BUILD between the phases by
+  design, so a moved derivation leaves phase 2 executing phase 1's ranking against a different
+  site. Two refusals — `validate_spec` for the shape, `workunits._check_campaign_pin` per pair for
+  the match, over a rounded projection so a reporting change cannot refuse a campaign. The
+  `inb_off` anchor's role is recorded on the ticket: the inbound-off pole INSIDE the coupled
+  model, never a cross-phase check — and nothing in the campaign is one any more.
+
+- [Pin the day divisor to one declaration](issues/30-pin-the-day-divisor.md): **HOISTED --
+  `SECONDS_PER_DAY` is declared once, in `Warehouse/kernel/timeline.py`, beside the SITE day
+  it is three times longer than; `units.py` re-exports it, `Inbound/gain.py` and the gate's
+  own test import it.** The pin-test alternative was rejected on the ticket's reasoning, not
+  its cost: it catches drift and does nothing about the INVISIBILITY that produced 29's
+  defect, since neither file named the other. The kernel was already the right home -- it
+  owned `TIME_UNIT`, `SECONDS_PER_HOUR` and, decisively, the OTHER day; only the VALUE moved,
+  the CHOICE of which day a detention accrues in stays in `units.py` with its rationale. It is
+  also the ONLY seam available: `{forbid: [inbound, evaluations]}` is correct and permanent.
+  `settings.py`'s "one knob, two readers ... can never disagree about overdue" is now a test
+  (section 4b) that hands the same span to BOTH readers through their real entry points
+  rather than restating either predicate. **Two findings.** (i) The readers SPLIT the boundary
+  instant -- the gate is `>=`, the fee is `> threshold` -- which is deliberately not fixed
+  (changing the gate moves arm behaviour) and unreachable anyway, because the two never
+  measure the same span at all: `frozen_at - arrived` at a drain versus `emptied - arrived`
+  entire. Only the CONVERSION can agree; that asymmetry is now pinned rather than rediscovered.
+  (ii) The span set must sit inside the 3x band or the test is VACUOUS -- 0.5 days is not
+  sensitive to a site/calendar drift (0.5 x 3 is still under a 2.0 threshold) -- so the
+  sabotage test asserts 1.0 and 1.5 specifically flip. The hours ratchet gained a twin for the
+  day, and the gap it exposed matters: **the hours ratchet never scanned `Inbound/`**, the
+  module the gate lives in, which is a structural reason the divisor drifted there. Strict
+  no-op proven bit-exact (`24.0 * 3600.0` and `86400.0` both pack `40f5180000000000`) with
+  `is`-identity across all three modules; unit 2393 and yard/receiving e2e 14 green, every
+  other tier at its stashed baseline. No schema event. Owed: the derived arch layer, as at
+  09/13/15/21/28.
+
+- [Measure what a gain cell actually costs](issues/31-measure-what-a-gain-cell-costs.md):
+  **the probe could not price the cell it was sent to price -- `fsight_wall` cannot run AT ALL
+  under the coupled model, and neither can `fsight_w5`, so 2 of phase 2's 10 declared cells are
+  DEAD rather than expensive.** `Inbound/site_space.py` refuses to compose two futuresight
+  windows (deliberately, with the lift rule written beside it and a unit test pinning it), and
+  every phase-2 cell couples; measured on a probe run, all four coupled units of the
+  `fsight_wall` cell failed identically, and a direct call to `compose_site_view` proves the
+  refusal keys on the window's PRESENCE, not its width. Nothing was wrong in `site_space.py`:
+  the gap is that **nothing checks the campaign's declared axis against the coupled model's
+  refusals** -- successors [Decide the futuresight family's
+  place](issues/32-decide-the-futuresight-familys-place.md) (build the zip or drop the family)
+  and [Gate the campaign axis on the coupled
+  model](issues/33-gate-the-campaign-axis-on-the-coupled-model.md). With the family out, both
+  unmeasured costs land at the CHEAP end of 24's brackets, from a three-cell probe
+  (`fifo` control + `gmyopic` + `gforecast`, the gate's own `fifo`/`tmin` arms, 12 coupled
+  units, 0 failures): **a gain cell is 1.6-1.9x an unpriced one** (arm-dependent, 1.45-2.20
+  across two adapters -- size on the upper end), **a reshape is 221 s** against 24's 1.0-10.1 h
+  bracket for ten of them, and the freeze is 975 s, so the campaign's whole fixed cost is
+  **0.76 h**. Pricing costs TIME, NOT MEMORY -- peak RSS is identical to three digits across
+  all three cells, the ARM sets it and the policy does not touch it -- and disk holds at
+  1.37 GiB per coupled unit. **The third cell was the control, and section 5 is why it had to
+  be in-run: the gate run's absolutes are NOT reproducible.** The probe's freeze does
+  bit-for-bit identical work (same line floors, same units fielded, same fragmentation) in
+  966 s against the gate's 3,261 s, uniformly ~3.4x faster at every stage, with no worker pool
+  anywhere in it to explain the gap. So 24's 1,134 s per unit and 3,633 s setup are numbers
+  from a different clock and cannot be multiplied by this ticket's ratio; the RATIO is the only
+  machine-independent thing here. Phase 2 restated on the probe's own clock: **8 runnable
+  cells, 96 units, 23.8-27.0 h of unit-seconds, ~132 GiB, about 7 h wall at 4 workers.**
+
+- [Decide the futuresight family's place](issues/32-decide-the-futuresight-familys-place.md):
+  **BUILD the zip -- phase 2 stays at TEN cells -- and the family is NOT what this map has been
+  calling it.** The build is small and its shape was already written down: both leaves' windows
+  share a batch index by three existing checks, the union is DISJOINT (a SKU is single-regime),
+  so the zip is a strict no-op against per-leaf pricing -- which is also 06's Tier-1 equivalence
+  test, nearly free to write, and why `_window_rates` needs no change. "Assert or trust" was
+  never open: the composer already raises on collision for `predicted` and `emptied_at` under
+  the same argument. Two edits, not one (the refusal, and `window=None` hard-coded in the
+  composed return). The unexercised-path objection the refusal was written for dissolves the
+  moment an arm reaches it. **The correction that outlives the build: futuresight is a
+  CLAIRVOYANCE REFERENCE, not an upper bound.** It replaces the demand rate inside an UNCHANGED
+  greedy, so w=inf prices each unit's future picks exactly while the ordering stays a heuristic
+  -- it bounds PRICING ACCURACY, never achievable gain, and it may legitimately finish BEHIND a
+  lawful arm. So the campaign publishes "perfect demand knowledge buys X% over standing demand",
+  symmetrically for X negative, and is BARRED from "the lawful arm is at the ceiling"; X <= 0 is
+  a finding (the binding constraint is the ordering heuristic, not the estimate), and 10's
+  expect-modest-separation flag rides onto the page rather than staying in the ticket. Both cells
+  stay out of the recommendable set whatever X is. `CONTEXT.md` sharpened accordingly. The
+  `_window_rates` memo is **probe-gated, not folded in** -- it is five lines plus 06's caching
+  contract, the cost has never been measured, and 31 declined the identical trade on the batch
+  script -- so 34 runs ONE `fsight_w5` unit against 31's `gforecast` pole (1,236 s, probe clock)
+  and either records "not worth a build" or graduates the memo with a number attached. Phase 2
+  at ten cells: **120 coupled units, 30.8-35.3 h of unit-seconds, ~164 GiB, ~8.6-9.7 h at 4
+  workers plus 0.88 h fixed** -- +3 h and +32 GiB over dropping the family, and neither binds.
+
+- [Gate the campaign axis on what a coupled run can do](issues/33-gate-the-campaign-axis-on-the-coupled-model.md):
+  **both a spec-time refusal and a test, and the general predicate is "does this cell's policy
+  need a `SpaceView` structure a composed view does not carry"** -- asked against what the
+  composer COMPOSES, never against what it refuses, which is what keeps it alive after 34
+  empties the refusal set. Two declarations, one join: `POLICY_VIEW_NEEDS` (what each yard/dock
+  entry reads, registered beside the entry) and `COMPOSED_VIEW_FIELDS` /
+  `UNCOMPOSED_VIEW_FIELDS` (an EXHAUSTIVE partition of `SpaceView.__slots__`, so a new field
+  must be classified rather than defaulted), met by `site_space.uncomposable_policies` and read
+  by `validate_spec`. The refusal is the half that would actually have caught 31 -- that probe
+  ran a throwaway spec no committed test could see -- and the test is the half that costs a
+  launch nothing; the gate is conditional on COUPLING, because a one-leaf composition is the
+  view by identity. Three things make the test survive 34: the subtraction, the exhaustive
+  partition, and **a composed field must SURVIVE a composition, not merely be allowed into one**
+  (refusal and silent drop are the same defect arriving two ways). `_KNOWN_DEAD =
+  {fsight_w5, fsight_wall}` is pinned, so emptying it is the visible half of 34. And the third
+  sub-question is answered NO: `_rule_pairs` checked `rule_pairs` against the rule universe and
+  never against `FAITHFUL_GAIN_FAMILIES`, so a hand-copied ranking carrying a family that still
+  needs 20's extension would have died at the first drain of every gain cell -- now refused in
+  the same place.
+
+- [Build the coupled futuresight window zip](issues/34-build-the-futuresight-window-zip.md):
+  **BUILT -- both futuresight cells are alive, phase 2 can launch in ANY form for the first
+  time, and the probe's verdict inverts the worry: `fsight_w5` runs at 0.91x the `gforecast`
+  pole, so the `_window_rates` memo is NEVER built.** 33's three edits were the right three and
+  its warning was accurate (the hard-coded `window=None` in the composed return is the one that
+  hides). `UNCOMPOSED_VIEW_FIELDS` is KEPT at empty, because deleting it deletes the partition
+  that makes the next field a decision rather than a default. Three refusals ride the zip, and
+  the one 32 did not name has the teeth: a window on ONE leaf only is refused, since a half-fed
+  site would run `futuresight` as `gain_forecast` on the other channel under its own name.
+  **The finding that outlives the build: the by-index rule is a SHAPE contract, not a pricing
+  one** -- concatenating prices IDENTICALLY, measured by sabotage, because `_window_rates`
+  flattens before aggregating. It earns its place on depth (w, not 2w) and on the timed-lookahead
+  family still in the fog; pinned with that reasoning written on it, because a reader who finds
+  the invariance alone will otherwise conclude the rule was decoration. 06's Tier-1 pair is
+  written TWO-SIDED (the defect it prevents is one leaf's half being dropped, visible in only one
+  direction from one side), and the refusal's own test went vacuous on the empty declaration -- a
+  visible pytest SKIP -- so a monkeypatched re-classification keeps the composer's generic loop
+  provably live. The glossary correction was FIVE sites, not the three the ticket named, and none
+  of them were the two files it named. **The probe also refines 31 section 5:** the `gforecast`
+  control reproduced 31's published pole to 0.6% while the FREEZE in the same run ran 25% slower
+  (1,208 s vs 966 s), so pooled per-unit walls transfer between runs and serial setup does not --
+  which is why 0.91x holds both within-run and cross-run. RSS identical to 1 MiB across the cells
+  (31's "time, not memory" extends to the window feed itself); disk 1.375 GiB/unit. **Still
+  unmeasured: `fsight_wall`** -- the mechanism that made w=5 cheap (SKUs missing from a short
+  window price put-only) is exactly what an 'all' window removes, so phase 2's sizing stays a
+  lower bound for that one cell. Found on the way: the one-pair reference view's junction was
+  DEAD, which would have failed PHASE 1's own launch command identically; repaired.
+
+- [Extend the gain bundles](issues/20-extend-the-gain-bundles.md): **DONE -- the evaluator
+  serves `rank_minlabor` / `rank_labor` / `rank_cartlabor`, 08's cap of three exactly
+  consumed, so all six phase-2 rule pairs build and the copy is the only edit left.** The
+  extension was not a fourth branch in a dispatch chain: these families are pool-shaped like
+  `rank_popularity`, so their FIDELITY story is 14's, but their `take` commits to live aisle
+  bookkeeping beyond the three dicts the older families touch -- `_aisle_pick_load_sum`
+  (rank_labor), `+ _aisle_vol_sum` (cartlabor), `_aisle_member_pos` (minlabor). The old seam
+  carried three NAMED dicts, so three more families meant six slots and an eight-argument
+  factory five of eight families ignore. **It was widened by one concept instead:
+  `GainBundle.aisle_state` (`{manager attribute: the LIVE dict}`) with
+  `pool_factory(candidates, state, wp)`, and `Inbound.gain.AISLE_COPIERS` stating the purity
+  rule once per DICT rather than once per arm** -- because what "a copy" is belongs to the
+  dict, not to the arm reading it. Both refusals are loud and at worker startup: a name with
+  no copier, and `aisle_state` on an adapter that opens no pool. The third shape is why the
+  table earns its place: `_aisle_member_pos` is a dict of dicts of LISTS, so `dict(d)` over it
+  shares the inner lists and the virtual placement appends a column position to the REAL
+  warehouse -- no error, no symptom, every later placement priced against a warehouse that
+  never happened. **Two production keywords were added, both inert at `None` and byte-identical
+  unused**, because `_make_pool` rebuilds the policy per virtual placement and `plan_order` is
+  O(yard^2) of those per drain: `total_freq` (whose builder docstring already forbade moving
+  the sum into the pool, and a per-open O(catalogue) sum would have done exactly that) and the
+  travel-balanced `geo_memos`. `rank_minlabor` needed neither. **The tests are
+  mutation-checked, and the check paid**: five deliberate defects, all five caught -- but the
+  FIRST fixture missed `beta` dropped from minlabor, because at this cost scale an affinity
+  reward of ~2 never flips an argmin, so the equivalence was an agreement about a pure
+  minimiser. The lifts are large on purpose now. Recorded on the way: **`beta` is inert for
+  the travel-balanced family** (`build_ranked_labor_fn` accepts it and never passes it on --
+  production behaviour, mirrored exactly, and noted because the signature invites the opposite
+  assumption).
+
+- [Copy the chosen rule pairs into phase 2](issues/35-copy-the-chosen-pairs-into-phase-two.md):
+  **DONE -- phase 1's two hand-off values are committed and the campaign spec BUILDS, which is
+  the last edit between this map and the phase-2 launch.** `PHASE2_PAIRS` and
+  `PHASE2_STAFFING_PIN` carry `restock_selection.json`'s `rule_pairs.chosen` and `staffing.pin`,
+  read off the artifact by script rather than hand-typed, with the run root, `repo_commit`
+  `ba055dd0747f`, cell, sampler and metric in the comment -- the run is the provenance. The
+  refusal `validate_spec` raises when a pair names an unfaithful family is now SATISFIED by all
+  six pairs (20's extension covers exactly the three the artifact's `needs_bundle_extension`
+  named, nothing over and nothing short), and `channel_restocks_for` derives both columns as
+  each channel's `chosen` in rank order **plus the rider** -- which rides outside k, so an
+  equality check against `chosen` alone would have failed on a correct derivation. **Seven
+  tests reshaped, none deleted**, in a third file the ticket had not named: three were
+  registry-wide neutrality sweeps that covered the campaign only VACUOUSLY (both sides `None`
+  while it declared no arm set), now split `_FLAT_SPECS` / `_PAIR_SPECS` derived from the spec
+  rather than by name; four asserted the constants were still `None`, and now pose the
+  committed campaign with its `rule_pairs` taken back off, so the live gate is tested instead
+  of the constant's value. Two added, because excluding specs from a sweep is how a suite goes
+  quietly vacuous: a non-vacuity guard on the split, and the committed campaign's own columns,
+  which had never been asserted (against its own `rule_pairs`, never against the artifact --
+  `Tests/` must not grow a dependency on a run tree). **Mutation-checked, and the check paid**:
+  the split was first written through `rule_pairs_of`, which normalises and runs at COLLECTION,
+  so three of five mutations errored the whole module out and took with it the dozen refusal
+  tests that exist to say which shape broke; rewritten to test the key, all five now land as
+  ordinary failures. `Tests/unit` 2438 passed, both guards clean. The caveat rides at the
+  constant now, not just in the ticket: the pairing is one of several equally defensible draws
+  (store's top three within 0.005% / 0.12%, fulfillment's top eight within 0.73%), and the
+  campaign's real signal is the 6.1% / 8.0% gap to the `fifo` control plus the within-pair
+  inbound comparison across cells.
+
 ## Not yet specified
 
-- **The builds** — every implementation graduates here once its governing decisions close.
-  ONE fog item remains: the RESUME-GUARD EXTENSION TO YARD STATE. Nothing inspects inbound
-  state on resume today — `_plan_strategy_start` takes `roll_over` and `receiving`, not
-  `inbound`. The standing yard is covered because `inbound_spec` refuses a standing yard
-  without a receiving crew, so the planner's `receiving=` is never False there (since 23 both
-  read the DERIVED crew under the era, not the declared key); but a v1 trailer run with a
-  trailer type and NO receiving crew has worker-local trailers in no checkpoint and is not
-  refused under `--resume-granularity batch`. Out of scope stays out
-  of scope (no trailer checkpoint format) — this is a refusal, not a format.
-  (Done: the standing-yard mechanics — 09 —, the space-timeline build — 11 —, the
-  ordering-seam generalization — 12 —, the gain evaluator + gain-plan arms — 14 —, the
-  futuresight window feed + entry — 13 —, the lead distribution — 15 —, the eviction
-  fold — 16 —, the yard metrics — 17 —, the total-production-hours build — 19 —, the
-  run-shape layer — 18 —, which paid the seams 3–4 debt every knob deferred to "the first
-  sweep", and the fifo rider's gain bundle — 21 —, which was the last build standing between
-  the funnel and the pilot. ONE ticket remains and it is NOT on the frontier:
-  [Extend the gain bundles](issues/20-extend-the-gain-bundles.md) stays gated on phase 1,
-  since which OTHER families need extending is phase 1's output. So the frontier is empty by
-  design: the next act is the pilot, not a ticket.)
-- **Timed / deeper lookahead views** — predicted-clear timing and LAWFUL demand beyond the
-  released batch ("how far ahead can availability reliably be planned"), a future inbound
-  view-arm family; parked by the space-timeline resolution (03), which shipped predictions
-  untimed. (The unlawful version — reading the future script — is no longer fog: it is the
-  futuresight window reference family, decided by the objective resolution, 10.)
-- **The funnel campaign** — no longer a design gap OR a build gap: 08 specified it end to end
-  (pilot → phase 1 → selection → phase 2 → publish) and 18 landed the last build in the way,
-  so what remains is EXECUTION and it is UNBLOCKED. `--spec inbound_select` runs phase 1,
-  `run_restock_selection` writes the hand-off, `PHASE2_ARMS` takes its answer, and
-  `--spec inbound_policies` runs the ten-cell matrix (refusing to start until the arm set is
-  set), plus phase 2's command line carrying `PHASE2_RECV_CREW_SIZE` /
-  `PHASE2_RECV_DAY_SECONDS`, which have no cell axis and ARE the experimental condition.
-  The pilot (22) has RUN and gated through: the regime that makes both acceptance criteria
-  hold is known and committed. Two qualifications it attached, which the campaign must publish
-  with rather than discover — the comparison is mostly a FULFILLMENT result (store binds 14–17
-  of 75 drains against fulfillment's 46–60), and `gain_gated`'s H grid is fulfillment-only,
-  because one global fee threshold cannot serve channels whose non-saturated bands sit 3.5×
-  apart. **Whether phase 2 is worth running BEFORE the department-calibration effort lands is
-  now an open call, not a settled yes**: the passing config still carries a 15.9–22.0%
-  fulfillment missed share, so a campaign run there measures inbound ordering under a scarcity
-  the staffing model never chose. Sizing, if it runs as-is: phase 1 is 136 work units, phase 2
-  is 480; measured at published depth one unit is ~1,230–1,320 s wall at ~5.5 GB peak RSS, so
-  phase 2 is ~13 h of simulation and ~1.1 TB — archive-as-you-go is mandatory, workers are
-  RAM-bound before CPU-bound, and the grids are the trimming lever.
-  **Decided 2026-09-05 at department-calibration's
-  [Sequence the inbound funnel](../department-calibration/issues/05-sequence-the-inbound-funnel.md):
-  phase 1 is HELD.** It runs under the calibrated era, not the historical continuous regime — a
-  ranking taken today would be taken under a cost model (per-item charge) and a batch script (cut
-  on) no later run uses, and the `inb_off` anchor would compare across eras. The lift is that map's
-  [Take the reference run](../department-calibration/issues/09-take-the-reference-run.md) resolving.
-  The pilot's committed regime (`--recv-crew-size 4 --recv-day-seconds 43200`, `PHASE2_RECV_*`) is
-  an ERROR under the era — the receiving crew is derived, on the site's day — so the pilot gate is
-  re-run as a VERIFICATION, not a search, and phase 2's command line no longer carries an
-  experimental condition. **Execution order is now:** reference run (that map) →
-  [Verify the derived receiving crew under arrivals](issues/23-verify-the-derived-receiving-crew.md)
-  → phase 1 → selection → phase 2 → publish, with
-  [Re-size the funnel in site days](issues/24-resize-the-funnel-in-site-days.md) done before
-  phase 1 launches (the funnel inherits the reference window, 40 site days with 20–39 measured, so
-  the 136/480-unit sizing above is stale). `restock_selection.json` will pin the staffing record
-  and `inbound_policies` refuse under a different one.
-  **2026-09-10: the verification (23) read OUT OF BAND and the hold is back on.** The receiving
-  crew is fine; the coverage record carries no lead and the yard does not bind under the derived
-  crew. Execution order is now: department-calibration's
-  [Declare the coverage against the inbound lead](../department-calibration/issues/36-declare-the-coverage-against-the-inbound-lead.md)
-  and this map's
-  [Decide the contention regime under the derived crew](issues/25-decide-the-contention-regime-under-the-derived-crew.md)
-  (independent) →
-  [Re-verify the gate under the lead-aware record](issues/26-reverify-the-gate-under-the-lead-aware-record.md)
-  → 24 → phase 1 → selection → phase 2 → publish. The pilot regime no longer rides a command
-  line at all: `PILOT_RUN_DEFAULTS` carries it.
-  **2026-09-10, later: the hold is now behind the SITE-DOCK COUPLING** (Out of scope, the
-  successor seed). 25 found the slack yard was the leaf model, not a knob: the campaign's dock
-  is the site's, and phase 2's cells become PAIRS of arms under one inbound policy. Execution
-  order: [Chain the supplier lead before the trailer](issues/27-chain-the-supplier-lead-before-the-trailer.md)
-  and [Cap the door team](issues/28-cap-the-door-team.md) (independent, frontier) -> the
-  site-dock effort -> 26 on the coupled dock -> 24 -> phase 1 -> selection -> phase 2 -> publish.
-  **2026-09-11: 27 and 28 are both RESOLVED, so this map's frontier is EMPTY and the next act is
-  not a ticket on it** -- it was the SITE-DOCK CHARTING SESSION, done the same day and now
-  [`.scratch/site-dock/map.md`](../site-dock/map.md) (Out of scope, below, carries the seed). The two remaining tickets both wait on that effort:
-  [Re-verify the gate under the lead-aware record](issues/26-reverify-the-gate-under-the-lead-aware-record.md)
-  reads the gate on the coupled dock, and [Re-size the funnel in site days](issues/24-resize-the-funnel-in-site-days.md)
-  cannot size a cell until a cell is a PAIR of arms. The declared physics they will run under is
-  now complete: the supplier lead chains in front of the trailer, and the door team is capped at
-  ten with the dock's parallelism ceiling reported beside every receiving utilization.
-  **2026-09-12: the site dock effort CLOSED and the gate ran on it (26). Half the hold lifts.**
-  The coupled dock is no longer a question -- the yard binds, in 25's band, non-saturated -- so
-  nothing about the ARRIVAL regime is outstanding. What holds the campaign now is one channel's
-  coverage form, a department-calibration decision:
-  [Close the fulfillment fill-law gap](../department-calibration/issues/38-close-the-fulfillment-fill-law-gap.md).
-  Execution order: 38 -> [Re-run the gate and fix the fee
-  threshold](issues/29-rerun-the-gate-and-fix-the-threshold.md) (a confirmation on the yard, a
-  verdict on supply, and the threshold fixed off the sweep already recorded on
-  `PHASE2_THRESHOLD_DAYS`) -> 24 -> phase 1 -> selection -> phase 2 -> publish.
+(Empty — the map is closed. The three remnants below were beyond this destination and moved to
+Out of scope as the successor effort's starting signposts. Everything else this section held was
+graduated into tickets and resolved; Decisions so far is the index, ticket by ticket.)
 
 ## Out of scope
 
@@ -606,3 +772,33 @@ caching contract at declared freeze points — all flag-off byte-identical — a
   and the coupling rides the inbound flag so phase 1 stays per-channel -- which leaves phase 1
   ranking under 2x the site put labour that phase 2 will run under, a caveat the campaign
   publishes rather than discovers.
+- **Run phase 2, then publish** — the successor effort's FIRST ACT, and the reason this map
+  closed rather than continued. Nothing about it is a decision: the spec builds, the pairs and
+  the staffing pin are committed off phase 1's artifact (35), and every family the ranking names
+  is served by the evaluator (20). What is left is a launch and a publish loop. Sizing, from 31's
+  clock (do NOT mix with 24's, which predates the re-size): 120 coupled units — 6 rule pairs x 2
+  stock_modes x 10 cells — 30.8–35.3 h of unit-seconds, ~164 GiB, ~8.6–9.7 h wall at 4 workers
+  (STALE: inbound-performance 16 restated this on 2026-09-14 to ~13 h at 4 workers / ~9 h at 6,
+  arm-slot weighted for the eight pool adapters; the 164 GiB stands).
+  Launch detached with no console and a keep-awake (`launch-long-drivers-detached`); archive as
+  you go. **Three things the campaign must publish WITH rather than discover:** the comparison is
+  mostly a FULFILLMENT result (store binds 14–17 of 75 drains against fulfillment's 46–60);
+  `gain_gated`'s H grid is fulfillment-only, because one global fee threshold cannot serve
+  channels whose non-saturated bands sit 3.5x apart; and the rule pairing is one of several
+  equally defensible draws rather than a derived optimum (store's top three separate by 0.005%
+  and 0.12%, fulfillment's top eight span 0.73%, and the pairing is rank-aligned) — the signal is
+  the 6.1% / 8.0% gap down to the order-blind `fifo` control and the WITHIN-PAIR inbound
+  comparison across cells, neither of which turns on which near-tie took which rank.
+- **Resume-guard extension to yard state** — the one build remnant, and a REFUSAL rather than a
+  format (the trailer checkpoint format stays declined, above). Nothing inspects inbound state on
+  resume today: `_plan_strategy_start` takes `roll_over` and `receiving`, not `inbound`. The
+  standing yard is already covered, because `inbound_spec` refuses a standing yard without a
+  receiving crew and so the planner's `receiving=` is never False there (since 23 both read the
+  DERIVED crew under the era, not the declared key). The gap is narrower and real: a v1 trailer
+  run with a trailer type and NO receiving crew has worker-local trailers in no checkpoint, and
+  is not refused under `--resume-granularity batch`. The successor effort decides the refusal.
+- **Timed / deeper lookahead views** — predicted-clear timing and LAWFUL demand beyond the
+  released batch ("how far ahead can availability reliably be planned"), a future inbound
+  view-arm family; parked by the space-timeline resolution (03), which shipped predictions
+  untimed. The UNLAWFUL version is not a remnant: it is the futuresight window reference family,
+  decided by the objective resolution (10) and built by 13 and 34.

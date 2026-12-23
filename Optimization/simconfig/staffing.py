@@ -65,6 +65,8 @@ carries `derived`; a copied constant keeps the provenance it arrived with.
 """
 from __future__ import annotations
 
+import hashlib
+import json
 import math
 from dataclasses import dataclass, field
 
@@ -856,6 +858,105 @@ def derive(*, inputs: dict, constants: dict, day_seconds: float, channels: dict,
     return out
 
 
+# ── the fill trial: the declaration, received once ──────────────────────────────────────
+
+def declared_work(orders, pricing: PricingConfig, *, put_intercept_scale: float,
+                  put_item_ratio: float, recv_intercept_scale: float) -> dict:
+    """What receiving the WHOLE stock declaration costs, once: `{units, packs, recv_s}`.
+
+    The fill trial's supply side (CONTEXT.md: Fill trial).  Each SKU's declared level is one
+    lot, arriving exactly -- a declaration has no supply jitter, it is the level the warehouse
+    was sized from -- and it packs into the storage units the sim's own packer produces
+    (`Inbound.pack.receive`, honouring a `stock_plan`), priced by the same exact unload law
+    `implied_reorders` uses.  So the fill is priced in the same seconds an era crew is sized
+    from, over a different quantity.
+
+    RAISES on an undeclared order, for `inventory_common._equilibrium_qty`'s reason: a level
+    of 1 here would size the fill crews for a warehouse an order of magnitude too small.
+    """
+    recv_cost = pricing.recv(put_intercept_scale=put_intercept_scale,
+                             put_item_ratio=put_item_ratio,
+                             recv_intercept_scale=recv_intercept_scale)
+    units = packs = 0
+    recv_s = 0.0
+    for c in orders:
+        q = getattr(c, 'equilibrium_qty', None)
+        if q is None:
+            raise ValueError(f'SKU {c.sku} carries no declared level (equilibrium_qty); a '
+                             f'fill receives the declaration, so there is nothing to price')
+        if q <= 0:
+            continue
+        plan = _receive(c, int(q))
+        # DECLARED units, not packed ones: the dispatcher meters the declared quantity, so
+        # the per-unit receiving price (recv_s / units) must be over the same count.
+        units += int(q)
+        packs += plan.unit_count
+        recv_s += sum(unload_cost(c.weight, c.volume(), u.quantity, recv_cost)
+                      for u in plan.units)
+    return {'units': int(units), 'packs': int(packs), 'recv_s': float(recv_s)}
+
+
+def derive_fill(*, declared: dict, s_put: dict, span_days: float, ratio: float,
+                day_seconds: float, rho_put: float, rho_recv: float) -> dict:
+    """The fill trial's two site crews, sized from the declaration over the fill span.
+
+    ADR-0004's shape, applied to a different quantity: demand declared (the stock
+    declaration, received once over `span_days` site days), crew derived --
+    `crew_size(load / span, S, rho)` for put-away and receiving alike, with put-away priced
+    at each channel's own `s_put` exactly as `derive` prices the steady state.  The fill's
+    DEPTH is not an understaffing: it comes from `ratio`, the arrival pressure the worker
+    dispatches at (`_FillDispatch`), which is why this block records the totals the worker
+    turns into a dispatch rate rather than a rate -- the rate depends on the cell's door
+    count, which this per-pair derivation does not know.
+
+    `declared` maps a channel to `declared_work`'s dict; `s_put` maps it to its recorded put
+    constant (`{'value': ...}`).
+    """
+    if not declared:
+        raise ValueError('a fill with no declared channel has nothing to receive')
+    S = float(day_seconds)
+    span = float(span_days)
+    units = sum(int(d['units']) for d in declared.values())
+    recv_s = sum(float(d['recv_s']) for d in declared.values())
+    put_s = sum(float(d['units']) * float(s_put[n]['value']) for n, d in declared.items())
+    put_load = put_s / span
+    recv_load = recv_s / span
+    return {
+        'span_days': span,
+        'ratio': float(ratio),
+        'declared': {n: dict(d) for n, d in declared.items()},
+        'units': units,
+        'recv_s': recv_s,
+        'put': {'crew': crew_size(put_load, S, float(rho_put)),
+                'load_seconds_per_day': put_load},
+        'receiving': {'crew': crew_size(recv_load, S, float(rho_recv)),
+                      'load_seconds_per_day': recv_load},
+    }
+
+
+def fill_dispatch_rate(fill: dict, *, doors: int, door_team: int | None,
+                       day_seconds: float) -> dict:
+    """Units per site day the fill dispatches, and whether the doors bind the drain.
+
+    The DECLARED rule (inbound-throughput Q15/Q20): arrivals press the drain at `ratio` of
+    its rate.  The drain rate is what the SEATED crew can unload: a door team of `cap` at
+    each of `doors` doors seats at most `doors x cap` receivers however many the fill
+    derived, so a fill crew the dock cannot seat drains at the seats' rate -- and a dispatch
+    priced off the whole crew would press it past 1 and never be a queue at all.  Returns
+    `{units_per_day, seated, seat_bound, dispatch_days}`.
+    """
+    crew = int(fill['receiving']['crew'])
+    seated = crew if door_team is None else min(crew, int(doors) * int(door_team))
+    if seated < 1 or fill['recv_s'] <= 0 or fill['units'] <= 0:
+        raise ValueError(f'a fill with {seated} seated receiver(s), {fill["units"]} unit(s) '
+                         f'and {fill["recv_s"]} receiving second(s) dispatches nothing')
+    per_unit_s = float(fill['recv_s']) / float(fill['units'])
+    units_per_day = float(fill['ratio']) * seated * float(day_seconds) / per_unit_s
+    return {'units_per_day': units_per_day, 'seated': seated,
+            'seat_bound': seated < crew,
+            'dispatch_days': float(fill['units']) / units_per_day}
+
+
 def derived_differs(a: dict | None, b: dict | None, *, rel_tol: float = 1e-9) -> list[str]:
     """The paths at which two derived blocks disagree, for the restore drift check.
 
@@ -881,6 +982,74 @@ def derived_differs(a: dict | None, b: dict | None, *, rel_tol: float = 1e-9) ->
 
     _walk(a or {}, b or {}, '')
     return diffs
+
+
+# -- the campaign pin: one derivation, two phases ---------------------------------
+
+#: SIGNIFICANT FIGURES every float in a pin is rounded to before it is hashed.  A digest of
+#: raw floats would be an `==` on floats by the back door, which this repo forbids; rounding
+#: first is where the tolerance is DECLARED, once, instead of applied at each comparison.
+#: Six is far tighter than any drift worth catching (a derivation that really moved moves the
+#: crews and the demand by percent) and far looser than the last-bit differences a different
+#: numpy build produces.
+PIN_SIGFIGS = 6
+
+
+def _round_sig(x: float, sig: int = PIN_SIGFIGS) -> float:
+    """`x` to `sig` significant figures; 0.0 and non-finite values pass through unchanged."""
+    if not math.isfinite(x) or x == 0.0:
+        return float(x)
+    return round(float(x), sig - 1 - int(math.floor(math.log10(abs(float(x))))))
+
+
+def pin_of(derived: dict) -> dict:
+    """The part of a derivation a CAMPAIGN pins across phases: the crews it fields, the day's
+    demand, the two prices and the script depth, rounded to `PIN_SIGFIGS`.
+
+    NOT the whole derived block, on purpose.  `derived_differs` compares two derivations of
+    the SAME run and rightly fails on anything; this answers a different question -- "is phase
+    2 running the warehouse phase 1 ranked?" -- and what decides that is what a run FIELDS and
+    what its script contains.  Reporting-only keys (`expected_utilization`, `analytic`,
+    `guarantee`) move when the reporting moves and would refuse a campaign over a comment.
+
+    `script.batches` is in the projection because the derivation reads the sampled script: two
+    phases at different depths derive different per-day loads from the same catalogue, which
+    is the drift a depth typed on a command line produces.  `CAMPAIGN_DEPTH_DAYS` is what
+    stops it; this is what NOTICES.
+    """
+    out: dict = {'day_seconds': _round_sig(float(derived.get('day_seconds') or 0.0)),
+                 'channels': {}}
+    for name, ch in sorted((derived.get('channels') or {}).items()):
+        script = ch.get('script') or {}
+        out['channels'][name] = {
+            'pickers': int(ch.get('pickers') or 0),
+            'daily_demand_units': _round_sig(float(ch.get('daily_demand_units') or 0.0)),
+            's_pick': _round_sig(float((ch.get('s_pick') or {}).get('value') or 0.0)),
+            'batch_mean_fraction': _round_sig(float((ch.get('batch') or {})
+                                                    .get('mean_fraction') or 0.0)),
+            'script_batches': int(script.get('batches') or 0),
+            'script_units': _round_sig(float(script.get('units') or 0.0)),
+        }
+    put = derived.get('put') or {}
+    out['put'] = {
+        'crew': int(put.get('crew') or 0),
+        's_put': {n: _round_sig(float((c or {}).get('value') or 0.0))
+                  for n, c in sorted((put.get('s_put') or {}).items())},
+    }
+    out['receiving'] = {'crew': int((derived.get('receiving') or {}).get('crew') or 0)}
+    return out
+
+
+def pin_digest(derived: dict) -> str:
+    """A 12-hex identity for `pin_of(derived)` -- the one string a campaign spec carries.
+
+    The projection itself is recorded on `restock_selection.json` so a refusal can be
+    DIAGNOSED (which crew moved, which price), and only this travels into the spec: a pin the
+    size of the projection would be twenty hand-copied floats in a tracked file, and a typo in
+    one of them is indistinguishable from the drift it exists to catch.
+    """
+    canon = json.dumps(pin_of(derived), sort_keys=True, separators=(',', ':'))
+    return hashlib.sha256(canon.encode('utf-8')).hexdigest()[:12]
 
 
 def regime_orders(orders, regime: str | None) -> list:

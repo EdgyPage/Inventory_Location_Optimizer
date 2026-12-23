@@ -13,7 +13,7 @@
 <nav class="crumbs"><a href="../layers.html">opt_simdriver</a> <span class="sep">›</span> <a href="../files/nOptimization_simdriver_strategy_runner_py.html"><code>Optimization/simdriver/strategy_runner.py</code></a> <span class="sep">›</span> <span class="here"><code>_peak_rss_mib</code></span></nav>
 <h1><span class="kind kind-function">function</span> <code>_peak_rss_mib</code></h1>
 <p class="meta">layer <span class="chip">opt_simdriver</span> · file <a href="../files/nOptimization_simdriver_strategy_runner_py.html"><code>Optimization/simdriver/strategy_runner.py</code></a></p>
-<div class="badges"><span class="badge cycle">in import cycle</span></div>
+
 <pre class="sig"><code>def _peak_rss_mib() -&gt; float | None</code></pre>
 <section class="doc">This process&#x27;s peak working-set (high-water RSS) in MiB, or None if unreadable.
 
@@ -21,7 +21,7 @@ Stdlib-only by design — psutil is deliberately not a production dependency.  P
 opposed to current) RSS is only knowable from the OS: Windows tracks it in
 PROCESS_MEMORY_COUNTERS.PeakWorkingSetSize; POSIX reports it as ru_maxrss (KiB on
 Linux, bytes on macOS — normalised here).  One syscall, called once per arm.</section>
-<section class="rel"><h2>Callees <span class="count">(0)</span></h2></section><section class="rel"><h2>Callers <span class="count">(2)</span></h2><ul><li><a href="nOptimization_simdriver_strategy_runner_py___build_leaf.html"><code>_build_leaf</code></a> <span class="dim">Optimization/simdriver/strategy_runner.py</span></li><li><a href="nOptimization_simdriver_strategy_runner_py___build_leaf__finish.html"><code>_finish</code></a> <span class="dim">Optimization/simdriver/strategy_runner.py</span></li></ul></section>
+<section class="rel"><h2>Callees <span class="count">(0)</span></h2></section><section class="rel"><h2>Callers <span class="count">(4)</span></h2><ul><li><a href="nOptimization_simdriver_scenario_py___run_cells.html"><code>_run_cells</code></a> <span class="dim">Optimization/simdriver/scenario.py</span></li><li><a href="nOptimization_simdriver_scenario_py___run_cells__settled.html"><code>_settled</code></a> <span class="dim">Optimization/simdriver/scenario.py</span></li><li><a href="nOptimization_simdriver_strategy_runner_py___build_arm.html"><code>_build_arm</code></a> <span class="dim">Optimization/simdriver/strategy_runner.py</span></li><li><a href="nOptimization_simdriver_strategy_runner_py___build_leaf__finish.html"><code>_finish</code></a> <span class="dim">Optimization/simdriver/strategy_runner.py</span></li></ul></section>
 <p class="actions"><a class="btn" href="../explorer.html?focus=nOptimization_simdriver_strategy_runner_py___peak_rss_mib">Open in explorer ▸</a><a class="btn" rel="external" href="https://github.com/EdgyPage/Inventory_Location_Optimizer/blob/main/Optimization/simdriver/strategy_runner.py#:~:text=def%20_peak_rss_mib">Source ↗</a></p>
 </article>
 </main>

@@ -5,7 +5,7 @@ metadata:
   node_type: memory
   type: project
   originSessionId: 36cab001-d78e-4fed-b3d8-2a90d4dde5c3
-  modified: 2026-08-20T23:12:13.326Z
+  modified: 2026-09-14T14:22:16.123Z
 ---
 
 Tests/calltree/ (2026-08-18) is the runtime measurement framework: deterministic tracer
@@ -69,6 +69,27 @@ open conviction, corrected suspect list.
   tracked objects = cheaper gen2 walks).
 - Instrumentation cost calibration: clean tiny samples span 412-428s across a day (±2%);
   never compare cross-day walls without a same-day control.
+- **2026-09-14: host contention, not just day, corrupts wall comparisons.** A repeat
+  `calltree_inbound_ladder.py` run concurrent with a 13-minute CPU-bound pytest read
+  72.1/91.4/81.4s for identical unpriced work — bigger than the ~5.8s pricing cost the run was
+  trying to measure. Section timings (e.g. the drain column) survived the contention and
+  reproduced to 3%; the run wall did not. Compare section-level instrumentation, not run wall,
+  when a quiet host can't be guaranteed. See [[inbound-pool-adapter-multiplier-is-not-13x]].
+  Reusable control: the ladder's UNPRICED pole runs no evaluator, so if IT moves, the host was
+  busy — caught two contaminated runs (+53%, +21.6% on a quantity the change can't touch) on
+  2026-09-14 that would otherwise have been reported as a regression, then a fix.
+- **2026-09-14 (commit bd29d2eb): `_TravelBalancedPool.take` moved from a per-placement aisle
+  scan to a score-keyed heap, carrying dict insertion RANK as a second sort key alongside score.**
+  A heap replacing `for x in dict:` + strict-`<` argmin that drops the rank key silently changes
+  which of two equally-scored items wins — ties are not exotic for a load balancer, aisle loads
+  start equal. Proof method: `Tests/unit/test_travel_balanced_equivalence.py` runs THREE
+  implementations (a frozen in-file oracle, the untouched production closure
+  `_travel_balanced_impl`, and the pool) and compares the (unit, bin) sequence by identity plus
+  every mutated state dict — leaving the closure untouched keeps three independent references
+  instead of two. The oracle is frozen only in SHAPE: its `_D_map`/`per_pick`/
+  `height_multiplier`/`sec_per_inch` come from production, so a refactor of THOSE moves the
+  reference in lockstep and the test still passes. See
+  [[pool-candidate-slice-was-built-not-landed]] for what the heap did and didn't fix.
 
 **2026-08-19 six-phase campaign landed (commits 824375c, bdcd1c3, 10ecd39, f9979c3, f30cf41,
 126282c, 831571f, b91cf38, fix 1375cbb) — RESOLVES the two verdicts above; every phase

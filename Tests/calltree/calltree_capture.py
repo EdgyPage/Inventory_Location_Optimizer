@@ -57,6 +57,13 @@ def _meta(args, sizes: dict, overhead: float | None) -> dict:
     return {
         'scenario': f'{args.tier}',
         'tier': args.tier,
+        # A capture without its configuration is unreadable: `cfg=none` and `cfg=inbound_yard`
+        # produce different trees from the same flags, and the difference is the whole point.
+        'config': getattr(args, 'config', 'none'),
+        # Coupled and uncoupled are different EXPERIMENTS, not two runs of one -- see
+        # capture_fullfid's docstring. Recording it beside `config` for the same reason:
+        # a capture whose mode is not on the record is unreadable a week later.
+        'coupled': bool(getattr(args, 'coupled', False)),
         'seed': args.seed,
         'strategy': args.strategy,
         'sizes': sizes,
@@ -70,33 +77,61 @@ def _meta(args, sizes: dict, overhead: float | None) -> dict:
 
 def _default_out(args) -> str:
     from calltree_store import archive_path
-    return archive_path('capture', tier=args.tier, seed=args.seed)
+    # `cfg` belongs in the FILENAME as well as the index tags, the way `calltree_growth` writes
+    # `growth__cfg-<name>_knob-<knob>_...`.  Two captures of different configurations are not
+    # comparable and must not be distinguishable only by opening them.
+    mode = 'coupled' if getattr(args, 'coupled', False) else getattr(args, 'config', 'none')
+    return archive_path('capture', cfg=mode, tier=args.tier, seed=args.seed)
 
 
 # ── tiers ─────────────────────────────────────────────────────────────────────
 
 def capture_inproc(args) -> dict:
-    """micro/meso: two-pass in-process capture."""
-    build = dict(n_skus=args.skus, bins_per_aisle=args.bins_per_aisle,
-                 n_pickers=args.pickers, seed=args.seed, strategy=args.strategy)
-    n_batches = args.batches if args.tier == 'meso' else min(args.batches, 5)
-    runner    = scenarios.run_meso if args.tier == 'meso' else scenarios.run_micro
+    """micro/meso: two-pass in-process capture.
+
+    `--config` names a `calltree_growth.CONFIGS` cell, the SAME registry the ladder uses, so a
+    capture and a ladder rung cannot drift on what a configuration means.  Without it this tier
+    could only ever capture `cfg=none`: `build_assets`'s put-away, receiving and inbound
+    parameters all default to off, so `SiteReceiving`, `YardTransit` and every symbol in
+    `Inbound/gain.py` were unreachable from a TREE -- the ladder could fit their exponents and
+    nothing could show where the time went.
+
+    The overlay is merged UNDER the CLI, matching `run_meso_ladder`: an explicit `--skus` owns
+    the axis it names, exactly as a rung does.
+    """
+    import calltree_growth as growth          # acyclic: growth imports scenarios, not capture
+
+    cfg = growth.CONFIGS[args.config]
+    merged = dict(cfg.overlay)
+    merged.update(dict(n_skus=args.skus, bins_per_aisle=args.bins_per_aisle,
+                       n_pickers=args.pickers, strategy=args.strategy,
+                       n_batches=args.batches))
+    build, run_kw, n_batches = growth._split_kwargs(merged, args.seed)
+    if args.tier != 'meso':
+        n_batches = min(n_batches, 5)
+    runner = scenarios.run_meso if args.tier == 'meso' else scenarios.run_micro
+    if run_kw and args.tier != 'meso':
+        run_kw = {}                            # run_micro takes no deadlines
 
     # pass 1 — untraced walls
     assets = scenarios.build_assets(**build)
     t0 = time.perf_counter()
-    r_u = runner(assets, n_batches=n_batches, seed=args.seed)
+    r_u = runner(assets, n_batches=n_batches, seed=args.seed, **run_kw)
     wall_u = time.perf_counter() - t0
-    if r_u.placements == 0:
+    if r_u.placements == 0 and not build.get('inbound'):
         raise SystemExit('scenario fired zero reorder placements — the measurement would '
                          'silently exclude every assignment function (see README)')
+    if build.get('inbound') and r_u.placements == 0 and getattr(r_u, 'drains', 0) == 0:
+        # An INBOUND cell may legitimately place little while trailers stand, but a cell that
+        # neither placed nor drained ran nothing at all, and that must not read as a result.
+        raise SystemExit('inbound cell fired zero placements AND zero drains — nothing ran')
 
     # pass 2 — traced tree, fresh assets, same seed
     assets = scenarios.build_assets(**build)
     tr = CallTreeTracer(track_c_calls=not args.no_c_calls)
     tr.start()
     t0 = time.perf_counter()
-    r_t = runner(assets, n_batches=n_batches, seed=args.seed, tracer=tr)
+    r_t = runner(assets, n_batches=n_batches, seed=args.seed, tracer=tr, **run_kw)
     wall_t = time.perf_counter() - t0
     tr.stop()
     root = tr.tree()
@@ -119,11 +154,22 @@ def capture_inproc(args) -> dict:
 
 
 def capture_fullfid(args) -> dict:
-    """fullfid: trace sr._run_strategy_worker in-process; sections via SECTION_MAP."""
+    """fullfid: trace sr._run_strategy_worker in-process; sections via SECTION_MAP.
+
+    `--coupled` routes through `_prepare_site_run` so BOTH leaves run as one site unit.
+    It is not a variant of the same measurement: uncoupled takes `_channel_runs[0]`, which
+    workunits.py guarantees is the STORE, and the store leaf's yard barely stands (T
+    1.14-1.30 across the whole uncoupled ladder) while the coupled site's reaches 2.25 at
+    40k SKUs. Every cost that scales with yard depth -- `plan_order` is O(T^2) in it -- is
+    therefore invisible in an uncoupled tree, which is a demonstrated fact about this tier
+    rather than a caution. PutawayPool, the two-leaf compose_site_view and _unload_split's
+    door teams exist only on this path too.
+    """
     # pass 1 — untraced; the worker's own t_* totals are the section walls
     t0 = time.perf_counter()
     res_u = scenarios.run_fullfid(n_batches=args.batches, max_skus=args.skus,
-                                  strategy=args.strategy if args.strategy != 'auto' else None)
+                                  strategy=args.strategy if args.strategy != 'auto' else None,
+                                  coupled=args.coupled)
     wall_u = time.perf_counter() - t0
     worker = res_u.get('worker_result') or {}
     sections_wall = {s: float(worker.get(s, 0.0)) for s in SECTIONS
@@ -135,12 +181,14 @@ def capture_fullfid(args) -> dict:
     tr = CallTreeTracer(track_c_calls=not args.no_c_calls)
     t0 = time.perf_counter()
     scenarios.run_fullfid(tracer=tr, n_batches=args.batches, max_skus=args.skus,
-                          strategy=args.strategy if args.strategy != 'auto' else None)
+                          strategy=args.strategy if args.strategy != 'auto' else None,
+                          coupled=args.coupled)
     wall_t = time.perf_counter() - t0
     root = tr.tree()
 
     doc = to_capture_dict(root, meta=_meta(args, {'max_skus': args.skus,
-                                                  'arm': res_u.get('arm')},
+                                                  'arm': res_u.get('arm'),
+                                                  'coupled': bool(args.coupled)},
                                            wall_t / max(wall_u, 1e-9)),
                           sections_wall=sections_wall,
                           wall_untraced=wall_u, wall_traced=wall_t)
@@ -226,6 +274,13 @@ def to_speedscope(doc: dict) -> dict:
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description='two-pass call-tree capture')
     ap.add_argument('--tier', choices=('micro', 'meso', 'fullfid', 'macro'), default='meso')
+    # The SAME registry the ladder uses, so a capture and a rung cannot mean different
+    # things by one name.  Choices are read from it rather than restated.
+    import calltree_growth as _growth
+    ap.add_argument('--config', choices=tuple(_growth.CONFIGS), default='none',
+                    help='named scenario configuration, layered UNDER the flags below. '
+                         '"none" is the plain capture. Without this the inbound and '
+                         'put-away machinery never executes and the tree cannot show it.')
     ap.add_argument('--seed', type=int, default=42)
     ap.add_argument('--skus', type=int, default=2_000)
     ap.add_argument('--bins-per-aisle', type=int, default=100)
@@ -235,10 +290,18 @@ def main(argv=None) -> int:
     ap.add_argument('--run-log', default=None, help='macro: explicit run.log path')
     ap.add_argument('--no-c-calls', action='store_true',
                     help='skip <c>: leaf counting (lower overhead, fewer counts)')
+    ap.add_argument('--coupled', action='store_true',
+                    help='fullfid only: run BOTH leaves as one site unit via _prepare_site_run. '
+                         'The uncoupled default traces the STORE leaf, whose yard barely stands, '
+                         'so every yard-depth-driven cost is invisible without this.')
     ap.add_argument('--cprofile', action='store_true', help='also print tier-B cross-check')
     ap.add_argument('--speedscope', action='store_true')
     ap.add_argument('-o', '--out', default=None)
     args = ap.parse_args(argv)
+    if args.coupled and args.tier != 'fullfid':
+        # Silently ignoring it would archive an UNCOUPLED tree tagged coupled=True, and a
+        # tag value is permanent in out/index.json. A refusal costs one retype.
+        ap.error(f'--coupled is a fullfid-tier flag; --tier {args.tier} has no site unit')
 
     try:
         if args.tier in ('micro', 'meso'):
@@ -255,7 +318,12 @@ def main(argv=None) -> int:
     write_capture(doc, out)
     if args.out is None:                       # archived default -> index it
         from calltree_store import record
-        record('capture', out, tags={'tier': args.tier, 'seed': args.seed},
+        # `cfg` in the TAGS, not just in the doc: two captures of different configurations
+        # that share a tag set merge in `out/index.json` forever, and a tag value is
+        # permanent.  `calltree_growth` records the same lesson at its own archive site.
+        record('capture', out, tags={'tier': args.tier, 'seed': args.seed,
+                                     'cfg': args.config,
+                                     'coupled': bool(args.coupled)},
                summary={'fingerprint': doc['counts_fingerprint'][:16],
                         'wall_untraced_s': doc['wall_s']['untraced'],
                         'sections': {s['name']: s['wall_s'] for s in doc['sections']

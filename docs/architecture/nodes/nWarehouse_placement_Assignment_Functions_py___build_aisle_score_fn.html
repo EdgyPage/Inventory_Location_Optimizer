@@ -14,7 +14,7 @@
 <h1><span class="kind kind-function">function</span> <code>_build_aisle_score_fn</code></h1>
 <p class="meta">layer <span class="chip">wh_placement</span> · file <a href="../files/nWarehouse_placement_Assignment_Functions_py.html"><code>Warehouse/placement/Assignment_Functions.py</code></a></p>
 
-<pre class="sig"><code>def _build_aisle_score_fn(name, *, score_kind, maximize, affinity, wp, aisle_sku_sets, aisle_idx_sets, aisle_demand_sum, freq_by_idx, freq_by_sku, qty_by_sku, beta, aisle_index=None)</code></pre>
+<pre class="sig"><code>def _build_aisle_score_fn(name, *, score_kind, maximize, affinity, wp, ledger, freq_by_idx, freq_by_sku, qty_by_sku, beta, aisle_index=None)</code></pre>
 <section class="doc">Compose a per-unit AssignmentFn from a named aisle SCORER + direction.
 
 Shared by the travel (f_s*D - beta*co_occur) and cohesion (demand-weighted lift)

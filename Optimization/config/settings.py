@@ -39,12 +39,29 @@ for five more that were caught before they could.
 
 Adding a setting: declare it here, thread it into `CONFIG` below, and — if it changes
 results — give it a CLI flag, record it in the run spec, and restore it in both
-`_apply_run_spec` and `run_analysis._apply_run_shape`. Miss one of those four and the flag
-is accepted and then silently ignored; `Tests/unit/test_run_shaping_params.py` is the guard.
+`_apply_run_spec` and `run_analysis._apply_run_shape`.
+
+**And then the FIFTH seam, which this list used to omit:** carry the value in
+`workunits._shared`, the picklable payload a spawned worker actually receives. A worker
+re-imports this module and gets the PRISTINE defaults above — it never sees the parent's
+mutated `CONFIG` — so a setting that reaches all four sites and not the payload is accepted
+on the command line and then silently ignored for the whole run. That is not hypothetical:
+it is why the working day, the two crews, the crew price and the staffing record are each
+carried as an explicit payload key rather than re-derived worker-side.
+
+Miss any one of those five and the flag is accepted and then silently ignored.
+`Tests/unit/test_run_shaping_params.py` guards the first four per knob;
+`Tests/unit/test_config_reaches_the_worker.py` guards the fifth generically — it proves a
+worker cannot import this package at all, so a value it uses must have arrived in the
+payload.
 """
 from __future__ import annotations
 
 from Warehouse.kernel.timeline import DEFAULT_SHIFT_SECONDS
+# The inbound package's own declarations -- it may not import this one
+# ({forbid: [inbound, optimization]}), so the import runs this way round.
+from Inbound.gain import DEFAULT_FEE_THRESHOLD_DAYS, DEFAULT_URGENCY_HORIZON_DAYS
+from Inbound.transit import DEFAULT_DOCK_DOORS
 
 # ── determinism ──────────────────────────────────────────────────────────────────
 # The two values that decide whether two runs are COMPARABLE. Same world seed = same
@@ -62,6 +79,15 @@ WORKERS = 1                # pool size.  Changes wall-clock only, never a result
 MAX_SKUS = None            # global input-catalog cap; None = no cap.  Preserves the mix
 CHECKPOINT_FRAC = 0.1      # flush every ceil(N_BATCHES * this) batches
 KEYFRAME_INTERVAL = 25     # batches between viewer keyframes.  Audit points, not accuracy
+
+# The reference warehouse's aisle SHAPE, in bin-width columns and bin-height levels.
+# 50 x 48in = 2,400 wide, 10 x 48in = 480 tall.  These were two bare integers inside
+# sim_config with no name and no flag, so no run's own spec could answer "what aisle
+# geometry was this?" without reading the source at that commit.  Structural: both
+# channels share one aisle shape, and the fulfillment section overrides only its HEIGHT
+# (FULFILLMENT_AISLE_HEIGHT, short shelves).  --aisle-columns / --aisle-levels
+AISLE_COLUMNS = 50
+AISLE_LEVELS = 10
 
 # Batch-sampler VERSION, and therefore a RESULTS ERA rather than a tuning knob: a run is not
 # row-comparable with the archive drawn under a different one.  Batch caches are fingerprinted
@@ -129,7 +155,8 @@ RECV_DAY_ORIGIN = 0.0      # when the receiving day starts on the arm's absolute
 # Naming a type is a RESULTS ERA, not a tuning knob -- reorders then travel as trailer
 # loads, pack per trailer portion, and admit with source 'trailer'.
 INBOUND_TRAILER_TYPE = None      # '53' (26 pallet positions) | '28' (12); None = no trailers
-INBOUND_DOCK_DOORS = 4           # staging slots at the dock; BOOKKEEPING in v1 -- every
+INBOUND_DOCK_DOORS = DEFAULT_DOCK_DOORS
+                                 # staging slots at the dock; BOOKKEEPING in v1 -- every
                                  # arrival lands at the batch epoch and every policy is
                                  # FIFO, so a throttle here would invent staffing physics.
                                  # The knob exists for the policies that make doors bite.
@@ -149,10 +176,23 @@ INBOUND_LEAD_SPREAD = 0.0        # sigma of the lognormal around that median, DI
                                  # by dispatch seq (a spread would half-work -- arrival-batch
                                  # shifts visible, order scrambling invisible) and a spread
                                  # over a zero median degenerates to constant zero.
-INBOUND_GLOBAL_POLICY = 'fifo'   # trailer order at BOTH dock moments (Inbound/priorities.py)
 INBOUND_LOCAL_POLICY = 'fifo'    # load-pallet order within a trailer
 INBOUND_TRAILER_BOUND = None     # the dock's k_cap analog, in TRAILERS; None = unbounded
                                  # (inert under fifo -- shipped for the interface, by decision)
+INBOUND_PLAN_TRACE = None        # PROBE INSTRUMENT, not a policy: trace every Nth batch's gain
+                                 # plans (exact per-round gains + the merge and top-m reductions)
+                                 # into the site-scope `site_plan_trace` sidecar; None = off,
+                                 # which records and computes nothing (inbound-throughput 03)
+INBOUND_FILL_SPAN_DAYS = None    # THE FILL TRIAL (CONTEXT.md): None = off, every run today.
+                                 # Else the run starts EMPTY, the whole stock declaration is
+                                 # dispatched through the site yard, and the pick stage
+                                 # (N_BATCHES) begins once every declared unit is binned.  The
+                                 # value is the site days the FILL crews are derived over
+                                 # (ADR-0004: demand declared, crew derived).  Needs the coupled
+                                 # standing yard under the era (inbound-throughput 05).
+INBOUND_FILL_RATIO = 0.95        # the fill's arrival pressure: dispatch rate over the SEATED
+                                 # receiving rate, in (0, 1) -- at 1 the yard is no longer a
+                                 # queue and every policy converges on arrival order
 
 # ── the standing yard ────────────────────────────────────────────────────────────
 # Doors become REAL: at most INBOUND_DOCK_DOORS trailers staged, a trailer holds its door
@@ -184,14 +224,34 @@ INBOUND_DOOR_TEAM = None         # TRAILER PHYSICS, not a policy: at most this m
                                  # trailers is 8/7/7, over two is 10/10 with two idle until a
                                  # door frees.  None = uncapped, today's dealing byte-
                                  # identically -- the whole crew can stand at one door.
+# HOW A FREE DOOR IS PLUGGED (the user's rule, 2026-09-23: "dock doors plugged up ASAP with
+# the decision of what to work decided after every plug").  'drain' is every run before it:
+# the yard admits arrivals once a site day and a door freed mid-shift takes the head of the
+# drain-frozen ranking, so a trailer arriving after the drain waits for tomorrow even beside
+# an idle door (3.4-3.8 h of every trailer's yard wait, measured).  'asap' plugs a door the
+# instant it frees or a trailer arrives while it stands free, re-ranking the standing
+# trailers at every plug; idle receivers wait for work instead of standing down for the day.
+# Standing yard and 'split' door teams only (both refused otherwise).  --inbound-door-fill
+INBOUND_DOOR_FILL = 'drain'
 # The two days-denominated knobs ("Name the policy arms", 05).  Labor-hours and fee-days
 # never blend into one scalar anywhere: the fee side is only ever the yes/no urgency test
 # these two express, and the SAME threshold feeds the yard fee report -- one knob, two
 # readers, so the gate and the metric can never disagree about "overdue".
-INBOUND_FEE_THRESHOLD_DAYS = 2.0    # free yard days before a trailer accrues overage;
+#
+# ENFORCED, not just stated ("Pin the day divisor", 30).  This sentence stood for a while
+# as a claim: the knob was one value, but `Inbound/gain.py` and the analysis layer each
+# converted seconds to days from its OWN literal, so agreeing was a coincidence they were
+# free to stop having.  Both now import `Warehouse.kernel.timeline.SECONDS_PER_DAY` -- the
+# only module the two may share, `{forbid: [inbound, evaluations]}` being the correct rule
+# -- and `Tests/unit/test_gain_plan.py` section 4b hands the same span to both readers and
+# fails when they disagree.  DAYS HERE ARE CALENDAR DAYS, 86,400 s, three times the site
+# day a batch is measured in; `timeline` declares the pair side by side.
+INBOUND_FEE_THRESHOLD_DAYS = DEFAULT_FEE_THRESHOLD_DAYS
+                                    # free yard days before a trailer accrues overage;
                                     # 2.0 is a stated placeholder -- calibration rides the
                                     # funnel, not this default
-INBOUND_URGENCY_HORIZON_DAYS = 0.0  # gain_gated's only dial: trailers within this many
+INBOUND_URGENCY_HORIZON_DAYS = DEFAULT_URGENCY_HORIZON_DAYS
+                                    # gain_gated's only dial: trailers within this many
                                     # days of crossing the threshold are served FIFO ahead
                                     # of the plan.  0 ~ pure gain (only already-overdue
                                     # trailers jump); >= threshold = pure FIFO
@@ -201,8 +261,10 @@ INBOUND_FUTURESIGHT_BATCHES = None  # the futuresight arm's window, in SCRIPT BA
                                     # None = inert.  The arm REQUIRES it set and requires the
                                     # precomputed batch script -- refusal-until-clean on both
                                     # ("Define the inbound objective", 10; the entry itself
-                                    # is a declared-unlawful upper-bound REFERENCE, never in
-                                    # the recommendable set)
+                                    # is a declared-unlawful CLAIRVOYANCE REFERENCE, never
+                                    # in the recommendable set -- it bounds PRICING accuracy,
+                                    # not achievable gain, so it may finish behind a lawful
+                                    # arm without that bounding anything, 32)
 # The unload cost's own coefficients -- the independent inbound price lever.  None = the
 # put-away value BY REFERENCE (Inbound/unload.py's UnloadCost defaults), so every existing
 # run is byte-identical and no era splits; a number = this dock's own price.  Same
@@ -457,8 +519,14 @@ PUT_MACHINE_Y = 2.0
 STORE_CART = 'StoreCart'
 FF_CART = 'FulfillmentCart'
 
-STORE_FILL = 0.85                      # sizing headroom; --store-fill.  FLAG-OFF ONLY:
-FF_FILL = 0.85                         # --ff-fill.  Under the calibrated era the fill is
+# The planner's own declaration, imported rather than restated -- same rule as the three crew
+# scalars below at PUT_INTERCEPT_SCALE, and for the same reason recorded in
+# Warehouse/operations/putaway.py: this project has already paid for two default sets that
+# drifted 55x apart.
+from Warehouse.inventory.inventory_planning import DEFAULT_TARGET_FILL  # noqa: E402
+
+STORE_FILL = DEFAULT_TARGET_FILL       # sizing headroom; --store-fill.  FLAG-OFF ONLY:
+FF_FILL = DEFAULT_TARGET_FILL          # --ff-fill.  Under the calibrated era the fill is
                                        # DERIVED per bucket from the stationary
                                        # fragmentation, floored at MIN_HEADROOM above, and
                                        # typing either flag is an error.
@@ -469,5 +537,8 @@ FF_BATCH_MEAN = 0.20
 FF_BATCH_STD = 0.05
 
 # Velocity zoning: the fulfillment experiment axis, off by default.  A cell turns it on.
-ZONING_OFF = {'enabled': False, 'n_bands': 3, 'mode': 'equal',
+# `n_bands` is the zoning module's own declaration, imported (see DEFAULT_TARGET_FILL above).
+from Warehouse.inventory.inventory_zoning import DEFAULT_ZONING_BANDS  # noqa: E402
+
+ZONING_OFF = {'enabled': False, 'n_bands': DEFAULT_ZONING_BANDS, 'mode': 'equal',
               'abc': {'mass_thresholds': [0.7, 0.9]}}

@@ -91,51 +91,57 @@ DIRECTIONS = ('lower', 'higher')
 #: `runtime`        a column of the run's own COST rows — wall-clock seconds spent by the
 #:                  optimiser, which is not a warehouse measurement and comes from no sim
 #:                  database.
-#: frame-source kind -> the sim-DB table its rows come from.  `_bdf` builds the per-batch
-#: frame out of `batch_stats` rows and `_tdf` the per-task frame out of `task_stats` rows,
-#: so this mapping is a property of those two builders and nothing else.
-FRAME_TABLE = {'batch': 'batch_stats',
-               'task_mean': 'task_stats',
-               'task_sum': 'task_stats',
-               # The yard's two frames.  `trailer` rows are per TRAILER and `drain` rows
-               # per drain (1:1 with batches) — see PAIRED_KINDS below for why neither is
-               # a per-batch metric despite `drain` lining up with the batch index.
-               'trailer': 'yard_trailers',
-               'drain': 'yard_drains',
-               # Demand service.  Its rows are per (batch, reason, sku), so a per-arm
-               # number is a FOLD over reasons rather than a column, and the fold is
-               # reason-selective — which is exactly why it is its own frame and not two
-               # more `batch_stats` columns.
-               'carryover': 'carryover',
-               # Production labour.  Its rows are per EVENT — ~30k an arm — and the fold to
-               # one value per (batch, role) happens in SQL, so what reaches `_wdf` is
-               # already an aggregate.  A frame of its own rather than columns on
-               # `batch_stats` because put-away hours were never written there at all:
-               # `putaway_seconds` is an in-sim property and this table is its only record.
-               'work': 'work_events',
-               # The calibrated era's ledger: one row per WORKING DAY the drain-or-cap
-               # shift closed, joined to the batches through `batch_stats.work_day`.  Not a
-               # per-batch kind (a day holds one batch under the era and any number off
-               # it), so it is in FRAME_TABLE and not in PAIRED_KINDS, like the yard's.
-               'shift': 'shift_days'}
+@dataclass(frozen=True)
+class FrameKind:
+    """One frame-source kind: where its rows come from, and whether it pairs by batch."""
+    table: str
+    paired: bool
 
-#: The frame kinds `stats_core._metric_series` can actually pair batch-for-batch, and
-#: therefore the only ones `metric_specs()` hands to the significance suite.
+
+#: ONE declaration per frame-source kind: the sim-DB table its rows come from, and whether
+#: `stats_core._metric_series` can pair it batch-for-batch.
 #:
-#: This split is not bookkeeping.  `_metric_series` is written as "batch, else the TASK
-#: frame", so a kind added to `FRAME_TABLE` and left out of here would silently be read
-#: out of `df_t` — a per-trailer column looked up in a per-task frame, found absent, and
-#: returned as an empty Series.  Every downstream test would then report the quantity as
-#: unmeasurable rather than as misrouted.  `drain` is excluded on meaning as well as on
-#: mechanics: its rows are LEVELS re-measured per drain, and the significance suite's whole
-#: apparatus is paired differences of per-batch values, which a level does not support.
+#: These were TWO hand-kept structures until 2026-09-16 -- `FRAME_TABLE` and a `PAIRED_KINDS`
+#: subset of its keys -- and the split was a live hazard rather than bookkeeping.
+#: `_metric_series` is written as "batch, else the TASK frame", so a kind added to the table
+#: and left out of the subset would silently be read out of `df_t`: a per-trailer column
+#: looked up in a per-task frame, found absent, and returned as an empty Series.  Every
+#: downstream test would then report the quantity as unmeasurable rather than as MISROUTED.
+#: One record per kind makes the two impossible to disagree; both old names are derived
+#: below and still exported, because tests and `headline/top_vs_baseline` read them.
 #:
-#: `work` IS here, and it has to be: the funnel's pre-registered decision rule (ticket 08)
+#: `paired=False` is a claim about MEANING as much as mechanics.  `drain` rows are LEVELS
+#: re-measured per drain, and the significance suite's apparatus is paired differences of
+#: per-batch values, which a level does not support.  `shift` rows are per WORKING DAY -- a
+#: day holds one batch under the era and any number off it -- so a day does not pair with a
+#: batch index either.  `trailer` rows are per TRAILER and `carryover` per (batch, reason,
+#: sku), so a per-arm number there is a reason-selective FOLD rather than a column.
+#:
+#: `work` IS paired, and it has to be: the funnel's pre-registered decision rule (ticket 08)
 #: is a moving-block bootstrap CI on the total-production-hours gain over the `fifo` cell,
-#: which is the significance suite's paired machinery and nothing else.  Its rows are one
-#: per batch and its values are FLOWS of seconds, so batch i of one arm pairs with batch i
-#: of another exactly as `batch` does.
-PAIRED_KINDS = ('batch', 'task_mean', 'task_sum', 'work')
+#: which is the significance suite's paired machinery and nothing else.  Its rows are one per
+#: batch and its values are FLOWS of seconds, so batch i of one arm pairs with batch i of
+#: another exactly as `batch` does.  Its rows are per EVENT in the DB -- ~30k an arm -- and
+#: the fold to one value per (batch, role) happens in SQL, so what reaches `_wdf` is already
+#: an aggregate.  A frame of its own rather than columns on `batch_stats` because put-away
+#: hours were never written there at all: `putaway_seconds` is an in-sim property and
+#: `work_events` is its only record.
+FRAME_KINDS = {
+    'batch':     FrameKind('batch_stats',   paired=True),
+    'task_mean': FrameKind('task_stats',    paired=True),
+    'task_sum':  FrameKind('task_stats',    paired=True),
+    'work':      FrameKind('work_events',   paired=True),
+    'trailer':   FrameKind('yard_trailers', paired=False),
+    'drain':     FrameKind('yard_drains',   paired=False),
+    'carryover': FrameKind('carryover',     paired=False),
+    'shift':     FrameKind('shift_days',    paired=False),
+}
+
+#: Derived, never hand-kept.  Both names stay exported: `FRAME_TABLE` is read by
+#: `Source.db_source`, `Tests/architecture/test_data_era_gate` and `test_production_hours`;
+#: `PAIRED_KINDS` by `metric_specs()` and `headline/top_vs_baseline`.
+FRAME_TABLE = {kind: spec.table for kind, spec in FRAME_KINDS.items()}
+PAIRED_KINDS = tuple(kind for kind, spec in FRAME_KINDS.items() if spec.paired)
 
 
 @dataclass(frozen=True)
@@ -145,6 +151,11 @@ class Source:
     steady_state_name: str | None = None
     series: tuple | None = None
     runtime: str | None = None
+    #: The closed-form model that PREDICTS this quantity at a run's own record
+    #: (`Optimization/simconfig/models/`, `module.MODEL`), read from the dossier's
+    #: `closed_form_json`.  Not a sim-DB read and not a measurement: a predicted-vs-realised
+    #: figure draws this beside whatever realised source the quantity also names.
+    predicted: str | None = None
     #: The sim-DB columns the per-batch FRAME column is built from, when they are not the
     #: same name.  They usually are — but `completion_rate` is `total_items / duration`,
     #: computed in `common/frames._bdf` and present in no database, and declaring the
@@ -188,7 +199,8 @@ class Source:
         it would still satisfy the view derivation, which is why the check lives at
         construction rather than in a linter.
         """
-        return bool(self.per_batch or self.steady_state or self.series or self.runtime)
+        return bool(self.per_batch or self.steady_state or self.series or self.runtime
+                    or self.predicted)
 
     @property
     def frame_kind(self) -> str:
@@ -277,6 +289,7 @@ class Quantity:
 # and therefore parallelism-dependent.
 
 _COUNT_UNITS = Unit('count', 'units')
+_UNSERVED_UNITS = Unit('count', 'lines')
 _LABOR_W = Unit('score', 'W')
 _SCORE = Unit('score')
 _SHARE = Unit('share')
@@ -376,6 +389,16 @@ QUANTITIES: tuple = (
     # ── the compute-cost family: what a RULE costs to run, in wall-clock seconds ──
     # Read from the run's own cost rows rather than from a sim DB, which is what
     # `Source.runtime` names.  These measure the optimiser, not the warehouse.
+    # ── predicted by a closed form ──────────────────────────────────────────────────
+    # `Source.predicted` names the model; the realised half is measured by the evaluation
+    # that draws it (`closed_form.predicted`), from the run's own sim DBs.
+    Quantity(
+        key='fresh_share', label='Picks an inbound decision can reach',
+        axis_stem='share of picks served from bins a reorder filled', unit=_SHARE,
+        direction='higher', source=Source(predicted='churn.FRESH'),
+        notes='The fresh-bin law (aisle-churn S08): a pick is reachable only if an earlier '
+              'line of the same SKU fell a lead before it.  Predicted in lines from the '
+              'declared line share and from the run\'s own script; realised in units.'),
     Quantity(
         key='reord_ms_per_unit', label='Placement time per unit',
         axis_stem='seconds of placement per unit put away', unit=Unit('duration_s'),
@@ -577,6 +600,36 @@ QUANTITIES: tuple = (
               'Near-absent inbound-off, which is what makes it the leg that only the '
               'campaign moves.'),
 
+    # ── the placement score: what the PLANNED demand owes the current layout ─────
+    # The phase-2 metric.  Every flow total in this table -- production time, unload
+    # seconds, throughput -- is invariant to an inbound ORDERING policy over a window
+    # long enough to unload everything, because ordering changes only WHEN stock reaches
+    # a shelf and not whether it does.  These two are the state read that can see it.
+    # Gated: the two columns arrived on 2026-09-19 and no earlier vintage carries them,
+    # so an archived run must REFUSE the evaluation rather than render it as zeros.
+    Quantity(
+        key='pick_owed_s', label='Pick work owed by the placement',
+        axis_stem='pick seconds owed', unit=units.DURATION, direction='lower',
+        source=Source(per_batch=('batch', 'pick_owed_s'), steady_state='ss_pick_owed',
+                      series=('batch', 'pick_owed_s', None, None)),
+        stem='pick_owed', series_title='Pick work owed by the placement',
+        capability='placement_score',
+        notes='What the run\'s PLANNED batches would cost served from where the stock '
+              'stands. A placement score, not a flow: an inbound ORDERING policy changes '
+              'only WHEN stock reaches a shelf, so every flow total is invariant to it. '
+              'Read with `unservable_weight` — a SKU with nothing on a shelf costs this '
+              'nothing, so alone it would rank "leave it in the yard" first.'),
+    Quantity(
+        key='unservable_weight', label='Planned demand with no shelf stock',
+        axis_stem='unservable planned lines', unit=_UNSERVED_UNITS, direction='lower',
+        source=Source(per_batch=('batch', 'unservable_weight'),
+                      steady_state='ss_unservable',
+                      series=('batch', 'unservable_weight', None, None)),
+        stem='pick_owed_unservable', series_title='Planned demand off the shelf',
+        capability='placement_score',
+        notes='The half of the planned demand `pick_owed_s` declined to price. Non-zero '
+              'means the score was decided by availability rather than by placement.'),
+
     # ── the calibrated era: declared throughput delivered, or not ─────────────────
     # The ONE directional read-out of the throughput audit.  The audit's other numbers --
     # realized vs expected utilization per department -- have no honest direction (a
@@ -661,7 +714,23 @@ HEADLINE_ORDER: tuple = ('production_time', 'makespan', 'throughput',
 #: against batch index by the shared over-time painter, so it is listed as a deliberate
 #: exclusion rather than left to be noticed as an absence.
 SERIES_ORDER: tuple = ('task_duration', 'task_mean_duration', 'throughput',
-                       'production_time', 'sigma_fd')
+                       'production_time', 'sigma_fd',
+                       # The placement pair is drawn as a TRAJECTORY on purpose. The
+                       # steady-state window is 50 batches and a campaign is 40 deep, so a
+                       # scalar over it averages the warm-up in -- and the warm-up is
+                       # exactly where a placement score discriminates, because that is
+                       # when the replenishment wave is still reaching the shelf.
+                       'pick_owed_s', 'unservable_weight')
+
+#: `SERIES_ORDER` split by the era gate, so an over-time evaluation can declare the whole
+#: family without taking a refusal for the part of it an archived run cannot answer.  The
+#: painter still walks `SERIES_ORDER` itself, so RENDER ORDER is untouched; this is only
+#: about what an evaluation promises.  A gated quantity goes in `quantities_optional=`,
+#: which `requests.era_shortfall` ignores, and the render says which ones it dropped --
+#: the narrow permission `registry.evaluation` documents, and the alternative is deleting
+#: every trajectory figure from every run made before 2026-09-19 over two of seven panels.
+SERIES_UNGATED: tuple = tuple(k for k in SERIES_ORDER if not BY_KEY[k].capability)
+SERIES_GATED: tuple = tuple(k for k in SERIES_ORDER if BY_KEY[k].capability)
 
 #: series-sourced quantities the over-time painter does NOT draw, and why.
 SERIES_ELSEWHERE: dict = {

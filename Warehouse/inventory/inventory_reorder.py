@@ -13,6 +13,7 @@ import random
 from collections import deque
 from typing import NoReturn
 
+from Warehouse.kernel import perf_probe as _perf
 from Warehouse.kernel.allocation import partition
 from Warehouse.layout.Aisle_Storage import Aisle
 from Warehouse.layout.Storage_Primitive import viable_storage_units
@@ -202,49 +203,26 @@ class ReorderMixin:
     def _drop_sku_from_aisle(self, sku: int, bin_: 'Aisle.Bin') -> None:
         """Remove one bin's contribution to the per-SKU aisle state (affinity on).
 
-        The CANONICAL per-SKU aisle teardown: drop the bin's column position from
-        _aisle_member_pos, decrement the aisle's SKU count, and — when this was the
-        SKU's LAST bin in the aisle — retire it from the sku/idx sets and subtract
-        its lift/demand/pick-load contributions (clamped at 0).
+        Both halves now live in `AisleLedger` (Warehouse/inventory/aisle_ledger.py):
+        `drop_bin` retires the bin's column position, `drop_sku` decrements the count
+        and — on the SKU's LAST bin — retires it from the sku/idx sets and subtracts
+        its lift/demand/pick-load/cart-volume levels.
 
-        _reclaim_empty_bins carries a hoisted-locals INLINE TWIN of this logic for
-        its per-batch hot loop (deliberate micro-optimization over ~7k bins; it also
-        treats a defensive n==0 like n==1, which this cold path never reaches) —
-        KEEP THE TWO IN SYNC when editing either.
+        There used to be an INLINE TWIN of this body in `_reclaim_empty_bins`, with a
+        docstring on each asking a human to KEEP THE TWO IN SYNC.  They were not in
+        sync: `vol_sum` was subtracted by neither and `lift_sum` by both while only a
+        production-dead family added to it.  One body now serves both callers, and the
+        difference that actually mattered between them — the hot twin's bare `else`
+        treats a defensive n == 0 like n == 1, this cold path's `elif n == 1` does not —
+        is the explicit `last_when_zero` flag rather than a remark in prose.
         """
         if self._affinity is None:
             return
         aid = bin_.location[0]
         idx = self._affinity._sku_to_idx.get(sku)
-        # Drop the evicted bin's column position from _aisle_member_pos (live-bin only).
-        if idx is not None:
-            mp = self._aisle_member_pos.get(aid)
-            if mp is not None:
-                xs = mp.get(idx)
-                if xs:
-                    try:
-                        xs.remove(bin_.x_phys)
-                    except ValueError:
-                        pass
-                    if not xs:
-                        del mp[idx]
-        counts = self._aisle_sku_counts[aid]
-        n      = counts.get(sku, 0)
-        if n > 1:
-            counts[sku] = n - 1
-        elif n == 1:
-            counts.pop(sku, None)
-            self._aisle_sku_sets[aid].discard(sku)
-            if idx is not None:
-                self._aisle_idx_sets[aid].discard(idx)
-            delta = 2.0 * self._affinity.delta_lift_idxs(sku, self._aisle_idx_sets[aid])
-            self._aisle_lift_sum[aid] = max(0.0, self._aisle_lift_sum[aid] - delta)
-            d = self._sku_demand_product.get(sku, 0.0)
-            if d:
-                self._aisle_demand_sum[aid] = max(0.0, self._aisle_demand_sum[aid] - d)
-            dl = self._sku_pick_load_product.get(sku, 0.0)
-            if dl:
-                self._aisle_pick_load_sum[aid] = max(0.0, self._aisle_pick_load_sum[aid] - dl)
+        ledger = self.ledger
+        ledger.drop_bin(aid, idx, bin_.x_phys)
+        ledger.drop_sku(aid, sku, idx)
 
     # ── pick notifications (called by PickSimulation, O(1) each) ────────────
 
@@ -276,7 +254,7 @@ class ReorderMixin:
             # NO TEMPLATE, NO REPLENISHMENT — a contract, not the ADR-0002 hole below.
             # `_originals` is filled by INTAKE (`enqueue` / `enqueue_all` / `place_optimal`);
             # a manager driven over bins it did not take in — the constructor accepts a
-            # warehouse whose bins already hold storage, and `init_lift_state` rebuilds
+            # warehouse whose bins already hold storage, and `init_placement_state` rebuilds
             # `_current_quantities` from them — can legitimately pick a SKU it has no
             # template for.  It also cannot restock one: `.reorder()` needs that template, so
             # `_fire_reorders` ALREADY skips such a SKU (`if sku not in self._originals:
@@ -378,18 +356,11 @@ class ReorderMixin:
         sku_singleton    = self._sku_singleton_bins
         sku_pallet       = self._sku_pallet_bins
         unavailable      = self._unavailable
-        aisle_sku_counts = self._aisle_sku_counts
-        aisle_sku_sets   = self._aisle_sku_sets
-        aisle_idx_sets   = self._aisle_idx_sets
-        aisle_lift_sum   = self._aisle_lift_sum
-        aisle_demand_sum = self._aisle_demand_sum
-        sku_demand_prod  = self._sku_demand_product
-        aisle_pick_load  = self._aisle_pick_load_sum
-        sku_pick_load    = self._sku_pick_load_product
-        aisle_member_pos = self._aisle_member_pos
+        ledger           = self.ledger
+        ledger_drop_bin  = ledger.drop_bin
+        ledger_drop_sku  = ledger.drop_sku
         if has_affinity:
-            sku_to_idx      = self._affinity._sku_to_idx
-            delta_lift_idxs = self._affinity.delta_lift_idxs
+            sku_to_idx = self._affinity._sku_to_idx
 
         for bin_ in self._pending_reclaim:
             bin_id = id(bin_)
@@ -399,38 +370,14 @@ class ReorderMixin:
                 if lst:
                     lst.discard(bin_)
                 if has_affinity:
-                    aid    = bin_.location[0]
-                    idx    = sku_to_idx.get(sku)
-                    # Drop THIS bin's column position so _aisle_member_pos tracks only
-                    # live bins (every reclaimed bin, not just a SKU's last one).
-                    if idx is not None:
-                        mp = aisle_member_pos.get(aid)
-                        if mp is not None:
-                            xs = mp.get(idx)
-                            if xs:
-                                try:
-                                    xs.remove(bin_.x_phys)
-                                except ValueError:
-                                    pass
-                                if not xs:
-                                    del mp[idx]
-                    counts = aisle_sku_counts[aid]
-                    n      = counts.get(sku, 0)
-                    if n > 1:
-                        counts[sku] = n - 1
-                    else:
-                        counts.pop(sku, None)
-                        aisle_sku_sets[aid].discard(sku)
-                        if idx is not None:
-                            aisle_idx_sets[aid].discard(idx)
-                        delta = 2.0 * delta_lift_idxs(sku, aisle_idx_sets[aid])
-                        aisle_lift_sum[aid] = max(0.0, aisle_lift_sum[aid] - delta)
-                        d = sku_demand_prod.get(sku, 0.0)
-                        if d:
-                            aisle_demand_sum[aid] = max(0.0, aisle_demand_sum[aid] - d)
-                        dl = sku_pick_load.get(sku, 0.0)
-                        if dl:
-                            aisle_pick_load[aid] = max(0.0, aisle_pick_load[aid] - dl)
+                    aid = bin_.location[0]
+                    idx = sku_to_idx.get(sku)
+                    # Drop THIS bin's column position (every reclaimed bin, not just a
+                    # SKU's last one), then the per-SKU teardown.  `last_when_zero=True`
+                    # preserves this loop's bare `else`, which treats a defensive n == 0
+                    # like n == 1 -- the cold path's `elif n == 1` does not.
+                    ledger_drop_bin(aid, idx, bin_.x_phys)
+                    ledger_drop_sku(aid, sku, idx, last_when_zero=True)
             self._index_add(bin_)
             unavailable.pop(bin_id, None)
 
@@ -874,12 +821,15 @@ class ReorderMixin:
         # on this clock; the batch countdown ignores it).  A field rather than a phase
         # parameter so every phase stays callable with no arguments — the ratchet.
         self._now_s = now_s
+        _t = _perf.now()
         self._tick_batch()
         self.reclaim_emptied_bins()
         self._advance_lead_queue()
         triggered = self._fire_reorders()
         arrivals = self._release_arrivals()
+        _perf.add('inb_pre', _perf.now() - _t)
         self._receive(arrivals, recv_deadline)
+        _t = _perf.now()
         # THE POOL OWNS PHASE 5 WHEN THERE IS ONE, exactly as `mgr.receiving` owns phase 4
         # under a standing yard: `Warehouse -> Inbound` is forbidden in both directions, so
         # it arrives by INJECTION and is reached through an attribute.  Under one crew of
@@ -890,4 +840,5 @@ class ReorderMixin:
             self.drain_putaway(put_deadline)
         else:
             self.putaway_pool.drain(self, put_deadline)
+        _perf.add('put', _perf.now() - _t)
         return triggered

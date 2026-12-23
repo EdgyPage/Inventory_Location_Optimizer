@@ -54,9 +54,36 @@ SIM_TABLES = ('simulation_runs', 'batch_stats', 'task_stats', 'picker_events', '
               # The second work stream and the put-away queues, added 2026-08-24/25 and
               # absent here until 2026-08-25 -- so a refactor touching put-away could pass
               # this gate while changing every row it wrote.
-              'work_events', 'put_queue_state', 'carryover')
-KEYFRAME_TABLES  = ('bin_keyframe',)
-WAREHOUSE_TABLES = ('aisle_layout', 'aisle_type_stats', 'warehouse_stats')
+              'work_events', 'put_queue_state', 'carryover',
+              # ── the inbound/working-day five, absent here until 2026-09-15 ──────────
+              # WORSE than the 2026-08-25 omission above, and worth recording precisely
+              # because the docstring's warning did not prevent it.  These five are created
+              # UNCONDITIONALLY by `Picking_Data._apply_run_schema`, so `_surface_check`
+              # did not silently under-hash them -- it raised SystemExit on EVERY sim DB,
+              # and this tool could not run at all.  The repo's own byte-identity
+              # instrument was dead for however long that took to notice, which is the
+              # whole time `Tests/bench/` has been in no gate.
+              #
+              # All five are pure simulation output and comparable between two runs: the
+              # `*_s` columns are SIM-clock seconds, not wall-clock, and none carries a
+              # path, a timestamp or a row id beyond the excluded `run_id`.
+              'yard_trailers',    # per-trailer arrive/stage/empty stamps + status
+              'yard_drains',      # per-batch yard depth + free doors, start and end
+              'site_receiving',   # per-batch site dock depth/unloaded/cut/seconds
+              'shift_days',       # the drain-or-cap working-day ledger
+              'free_index')       # per-batch free-bin census by bucket
+# `schema_meta` is the Schema layer's stamp -- `(key, value)` holding the
+# content-addressed `schema_id`.  It is NOT created by these modules' own DDL
+# (`Schema/identity.meta_ddl` writes it, `compat.stamp_checked` installs it), which is
+# how it stayed undeclared here after the 2026-09-15 sweep caught the other five: that
+# sweep parsed `Picking_Data`'s CREATE statements and this table is in neither file.
+# Hashed rather than excluded: the id is deterministic for a build and moves exactly
+# when the schema does, which is signal worth having.  The RUN db carries no stamp
+# (its `stamp_checked` call is the verify half only), so it is absent from SIM_TABLES.
+RUNTIME_TABLES   = ('runtime', 'schema_meta')   # the stamp again -- see the note below
+
+KEYFRAME_TABLES  = ('bin_keyframe', 'schema_meta')
+WAREHOUSE_TABLES = ('aisle_layout', 'aisle_type_stats', 'warehouse_stats', 'schema_meta')
 
 #: Tables that exist in a file and are DELIBERATELY not part of the comparable surface.
 #: Empty today, and that is the point: the check below turns "I forgot" into an error and
@@ -72,6 +99,34 @@ EXCLUDED_COLS = {
     '*'              : {'id', 'run_id'},
     'simulation_runs': {'id', 'run_id', 'created'},
     'warehouse_stats': {'id', 'timestamp', 'inventory_db'},
+    # runtime_metrics: every measured SECOND is wall-clock and reproduces on no two runs,
+    # so hashing them would make this table permanently DIFFERS and train a reader to
+    # ignore it.  What is hashed is the row's IDENTITY and SHAPE -- which arms exist, how
+    # they were built, how many bins/aisles/batches each ran -- plus, implicitly, the
+    # COLUMN LIST itself, because `_table_digest` seeds the hash with it.
+    #
+    # BE PRECISE ABOUT WHAT THIS BUYS. It catches a section column added, dropped or
+    # renamed; an arm that stopped writing its row; and a changed arm identity. It does
+    # NOT catch a re-associated sum inside a section, because that moves only an excluded
+    # wall-clock value -- no digest over this table can catch that, and claiming otherwise
+    # would be worse than not hashing it at all. Value-level float association is fenced
+    # where it can be: `Tests/unit/test_section_timers.py`.
+    'runtime': {'id', 'run_id',
+                'total_s', 'rate',
+                'reord_s', 'build_s', 'pre_s', 'sim_s', 'extract_s', 'inv_s', 'save_s',
+                'smpl_s', 'task_s', 'kf_s', 'p1_s', 'p2_s',
+                'gc_pause_s', 'gc_gen2', 'peak_rss_mib', 'live_objects',
+                'precomp_s',
+                # The inbound carve (2026-09-24): its SECONDS are wall-clock like every span
+                # above, and its two PLANNER WORK counters count computation an exact
+                # optimisation is built to remove (a lazy plan runs fewer rounds of the same
+                # greedy) -- a digest that hashed them would call a pure speed-up a change.
+                # The decision-driven counters (drains, yard depths, yard pulls, put opens and
+                # units) stay hashed: they move only when what the simulation DID moves.
+                'inb_pre_s', 'inb_freeze_s', 'inb_pack_s', 'inb_yplan_s', 'inb_dplan_s',
+                'inb_unload_s', 'inb_handoff_s', 'put_s', 'put_open_s',
+                'startup_s', 'sib_setup_s',
+                'plan_rounds', 'plan_places'},
 }
 
 
@@ -165,15 +220,21 @@ def _file_sha(path: str) -> dict:
 
 # ── run-level digest via the contract ────────────────────────────────────────
 
-def digest_run(base: str) -> dict:
+def digest_run(base: str, cell: str | None = None) -> dict:
+    """The run's digest -- or, with `cell`, that ONE cell's: the filter is applied at
+    enumeration, before any file is hashed, because a campaign root at 200k SKUs holds
+    tens of multi-GB arm DBs and hashing the cells the comparison never reads is what made
+    the first `--cell` run take longer than the probe it was checking."""
     from Optimization.runschema import resolve_base_dir, resolver_for
     root = resolve_base_dir(base)
     rt = resolver_for(root)
 
     arms: dict[str, dict] = {}
-    for cell, cr, sim_db in sorted(rt.sim_dbs(), key=lambda t: (t[0], t[2])):
+    for c, cr, sim_db in sorted(rt.sim_dbs(), key=lambda t: (t[0], t[2])):
+        if cell is not None and c != cell:
+            continue
         strategy = rt.strategy_of(sim_db) or os.path.basename(sim_db)
-        key = '/'.join(filter(None, (cell, cr.pair, cr.config, cr.channel or '', strategy)))
+        key = '/'.join(filter(None, (c, cr.pair, cr.config, cr.channel or '', strategy)))
         entry = {'sim': _digest_db(sim_db, SIM_TABLES)}
         kf = rt.keyframe_db(sim_db)
         entry['keyframes'] = _digest_db(kf, KEYFRAME_TABLES) if kf and os.path.isfile(kf) \
@@ -181,16 +242,26 @@ def digest_run(base: str) -> dict:
         arms[key] = entry
 
     extras: dict[str, dict] = {}
-    for cell, _dir in rt.cells():
+    for c, _dir in rt.cells():
+        if cell is not None and c != cell:
+            continue
         seen_pairs: set[str] = set()
-        for c2, cr, _db in rt.sim_dbs(cell=cell):
+        for c2, cr, _db in rt.sim_dbs(cell=c):
             if cr.pair in seen_pairs:
                 continue
             seen_pairs.add(cr.pair)
-            wh = rt.path('warehouse_db', cell=cell, pair=cr.pair)
-            extras[f'{cell}/{cr.pair}/warehouse.db'] = _digest_db(wh, WAREHOUSE_TABLES)
-            cfg = rt.config_json(cell, cr.pair, cr.config)
-            extras[f'{cell}/{cr.pair}/{cr.config}/config.json'] = _file_sha(cfg)
+            wh = rt.path('warehouse_db', cell=c, pair=cr.pair)
+            extras[f'{c}/{cr.pair}/warehouse.db'] = _digest_db(wh, WAREHOUSE_TABLES)
+            cfg = rt.config_json(c, cr.pair, cr.config)
+            extras[f'{c}/{cr.pair}/{cr.config}/config.json'] = _file_sha(cfg)
+
+    # The run-scope runtime DB: one row per arm, hashed for its SHAPE not its seconds
+    # (see EXCLUDED_COLS['runtime']).  Missing is symmetric, as everywhere else here:
+    # a run that crashed before the parent wrote it compares equal to another that did.
+    from Optimization.persistence.runtime_metrics import runtime_db_path
+    rtdb = runtime_db_path(root)
+    extras['runtime_metrics.db'] = (_digest_db(rtdb, RUNTIME_TABLES)
+                                    if os.path.isfile(rtdb) else {'missing': True})
 
     return {
         'schema': 'run-digest-v1',
@@ -202,6 +273,17 @@ def digest_run(base: str) -> dict:
 
 
 # ── compare ──────────────────────────────────────────────────────────────────
+
+def restrict_to_cell(doc: dict, cell: str) -> dict:
+    """The digest of ONE cell: its arms and its per-pair extras, the run-scope
+    runtime_metrics.db left out (it holds a row per arm of EVERY cell, so a probe that
+    rebuilt one cell can never match a campaign's on it)."""
+    pre = cell + '/'
+    return {**doc,
+            'arms': {k: v for k, v in doc['arms'].items() if k.startswith(pre)},
+            'extras': {k: v for k, v in doc['extras'].items() if k.startswith(pre)},
+            'cell': cell}
+
 
 def compare(a: dict, b: dict) -> tuple[bool, list[str]]:
     lines: list[str] = []
@@ -282,6 +364,11 @@ def main(argv=None) -> int:
     ap.add_argument('runs', nargs='*', help='one run (digest) or two (compare)')
     ap.add_argument('--self-test', action='store_true')
     ap.add_argument('-o', '--out', default=None, help='write digest/compare JSON here')
+    ap.add_argument('--cell', default=None, metavar='NAME',
+                    help='restrict both digests to ONE cell, so a finished cell of a larger run '
+                         '(the stopped campaign) is a byte-identity reference for a probe run '
+                         'that rebuilt only that cell; the run-scope runtime_metrics.db is '
+                         'dropped from the surface, because it spans every cell')
     args = ap.parse_args(argv)
 
     if args.self_test:
@@ -303,8 +390,14 @@ def main(argv=None) -> int:
             print()
         return 0
 
-    a = digest_run(args.runs[0])
-    b = digest_run(args.runs[1])
+    a = digest_run(args.runs[0], cell=args.cell)
+    b = digest_run(args.runs[1], cell=args.cell)
+    if args.cell:
+        a, b = restrict_to_cell(a, args.cell), restrict_to_cell(b, args.cell)
+        for d in (a, b):
+            if not d['arms']:
+                print(f"{d['run']}: no arm under cell {args.cell!r}")
+                return 2
     ok, lines = compare(a, b)
     print(f"baseline : {a['run']} ({len(a['arms'])} arms)")
     print(f"candidate: {b['run']} ({len(b['arms'])} arms)")

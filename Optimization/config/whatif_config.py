@@ -24,9 +24,16 @@ rather than in the driver because this file is where a campaign is authored, and
 them guards a defect whose only other symptom is a run that completes and means something else
 (`validate_spec`).
 """
-from Optimization.config.strategies import RESTOCK_KEYS   # the rule universe a spec is checked
+from Optimization.config.strategies import (              # the rule universe a spec is checked
+    FAITHFUL_GAIN_FAMILIES, RESTOCK_KEYS)
                                                           # against — same-layer, derived from
                                                           # the grid, never a hand-kept copy
+# The two registries that decide whether a DECLARED cell can actually run, read the same way
+# `run_restock_selection` reads the second of them: a declared list, never the simulation.  A
+# campaign is authored here, so this is where "this spec names something the run will decline"
+# has to be answerable — see `_refuse_unrunnable_cells`.
+from Inbound.gain import GAIN_POLICIES
+from Inbound.site_space import uncomposable_policies
 
 WHATIF = {
     # ── ABC aisle splitting: OFF (k=1 = whole aisle, no A/B/C segmentation) ───────────────
@@ -58,9 +65,12 @@ WHATIF = {
 
 # ── the inbound funnel: phase 1 selects restock rules, phase 2 sweeps inbound policy ──
 # Two specs for one campaign ("Design the phased funnel", `.scratch/inbound-optimization`).
-# Phase 1 is a FRESH, inbound-OFF run whose only job is to rank the 17 restock rules on total
+# Phase 1 is a FRESH, UNCOUPLED run whose only job is to rank the 17 restock rules on total
 # production hours; no phase-1 number is ever published, which is what makes a between-phase
 # build legal.  Phase 2 is the ten-cell inbound matrix over the rules phase 1 chose.
+# Phase 1 is no longer inbound-OFF (`PHASE1_RUN_DEFAULTS`): it runs the arrival regime under
+# `fifo` so both phases solve their line floor at the same order-to-shelf lead.  What still
+# separates them is COUPLING, and that is deliberate -- see `PHASE2_RUN_DEFAULTS`.
 
 #: THE PHASE-2 RULE PAIRS: an ORDERED tuple of `(store_rule, fulfillment_rule)`, rank-aligned,
 #: store first — `restock_selection.json`'s `rule_pairs.chosen`, copied here once phase 1 has
@@ -81,7 +91,66 @@ WHATIF = {
 #:
 #: `CHANNEL_RESTOCKS` is DERIVED from this list (`channel_restocks_for`), never authored beside
 #: it, so the per-channel arm sets cannot drift from the pairing they exist to express.
-PHASE2_PAIRS = None
+#:
+#: COPIED 2026-09-13 FROM `comparison_20260913_113512/restock_selection.json`, field
+#: `rule_pairs.chosen` — phase 1 at repo_commit ba055dd0747f, cell `k1_off`, sampler v3, 40
+#: batches, ranked on `total_production_time`.  THE RUN IS THE PROVENANCE: these are a ranking
+#: taken on ONE warehouse, so re-deriving them means re-running phase 1, not editing here.  The
+#: two channels rank independently and the diagonal is rank-against-rank, store first; the
+#: trailing `('fifo', 'fifo')` is PHASE2_RIDER, appended by run_restock_selection outside k.
+#:
+#: THE PAIRING IS ONE OF SEVERAL EQUALLY DEFENSIBLE DRAWS, and the campaign publishes that as a
+#: caveat rather than pretending to a derived optimum: store's top three separate by 0.005% and
+#: 0.12%, and fulfillment's top eight span 0.73%.  What the campaign actually reads is the
+#: 6.1% / 8.0% gap down to the order-blind `fifo` control, and -- for inbound -- the WITHIN-PAIR
+#: comparison across cells, neither of which turns on which near-tie took which rank.
+PHASE2_PAIRS = [('rank_cartlabor', 'rank_minlabor'),
+                ('rank_minlabor', 'tmin'),
+                ('rank_labor', 'rank_labor'),
+                ('tmin', 'rank_cartlabor'),
+                ('rank_random', 'rank_popularity'),
+                ('fifo', 'fifo')]
+
+#: PHASE 1'S WINNER: the rank-1 pair, the one rule pair phase 2 ranks the UNLOADING policies
+#: under (`inbound_unload` spec; memory `inbound-campaign-is-a-three-phase-funnel`).  Read off
+#: PHASE2_PAIRS[0] rather than typed a second time, so the two cannot disagree; phase 3 takes
+#: PHASE2_PAIRS[:3] the same way.  Picking labour alone cannot rank unloading policies (flat
+#: to 0.01% across the first three cells), so the ranking is on total site labour with the
+#: yard overage as the tie-break -- `run_unload_ranking` -- and its chosen cells are copied
+#: into a PHASE3_UNLOAD constant beside this one when phase 2 has run.
+PHASE2_WINNER = PHASE2_PAIRS[0]
+
+#: THE STAFFING PIN: `{pair label: digest}` -- `restock_selection.json`'s `staffing.pin`, copied
+#: here once phase 1 has run.  None until then and REFUSED rather than defaulted, exactly like
+#: the pairs above -- and for a reason the pairs do not carry on their own.
+#:
+#: A rule pair is a RANKING, and a ranking is only meaningful about the warehouse it was taken
+#: on.  The funnel deliberately allows a BUILD between the phases (no phase-1 number is ever
+#: published, which is what makes it legal, and "Extend the gain bundles" is one), so the era
+#: derivation -- crews, the day's demand, the two expected-travel prices, the script depth --
+#: can legitimately move in between.  When it does, phase 2 executes phase 1's ranking against a
+#: different site: different crews, a different line floor, different levels.  Nothing in the
+#: run tree joins two run roots, so nothing else can notice.
+#:
+#: TWO REFUSALS, because one cannot do the job. `validate_spec` refuses a phase-2 spec that
+#: carries no pin at all -- cheap, total, before a directory exists. The MATCH can only be
+#: checked once the derivation exists, which is per pair at setup, so the run stamps the pin it
+#: was launched with onto its own `run_spec.json` and `workunits._record_derived` refuses the
+#: pair whose fresh derivation hashes to something else.
+#:
+#: The digest is `staffing.pin_digest`: a 12-hex hash of a rounded PROJECTION of the derived
+#: block, not of the block itself. Reporting-only keys are outside it, so a change to what the
+#: record REPORTS cannot refuse a campaign; `PIN_SIGFIGS` is where the float tolerance is
+#: declared. The readable projection stays on the artifact, which is what a refusal is
+#: diagnosed from.
+#:
+#: COPIED 2026-09-13 FROM the same run's artifact, field `staffing.pin`.  One entry per
+#: inventory pair — this campaign runs one — and the value is the hash of that pair's projection
+#: at the artifact's declared 6 sigfigs, not anything readable.  A refusal is diagnosed from
+#: `staffing.projection`, which stays on the artifact and is why the artifact is kept.
+PHASE2_STAFFING_PIN = {
+    'mixed_20260816_131535__mixed_realistic_bell_lt0': '0ed2dd1582af',
+}
 
 #: The mandatory rider, as a PAIR.  `run_restock_selection` appends it if absent — outside k and
 #: outside the extension cap — and a spec without it is refused.  That refusal is strictly
@@ -99,37 +168,48 @@ PHASE2_RIDER = ('fifo', 'fifo')
 #: full catalogue; the H points move with the threshold because they are derived from it
 #: rather than typed beside it.
 #:
-#: THE THRESHOLD IS FULFILLMENT-CALIBRATED AND THAT IS A COMPROMISE, not a measurement that
-#: came out clean.  "Nonzero, non-saturated" lands at 2-3 days in fulfillment and 7-10 days in
-#: store -- 3.5x apart, because the two channels' receiving loads differ 7.4x against one
-#: global crew knob.  3.0 follows the channel that actually binds (46-60 of 75 drains, against
-#: store's 14-17).  The fee REPORT survives this: 07 stores stamps raw, so store is re-reported
-#: at its own threshold with no re-simulation.  `gain_gated` does not -- its urgency gate reads
-#: this value at SIMULATION time, so its three H cells are a FULFILLMENT result and are
-#: degenerate in store.  Read them that way.
+#: THE THRESHOLD IS A MEASUREMENT, AND ITS UNIT IS THE CALENDAR DAY.  Committed 2026-09-12
+#: from the passing gate run `comparison_20260912_134002` ("Re-run the gate and fix the fee
+#: threshold").  The "fulfillment-calibrated compromise" this block used to record is gone with
+#: the leaf model that forced it: one dock has ONE detention distribution, so the 3.5x
+#: cross-channel disagreement that made 3.0 a compromise does not exist any more.
 #:
-#: 2026-09-12: **3.0 IS DEGENERATE UNDER THE SITE DOCK AND MUST MOVE BEFORE THE CAMPAIGN RUNS**
-#: ("Re-verify the gate under the lead-aware record").  The paragraph above is a leaf-model
-#: artefact from end to end: it calibrated the threshold twice, once per channel, on two yards
-#: that "Decide the contention regime under the derived crew" then retired.  One dock has ONE
-#: detention distribution, and on the re-verification run no trailer of 609 was detained past
-#: **1.837 days** -- so at 3.0 the overage is exactly zero on every arm, the fee axis is vacuous
-#: and `gain_gated`'s H grid is derived from a number nothing can exceed.  The 3.5x channel
-#: disagreement the paragraph calls a compromise does not exist any more; the threshold is a
-#: measurement again.  Measured over the window population (313-314 trailers per arm, days
-#: 20-39), trailers accruing any overage:
+#: THE PREVIOUS SWEEP WAS READ IN SITE DAYS AND THE KNOB IS CONSUMED IN CALENDAR DAYS -- a
+#: factor of exactly 3 (86,400 s vs the 28,800 s site day), and the reason the value committed
+#: here is 0.40 rather than the ~1.3 the last block recommended.  Both readers divide by 86,400:
+#: both now IMPORT `Warehouse/kernel/timeline.py:SECONDS_PER_DAY` -- a calendar day BY
+#: DECLARATION, since detention accrues overnight and at weekends and a labour bound would
+#: understate a standing trailer by whatever the site is closed.  (At the time of this defect
+#: each reader had its own literal; the single declaration is inbound-optimization 30, which
+#: also put the site day beside it.)  Committing ~1.3 would have made the fee axis IDENTICALLY
+#: ZERO -- no trailer of 642 was detained past 0.569 calendar days -- which is the same vacuity
+#: 3.0 already had, reported as 0.00 everywhere rather than as an error.  A sweep quoted in days
+#: is meaningless without its divisor; take one only through `frames._ydf`, never by hand.
 #:
-#:      0.75 d  95-96%      1.20 d  38-43%      1.50 d   2-4%
-#:      1.00 d  73-76%      1.25 d  28-33%      1.75 d   0-0%
-#:      1.10 d  59-60%      1.30 d  19-25%      2.00 d     0%
+#: Measured over the window population (330-331 trailers per arm, days 20-39) on the passing
+#: run, trailers accruing any overage, and the max/min spread of overage trailer-days across
+#: the four arms -- the fee axis has to be able to RANK them, so the spread is half the test:
 #:
-#: The knee is ~1.3 d: a quarter of trailers pay, the arms separate 1.7x (4.96 vs 8.61
-#: trailer-days), and neither pole is saturated.  IT IS NOT COMMITTED HERE, deliberately.  The
-#: gate that measured it FAILED on fulfillment's supply clause, so the run is not the regime the
-#: campaign will run: closing that gap raises fulfillment's served units ~8%, and the ordered
-#: units -- hence the dock's load -- follow.  Re-take the sweep on the passing run and set the
-#: value THEN, from the table above rather than from a fresh search.
-PHASE2_THRESHOLD_DAYS = 3.0
+#:      0.25 d  93-95%  1.12x     0.39 d  37-42%  1.63x     0.43 d  14-25%  2.49x
+#:      0.33 d  70-72%  1.25x     0.40 d  31-37%  1.77x     0.45 d   8-19%  2.78x
+#:      0.36 d  50-55%  1.38x     0.41 d  26-33%  1.95x     0.48 d   4-10%  3.68x
+#:      0.38 d  40-45%  1.52x     0.42 d  22-29%  2.19x     0.52 d   1- 3%  5.47x
+#:
+#: The knee is 0.40 d: a meaningful minority pays (a third, neither pole saturated), the arms
+#: separate 1.77x (3.88 vs 6.87 trailer-days), and the absolute overage is still far enough
+#: above zero that the axis is not noise.  Above 0.43 the low arm thins toward the vacuous pole;
+#: below 0.38 the fee becomes a near-universal tax and stops discriminating "held too long" from
+#: normal dwell.  The knee is STABLE across regimes: the same grid on the pre-fix run
+#: (`comparison_20260912_055947`) bends in the same place, one notch right (0.42 d -> 26-31%,
+#: 1.56x), the distribution having shifted slightly left when the derived crew grew 22 -> 23 on
+#: the v3 line count.
+#:
+#: `PHASE2_H_MULTIPLES` below are multiples OF this value, so the H grid follows it
+#: automatically: 0.10 / 0.20 / 0.40 d.  `settings.INBOUND_FEE_THRESHOLD_DAYS` (2.0) is still
+#: its stated placeholder and is VACUOUS at this scale -- every campaign cell overrides it
+#: through `phase2_inbound_axis`, but an ad-hoc run that does not gets a dead fee axis and a
+#: never-firing urgency gate.
+PHASE2_THRESHOLD_DAYS = 0.40
 PHASE2_LEAD_MINUTES = 480.0        # ~ one working day, the first probe 02 named — confirmed:
                                    # the yard ranks by arrival, not dispatch, at every leaf
 PHASE2_LEAD_SPREAD = 0.7
@@ -176,6 +256,46 @@ ERA_RUN_DEFAULTS = {
     'cut_at_day_end': True,
 }
 
+#: THE CAMPAIGN'S WINDOW, DECLARED ONCE AND IN SITE DAYS ("Re-size the funnel in site days").
+#: The funnel inherits the reference run's window (department-calibration, "Sequence the
+#: inbound funnel", decision 4): a run is `CAMPAIGN_DEPTH_DAYS` site days deep and days
+#: `CAMPAIGN_WINDOW_DAYS` are the MEASURED ones; everything before the window is warm-up,
+#: where the replenishment wave has not yet reached the shelf.  Both phases read these two
+#: names, so no campaign run can report utilization against a warm-up the constants never saw.
+#:
+#: THE UNIT IS THE SITE DAY.  Under the era one batch IS one site day
+#: (`timeline.DEFAULT_SHIFT_SECONDS`, 28,800 s), which is why a depth in BATCHES and a window
+#: in DAYS are the same number here.  `PHASE2_THRESHOLD_DAYS` and the yard fee are CALENDAR
+#: days (86,400 s) and are a factor of three away -- "Re-run the gate and fix the fee
+#: threshold" lost a session to reading one as the other, so every span the campaign quotes
+#: says WHICH day it is in.  `Tests/unit/test_funnel_window.py` pins the two apart.
+CAMPAIGN_DEPTH_DAYS = 40
+CAMPAIGN_WINDOW_DAYS = (20, 39)
+
+#: THE ARRIVAL REGIME, as run-level defaults: the trailer, the standing yard, the doors, the
+#: door team and the lead law.  Every campaign spec carries this AT RUN LEVEL, and the reason
+#: is the FREEZE, not tidiness.  On a multi-cell run `scenario.py` plans the inventory once per
+#: pair before any cell runs, and since department-calibration's "Declare the coverage against
+#: the inbound lead" that planning reads the trailer's lead law: each SKU's order-to-shelf lead
+#: is its supplier lead PLUS the day-quantized transit (`sim_config.inbound_lead_law` ->
+#: `era_coverage.lead_block`), and the line floor is SOLVED at that lead.  A phase-2 spec that
+#: named the regime only on its inbound AXIS would therefore freeze a warehouse stocked for
+#: transit 0 and then simulate nine of its ten cells against it -- silently, since the freeze
+#: logs a transit of 0.000 and nothing compares it with the cells'.
+#:
+#: Every cell of the inbound axis states every key it touches (`phase2_inbound_axis`), so
+#: `_apply_cell` overwrites all of this per cell: the axis still varies the POLICY, and
+#: `inb_off` still turns the pipeline off.  What the run-level declaration fixes is the ONE
+#: thing a cell cannot vary after the fact -- the stock the frozen warehouse holds.
+INBOUND_ARRIVAL_REGIME = {
+    'inbound_trailer_type': '53',
+    'inbound_standing_yard': True,
+    'inbound_dock_doors': PHASE2_DOCK_DOORS,
+    'inbound_door_team': PHASE2_DOOR_TEAM,
+    'inbound_lead_minutes': PHASE2_LEAD_MINUTES,
+    'inbound_lead_spread': PHASE2_LEAD_SPREAD,
+}
+
 #: THE PILOT GATE'S WHOLE REGIME as run-level defaults: the era, plus the arrival regime the
 #: gate committed ("Run the pilot gate", 5) -- the same constants phase 2's inbound axis
 #: reads, so the pilot and the campaign cannot drift apart.  Carrying them here rather than
@@ -193,18 +313,47 @@ ERA_RUN_DEFAULTS = {
 #: drift apart on.
 PILOT_RUN_DEFAULTS = {
     **ERA_RUN_DEFAULTS,
+    **INBOUND_ARRIVAL_REGIME,
     'couple_channels': True,
-    'inbound_trailer_type': '53',
-    'inbound_standing_yard': True,
-    'inbound_dock_doors': PHASE2_DOCK_DOORS,
-    'inbound_door_team': PHASE2_DOOR_TEAM,
-    'inbound_lead_minutes': PHASE2_LEAD_MINUTES,
-    'inbound_lead_spread': PHASE2_LEAD_SPREAD,
+    'n_batches': CAMPAIGN_DEPTH_DAYS,
 }
 
-#: PHASE 2'S REGIME: the era, plus COUPLING.  A phase-2 cell is a pair of arms run as ONE site —
-#: one dock, one receiving crew, one pool of putters over both channels — so the campaign runs
-#: `--couple-channels` and the run root stamps `coupled: true` (site-dock 18).
+#: PHASE 1'S REGIME: the era, the arrival regime, the window -- and NO coupling.
+#:
+#: THE ARRIVAL REGIME IS ON, and phase 1 is therefore not an inbound-OFF run any more
+#: (department-calibration, "Declare the coverage against the inbound lead", decision 11).
+#: The reason is the record, not the yard: each SKU's lead is now its supplier lead plus the
+#: trailer's day-quantized transit and the line floor is SOLVED at that lead, so an inbound-off
+#: phase 1 and an inbound-on phase 2 would field different floors, different levels and
+#: different warehouses -- and the staffing pin below would then refuse phase 2 as designed.
+#: With the regime on, both phases share one derivation and one warehouse.  The yard is slack
+#: under the derived crew ("Verify the derived receiving crew under arrivals"), so it costs
+#: phase 1 little.
+#:
+#: COUPLING STAYS OFF, and that is not an oversight: phase 1 is the ranking run, a rank needs
+#: each channel's own hours scale, and `run_restock_selection.select` REFUSES a coupled root.
+#: What phase 1 pays for that is 2x the site put labour on each leaf (site-dock 19) -- the
+#: caveat the campaign publishes, stamped as `restock_selection.json`'s `put_regime`.  The
+#: per-leaf YARD it also implies is the artefact "Decide the contention regime under the
+#: derived crew" retired; phase 1 publishes no yard reading, so it rides along harmlessly.
+PHASE1_RUN_DEFAULTS = {
+    **ERA_RUN_DEFAULTS,
+    **INBOUND_ARRIVAL_REGIME,
+    'n_batches': CAMPAIGN_DEPTH_DAYS,
+}
+
+#: PHASE 2'S REGIME: the era, the arrival regime, the window, plus COUPLING.  A phase-2 cell is
+#: a pair of arms run as ONE site — one dock, one receiving crew, one pool of putters over both
+#: channels — so the campaign runs `--couple-channels` and the run root stamps `coupled: true`
+#: (site-dock 18).
+#:
+#: THE ARRIVAL REGIME IS HERE AS WELL AS ON THE AXIS, and the two are not a duplication: the
+#: axis decides what each CELL simulates, this decides what the FREEZE plans (see
+#: `INBOUND_ARRIVAL_REGIME`).  A ten-cell run freezes one warehouse per pair before any cell
+#: starts, and the line floor is solved at the lead CONFIG carries then.  Without the regime
+#: here that freeze prices transit 0 and every inbound-on cell runs against a warehouse stocked
+#: for a pipeline it does not have.  `inb_off` still turns the pipeline off at simulation time,
+#: which is what makes it the control: same stock, same warehouse, no yard.
 #:
 #: IT IS DECLARED HERE, on the RUN, and that is the whole point.  The charter's original rule was
 #: "coupling rides the inbound flag"; site-dock 18 found it unbuildable, because site-dock 06
@@ -217,9 +366,64 @@ PILOT_RUN_DEFAULTS = {
 #: Nothing else about the era changes: the crews are still derived per inventory pair and the
 #: record is byte-identical across the coupling boundary (only how the crews are FIELDED moves),
 #: which is why the campaign's staffing pin works unchanged across phases.
+#: WHAT RANKS A PHASE-2 CELL, declared on the spec so `run_unload_ranking` reads it off the
+#: run's recorded spec name rather than carrying one metric for every question.  The keys
+#: are `run_unload_ranking.DEFAULT_METRIC`'s: the series scalar summed per unit, the
+#: per-batch `batch_stats` column it is the mean of (the floor is measured from it), the
+#: census read beside it, and the closed form's second opinion.  Phase 2's era run ranks on
+#: the placement score; the fill trial (`.scratch/inbound-throughput/` 06) will declare
+#: pick labour here instead, with no census, and the same tool ranks it.  Value-identical
+#: to the tool's DEFAULT on purpose: the declaration is what makes the choice visible on
+#: the spec, not a different choice.
+PHASE2_RANKING = {
+    'quantity': 'pick_owed_s', 'field': 'ss_pick_owed', 'column': 'pick_owed_s',
+    'census_quantity': 'unservable_weight', 'census_field': 'ss_unservable',
+    'census_column': 'unservable_weight', 'exact_field': 'ss_pick_owed_exact',
+}
+
+#: The plan-trace probe's cadence, in batches: every fourth site day's plans are traced,
+#: ten of a forty-day run.  A traced drain prices the exact plan plus the merge rung plus the
+#: top-m plans (about 2.3x its gain cost), so a quarter keeps a gain unit within ~1.35x of
+#: its untraced wall while leaving ~20 plans per unit to score.
+PHASE2_PLAN_TRACE_EVERY = 4
+
+#: DOOR SCARCITY.  Doors are the lever that makes the dock SHORT without touching the derived
+#: crews (ADR-0004): no staffing derivation reads the door count, only the runtime staging cap
+#: and the door-team cap do.  With a door team of 10 and the site's derived receiving crew of
+#: ~23, four or three doors seat every receiver (a deal of 23 over three is 8/8/7) and a door
+#: count only limits how many trailers stand at once; two doors seat 20 and one seats 10, so
+#: below three the dock is an understaffed unloader by physics rather than by an authored
+#: headcount -- the regime Experiment 9 could not test and its readers asked about.
+#:
+#: The levels are chosen against the yard's queue, not by feel.  The campaign's projected
+#: rho_recv is ~0.82 at four doors (memory `inbound-yard-is-a-stable-queue-under-the-era`);
+#: seating only `s` of the crew scales it by crew / s, so two doors run near 0.82 x 23 / 20 =
+#: 0.94 -- stable, but a yard several times deeper -- and one door near 1.9, an UNSTABLE queue
+#: whose depth grows with the run and ranks nothing but overload.  Hence two level sets:
+#: the fifo-only depth probe measures all three (it is cheap, and 1 is the control that shows
+#: the knee), the priced spec runs 2 alone until the probe says how deep 2 actually stands.
+PHASE2_DOOR_PROBE_LEVELS = (3, 2, 1)
+
+PHASE2_DOOR_LEVELS = (2,)
+
+
+def door_scarcity_axis(policies, levels=PHASE2_DOOR_LEVELS, *, reference_doors=True):
+    """The phase-2 axis for `policies` at each door count in `levels`, cells suffixed
+    `_d<doors>`, plus (when `reference_doors`) the policies at the campaign's own four doors
+    under their campaign names -- so every scarce cell has its four-door twin in the same
+    matrix and a door count is read as a DIFFERENCE, never as a level on its own.  Built from
+    `phase2_inbound_axis(doors=...)`, which already threads the count to the dock."""
+    axis = list(phase2_inbound_axis(keep=tuple(policies))) if reference_doors else []
+    for d in levels:
+        axis.extend((f'{n}_d{d}', ov)
+                    for n, ov in phase2_inbound_axis(doors=d, keep=tuple(policies)))
+    return axis
+
 PHASE2_RUN_DEFAULTS = {
     **ERA_RUN_DEFAULTS,
+    **INBOUND_ARRIVAL_REGIME,
     'couple_channels': True,
+    'n_batches': CAMPAIGN_DEPTH_DAYS,
 }
 
 #: H as MULTIPLES of the calibrated threshold, never absolute days — a horizon authored
@@ -228,19 +432,70 @@ PHASE2_RUN_DEFAULTS = {
 #: test, not a cell) and H >= the threshold collapses it toward FIFO.
 PHASE2_H_MULTIPLES = (0.25, 0.5, 1.0)
 
+#: THE TRAILER-BOUND PROBE, in trailers.  `INBOUND_TRAILER_BOUND` is the dock's `k_cap`
+#: analog -- `bounded_order` composes it BOUND-FIRST for an `@ordering` entry, so a gain
+#: plan is computed over the k longest-waiting trailers only and the remainder follows in
+#: arrival order.  The evaluator's cost is T(T+1) leave-one-out placements, so k=8 against
+#: the campaign's mean yard depth of ~17 (max 25) is ~4.5x cheaper, and at the max ~9x.
+#:
+#: IT IS NOT RESULTS-PRESERVING, which is why it is a probe cell and not a setting.  If
+#: only 8 of 25 trailers are reordered, every gain family moves toward `fifo` and phase 2
+#: may stop separating them -- the saving would have been bought with the discrimination
+#: the campaign exists to measure.  The matrix-wide value is decided on this cell's
+#: evidence against its unbounded twin, never assumed.
+PHASE2_BOUND_PROBE_K = 8
+
+#: THE FILL TRIAL (CONTEXT.md; `.scratch/inbound-throughput/` 06, decisions Q15-Q23).  The
+#: span the fill crews are derived over and the arrival pressure, both declared; the fill's
+#: length, crews and dispatch rate are derived from them (ticket 05).  40 site days keeps
+#: every 40-batch instrument's scale; 0.95 is as deep as a queue gets while still being one.
+FILL_SPAN_DAYS = 40.0
+FILL_RATIO = 0.95
+FILL_RUN_DEFAULTS = {
+    **PHASE2_RUN_DEFAULTS,
+    'inbound_fill_span_days': FILL_SPAN_DAYS,
+    'inbound_fill_ratio': FILL_RATIO,
+}
+#: What ranks a fill (Q17): PICK LABOUR over the pick stage -- phase 1's own quantity,
+#: comparable here because every placement genuinely differs.  `ss_prod_hours` is the
+#: steady-state mean of each batch's summed task time, whose per-batch form is
+#: `batch_stats.task_makespan`, so the ranking's floor is measured from the pick stage's own
+#: paired per-batch noise (the analysis and the ranking read the pick stage alone).  NO
+#: census: `unservable_weight` prices pick-owed's blind spot, not labour's.  Labour has one
+#: of its own -- a policy that strands lines unservable picks less and reads cheaper -- and
+#: 06's write-up reads the served units beside the rank rather than adjusting it.
+FILL_RANKING = {
+    'quantity': 'pick_labour_s', 'field': 'ss_prod_hours', 'column': 'task_makespan',
+    'census_quantity': None, 'census_field': None, 'census_column': None,
+    'exact_field': None,
+}
+#: The fill trial's nine cells (Q23): `inbound_unload`'s axis less `inb_off` (places nothing
+#: in a fill, and the fill refuses it) and the trailer-bound probe (refuted).
+FILL_AXIS_EXCLUDED = ('inb_off', f'gmyopic_k{PHASE2_BOUND_PROBE_K}')
+
 
 def phase2_inbound_axis(*, threshold_days=PHASE2_THRESHOLD_DAYS,
                         lead_minutes=PHASE2_LEAD_MINUTES, lead_spread=PHASE2_LEAD_SPREAD,
                         doors=PHASE2_DOCK_DOORS, door_team=PHASE2_DOOR_TEAM,
                         finite_w=PHASE2_FINITE_W,
-                        h_multiples=PHASE2_H_MULTIPLES):
+                        h_multiples=PHASE2_H_MULTIPLES,
+                        bound_probe_k=PHASE2_BOUND_PROBE_K,
+                        keep=None):
     """The ten-entry inbound axis for phase 2, as [(name_suffix, overrides), …].
 
+    `keep` names the entries to KEEP by suffix (`('fifo', 'gmyopic', 'inb_off')`), for a
+    spec that runs a pre-screened subset of the axis rather than all ten; None keeps every
+    entry.  A name the axis does not build is refused -- a typo here would silently run a
+    smaller campaign than the one asked for, which is the `_inbound_axis` failure class.
+
     Every entry states EVERY key the axis touches, including the ones it is not exercising.
-    That is not verbosity: `_apply_cell` mutates a process-wide CONFIG that is never reset
-    between cells, so a key one cell writes and the next omits leaves the second running the
-    first's policy under its own name.  `_inbound_axis` refuses a partial entry for exactly
-    this reason, and stating the full record here is how that refusal is satisfied.
+    Until 2026-09-19 that was load-bearing: `_apply_cell` wrote into a process-wide CONFIG
+    that was never reset between cells, so a key one cell wrote and the next omitted left the
+    second running the first's policy under its own name, and `_inbound_axis` refused a
+    partial entry.  The driver now applies each cell inside `cells.cell_scope`, which restores
+    CONFIG on exit, so an omitted key would mean the run-level value.  The full record stays
+    here anyway: the spec is the whole experimental condition, readable without knowing what
+    the command line defaulted to.
 
     The arrival regime rides the axis rather than the command line for the same reason: the
     inbound-OFF anchor must ALSO turn the lead spread off, because `inbound_spec()` refuses a
@@ -259,7 +514,8 @@ def phase2_inbound_axis(*, threshold_days=PHASE2_THRESHOLD_DAYS,
     and the only cell with no yard, which makes it the structural zero for every yard quantity.
 
     What that trades away is the comparison with phase 1, and the trade is deliberate.  Phase 1
-    is inbound-off and UNCOUPLED, so it ranks placement arms under 2x the site put labour: an
+    is UNCOUPLED and, since department-calibration decision 11, inbound-ON, so it ranks
+    placement arms under 2x the site put labour: an
     uncoupled leaf is handed the WHOLE derived site crew, twice over (site-dock 19 measured the
     break).  Under the old leaf model `inb_off` was comparable with phase 1 but confounded
     against its own nine siblings; coupling every cell inverts that, and the matrix's own deltas
@@ -279,7 +535,12 @@ def phase2_inbound_axis(*, threshold_days=PHASE2_THRESHOLD_DAYS,
               lead_minutes=lead_minutes,
               lead_spread=lead_spread, standing_yard=True,
               fee_threshold_days=threshold_days,
-              urgency_horizon_days=0.0, futuresight_batches=None)
+              urgency_horizon_days=0.0, futuresight_batches=None,
+              # UNBOUNDED is stated rather than inherited, because it is one half of the
+              # probe below: `gmyopic` IS the unbounded arm of that pair, and a cell that
+              # inherited the run-level value would make the comparison depend on a
+              # remembered command line.  See `PHASE2_BOUND_PROBE_K`.
+              trailer_bound=None)
 
     def _policy(name, **over):
         return {**on, 'yard_policy': name, 'dock_policy': name, **over}
@@ -296,14 +557,35 @@ def phase2_inbound_axis(*, threshold_days=PHASE2_THRESHOLD_DAYS,
     for w in (finite_w, 'all'):
         axis.append((f'fsight_w{w}', _policy('futuresight', futuresight_batches=w)))
     # The inbound-OFF anchor: no trailer type is the family's STRUCTURAL off switch, so the
-    # manager keeps its batch lead queue and this cell is comparable with phase 1.
+    # manager keeps its batch lead queue and no yard exists.  It is NOT comparable with phase
+    # 1 and has not been since two separate decisions moved: phase 2 couples every cell
+    # (site-dock 06 section 3, the docstring above) and phase 1 now runs the arrival regime ON
+    # (department-calibration decision 11, `PHASE1_RUN_DEFAULTS`).  What it IS: the inbound-off
+    # pole inside the coupled model, over the SAME frozen warehouse as its nine siblings --
+    # which is why the arrival regime rides `PHASE2_RUN_DEFAULTS` and not just this axis.
     # `door_team` clears here for the same reason `lead_spread` does: it is the standing
     # yard's knob and `inbound_spec()` refuses it without the flag, so an anchor inheriting
     # the cap would raise at spec build rather than run.
+    # THE TRAILER-BOUND PROBE'S BOUNDED ARM.  Its unbounded twin is the `gmyopic` cell
+    # above -- the same policy, the same frozen warehouse, the same rule pairs, the same
+    # run defaults -- so the pair is comparable by construction and no duplicate cell is
+    # run to prove it: `bounded_order` slices `candidates[:cut]` with
+    # `cut = len(candidates) if bound is None`, so an explicitly-unbounded twin would be
+    # the same code path over the same list, byte for byte.  Read the pair as cost saved
+    # AND gap-to-`fifo` retained; a cheaper cell that ranks like `fifo` is not a win.
+    axis.append((f'gmyopic_k{bound_probe_k}',
+                 _policy('gain_myopic', trailer_bound=bound_probe_k)))
     axis.append(('inb_off', {**on, 'trailer_type': None, 'standing_yard': False,
                              'door_team': None,
                              'lead_minutes': 0.0, 'lead_spread': 0.0,
                              'yard_policy': 'fifo', 'dock_policy': 'fifo'}))
+    if keep is not None:
+        names = [n for n, _ov in axis]
+        unknown = [k for k in keep if k not in names]
+        if unknown:
+            raise ValueError(f'phase2_inbound_axis(keep=...) names {unknown}, which the axis '
+                             f'does not build; it builds {names}')
+        axis = [(n, ov) for n, ov in axis if n in keep]
     return axis
 
 
@@ -322,14 +604,21 @@ SPECS = {
     # The committed picker-scheduler A/B sweep (round_robin vs lpt over the full arm suite).
     'scheduler_ab': WHATIF,
     # ── the funnel, phase 1: rank the 17 restock rules, publish nothing ──────────────
-    # ONE cell, inbound OFF, scheduler fixed at `lpt` — the series' winner; measuring on the
+    # ONE cell, UNCOUPLED, the arrival regime on under `fifo` (`PHASE1_RUN_DEFAULTS`), and the
+    # scheduler fixed at `lpt` — the series' winner; measuring on the
     # naive scheduler the series retired would rank for a configuration nobody runs.  A single
     # scheduler adds no name suffix, so the cell is `k1_off` and `is_reference` is False for it
     # (the predicate wants round_robin), which is why the reference is declared.
     'inbound_select': {
         'ks': [1], 'losses': [0.0], 'zoning': [('off', {'enabled': False})],
         'schedulers': ['lpt'], 'arms': 'all', 'reference': 'k1_off',
-        'run_defaults': ERA_RUN_DEFAULTS,
+        'run_defaults': PHASE1_RUN_DEFAULTS,
+        # DECLARED, never inferred from the spec name.  Which phase a run belongs to is a
+        # decision about what it is FOR -- phase 1 ranks restocking rules on picking labour,
+        # phase 2 ranks unloading policies on the placement score -- and a name containing
+        # `inbound` says nothing about which.  Carried into the launch record and the
+        # cross-run ledger, which is what makes "which runs were phase 2?" one read.
+        'phase': 1,
     },
     # ── the funnel, phase 2: ten inbound policies over phase 1's chosen rule PAIRS ────
     # `rule_pairs` is PHASE2_PAIRS: None until the selection artifact is read, and refused
@@ -346,10 +635,59 @@ SPECS = {
     'inbound_policies': {
         'ks': [1], 'losses': [0.0], 'zoning': [('off', {'enabled': False})],
         'schedulers': ['lpt'], 'rule_pairs': PHASE2_PAIRS,
+        'staffing_pin': PHASE2_STAFFING_PIN,
         'inbound': phase2_inbound_axis(),
         'reference': 'k1_off_fifo',
         'run_defaults': PHASE2_RUN_DEFAULTS,
+        'phase': 2,
     },
+    # ── phase 2 WITHOUT phase 1's answer: the same ten cells under the rider alone ────
+    #
+    # PHASES 1 AND 2 ARE SEQUENCING-INDEPENDENT, established 2026-09-19.  The geometry is
+    # shared by construction -- a multi-cell run freezes the inventory once per pair at run
+    # level before any cell scope opens, so all ten phase-2 cells including `inb_off` plan
+    # the identical warehouse, and phase 1 was deliberately moved to the same arrival regime.
+    # The only machine-enforced cross-phase dependency is the staffing pin, a DIGEST of the
+    # derivation keyed by inventory-pair label: it does not require phase 1 to have run, only
+    # that the warehouse be the one whose digest was copied, and either phase can produce it.
+    # The chosen rule pairs are not checked against phase 1 at all.
+    #
+    # So the ONLY thing forcing sequence is that `inbound_policies` names phase 1's winner
+    # through `PHASE2_PAIRS`.  This spec drops that: the same inbound axis under the `fifo`
+    # rider, which is pre-committed and needs no selection artifact.  Run it and phase 1
+    # together and they are "magic pick" and "magic unload", in parallel, with phase 3 the
+    # cross of the two winner sets.
+    #
+    # WHAT IT CAN AND CANNOT SEPARATE, measured on three cells of the live campaign rather
+    # than assumed.  Against `k1_off_fifo`, the rider's own arms:
+    #
+    #     k1_off_lifo      38 of 40 batch rows differ   picking +0.11%   detention -1.8%
+    #     k1_off_gmyopic    0 of 40 batch rows differ   identical        identical
+    #
+    # So the rider DOES separate a policy that reorders on a rule independent of placement.
+    # It CANNOT separate the gain family: those rank trailers by the placement gain their
+    # contents would earn, and under FIFO restock the placement does not depend on the
+    # ranking, so the gain signal is flat and the tie-break falls back to arrival order.
+    # The yard's out-of-arrival-order steps are 312 in BOTH the `fifo` and `gmyopic` cells
+    # and 330 in `lifo`, which is the same fact read from the trailers.
+    #
+    # `gain_myopic` IS NOT INERT -- its WINNER arms differ from the `fifo` cell's in 35/40
+    # and 37/40 batches. It is inert UNDER THE RIDER, which is a statement about the pairing
+    # and not about the policy.
+    #
+    # REGISTERED, NOT A SUBSTITUTE for `inbound_unload`.  Run it to buy the parallel
+    # licence, the yard and receiving evidence, and a verdict on the placement-independent
+    # policies; do not read a gain-family tie here as a result about that family.
+    'inbound_unload_rider': {
+        'ks': [1], 'losses': [0.0], 'zoning': [('off', {'enabled': False})],
+        'schedulers': ['lpt'], 'rule_pairs': (('fifo', 'fifo'),),
+        'staffing_pin': PHASE2_STAFFING_PIN,
+        'inbound': phase2_inbound_axis(),
+        'reference': 'k1_off_fifo',
+        'run_defaults': PHASE2_RUN_DEFAULTS,
+        'phase': 2,
+    },
+
     # ── the funnel's PILOT GATE: one throwaway cell that decides whether the campaign runs ──
     # Deliberately NOT a phase-2 cell — the arm set is not known until phase 1 ends, so reuse
     # would be circular.  Its job is to answer 10's two acceptance criteria (yard contention
@@ -373,6 +711,305 @@ SPECS = {
         'ks': [1], 'losses': [0.0], 'zoning': [('off', {'enabled': False})],
         'schedulers': ['lpt'], 'arms': ('fifo', 'tmin'), 'reference': 'k1_off',
         'run_defaults': PILOT_RUN_DEFAULTS,
+    },
+    # ── the funnel, phase 2 as REFRAMED 2026-09-18: unloading policies under ONE rule pair ──
+    # `inbound_policies` above multiplied the axes (10 cells x 6 pairs x 2 stock modes = 120
+    # coupled units) for a signal that lives only in the yard family's tail; it was stopped
+    # after three cells (`.scratch/phase-2-campaign/map.md`).  This spec asks the unloading
+    # question alone: the ten policy cells, phase 1's WINNER (`PHASE2_WINNER`) plus the
+    # mandatory `fifo` rider, both stock modes -- plus, since 2026-09-20, the trailer-bound
+    # probe cell (`PHASE2_BOUND_PROBE_K`), so 11 x 2 x 2 = 44 units.  The probe rides the
+    # campaign rather than a run of its own because its whole question is comparative and
+    # its unbounded twin is the `gmyopic` cell HERE, over this run's frozen warehouse.  Scored by `run_unload_ranking` on total site labour, tie-broken by yard
+    # overage; phase 3 (`inbound_confirm`, registered once the chosen cells are copied in)
+    # crosses the best three of each.
+    #
+    # NO STOCK-MODE DEDUP, by decision: `uni_fifo` and `opt_fifo` are byte-identical under
+    # the fifo restock rule (memory `fifo-restock-ignores-initial-placement`), but the twin is
+    # the cheapest unit in a cell and a `duplicate_of` honoured by `strategies_for`,
+    # `_prepare_channel_run`, the run tree and every analysis reader fails the deletion test.
+    'inbound_unload': {
+        'ks': [1], 'losses': [0.0], 'zoning': [('off', {'enabled': False})],
+        'schedulers': ['lpt'], 'rule_pairs': [PHASE2_WINNER, PHASE2_RIDER],
+        'staffing_pin': PHASE2_STAFFING_PIN,
+        'inbound': phase2_inbound_axis(),
+        'reference': 'k1_off_fifo',
+        'run_defaults': PHASE2_RUN_DEFAULTS,
+        'ranking': PHASE2_RANKING,
+        'phase': 2,
+    },
+    # THE CAMPAIGN-SCALE BYTE-IDENTITY PROBE: `inbound_unload`'s reference cell and its first
+    # priced cell, and nothing else, so a run of it can be digested CELL BY CELL against a
+    # finished `inbound_unload` root (`run_digest.py --cell k1_off_gmyopic <ref> <probe>`).
+    # Two cells rather than one, deliberately: a single-cell run samples its inventory
+    # fresh instead of freezing it (`_run_whatif_matrix`), and the reference was frozen.
+    # Built 2026-09-19 for ticket 03 of the phase-2 campaign (the per-drain tier freeze),
+    # where the toy digest cannot reach the yard depths the campaign prices at.
+    '_probe_unload_ref': {
+        'ks': [1], 'losses': [0.0], 'zoning': [('off', {'enabled': False})],
+        'schedulers': ['lpt'], 'rule_pairs': [PHASE2_WINNER, PHASE2_RIDER],
+        'staffing_pin': PHASE2_STAFFING_PIN,
+        'inbound': phase2_inbound_axis(keep=('fifo', 'gmyopic')),
+        'reference': 'k1_off_fifo',
+        'run_defaults': PHASE2_RUN_DEFAULTS,
+        'ranking': PHASE2_RANKING,
+    },
+    # THE TRAILER-BOUND DECISION, ASKED BEFORE THE MATRIX RATHER THAN INSIDE IT.
+    #
+    # `inbound_unload` projects at 14.9 h (measured 2026-09-20 on its own drain rate: 21.4
+    # min per unit across 12 workers, ~188 worker-hours).  The only lever with that order of
+    # magnitude is `INBOUND_TRAILER_BOUND`: `plan_order` costs T(T+1) `place_load` calls and
+    # a bound makes it k(k+1), so at the campaign's measured yard depth of ~17 a bound of 8
+    # is 306 -> 72, 4.25x on the gain evaluation -- which is 85-94% of a priced cell's wall.
+    # Every other lever measured this session is percent-level; the round that ended
+    # 2026-09-20 netted PARITY at campaign scale.
+    #
+    # It is not results-preserving, so it cannot simply be switched on.  Carried as one cell
+    # of the matrix (`k1_off_gmyopic_k8`, `679b18f6`) the answer arrives at the END of the
+    # 14.9 h run it would have shortened -- so this spec asks it FIRST, on the three cells
+    # that can answer it and nothing else:
+    #
+    #   k1_off_fifo         the reference every delta is read against
+    #   k1_off_gmyopic      the unbounded arm
+    #   k1_off_gmyopic_k8   the same policy, bounded at PHASE2_BOUND_PROBE_K
+    #
+    # READ IT AS A PAIR OF QUESTIONS, not one.  (1) What does the bound SAVE -- the priced
+    # cells' wall, side by side.  (2) What does it COST -- `gmyopic`'s gap to `fifo` on the
+    # ranking metric, bounded against unbounded.  A cheaper cell that ranks like `fifo` is
+    # not a win: it would have bought the wall with exactly the discrimination phase 2
+    # exists to measure, and THAT is a publishable finding rather than a failed probe.
+    #
+    # 3 cells x 2 rule pairs x 2 stock modes = 12 units, wall bounded by the slowest
+    # unbounded unit (~2.5-3 h), against 14.9 h for the matrix.
+    '_probe_trailer_bound': {
+        'ks': [1], 'losses': [0.0], 'zoning': [('off', {'enabled': False})],
+        'schedulers': ['lpt'], 'rule_pairs': [PHASE2_WINNER, PHASE2_RIDER],
+        'staffing_pin': PHASE2_STAFFING_PIN,
+        'inbound': phase2_inbound_axis(
+            keep=('fifo', 'gmyopic', f'gmyopic_k{PHASE2_BOUND_PROBE_K}')),
+        'reference': 'k1_off_fifo',
+        'run_defaults': PHASE2_RUN_DEFAULTS,
+        'ranking': PHASE2_RANKING,
+        'phase': 2,
+    },
+    # HOW DEEP THE YARD STANDS WHEN THE DOCK IS SHORT -- FIFO only, so it is cheap (a fifo
+    # unit runs no evaluator) and answers the sizing question before anything priced is
+    # run under scarcity: the gain evaluator costs T(T+1) placements per plan, so a door count
+    # that doubles the yard depth roughly quadruples every gain cell (`.scratch/
+    # inbound-throughput/` 10).  Fifo at 4, 3, 2 and 1 doors, both rule pairs.
+    '_probe_door_depth': {
+        'ks': [1], 'losses': [0.0], 'zoning': [('off', {'enabled': False})],
+        'schedulers': ['lpt'], 'rule_pairs': [PHASE2_WINNER, PHASE2_RIDER],
+        'staffing_pin': PHASE2_STAFFING_PIN,
+        'inbound': door_scarcity_axis(('fifo',), PHASE2_DOOR_PROBE_LEVELS),
+        'reference': 'k1_off_fifo',
+        'run_defaults': PHASE2_RUN_DEFAULTS,
+        'ranking': PHASE2_RANKING,
+        'phase': 2,
+    },
+    # DOES A SHORT DOCK MAKE UNLOADING ORDER MATTER?  The phase-2 question re-asked where
+    # doors bind: the reference, the cheapest-yard gain rule and the gated rule the Experiment
+    # 9 ask names, at 4 and 2 doors.  Registered, not yet launched: its gain cells need the
+    # cheaper evaluator (ticket 04), or the depth probe's word that 2 doors stand shallow enough.
+    'door_scarcity': {
+        'ks': [1], 'losses': [0.0], 'zoning': [('off', {'enabled': False})],
+        'schedulers': ['lpt'], 'rule_pairs': [PHASE2_WINNER, PHASE2_RIDER],
+        'staffing_pin': PHASE2_STAFFING_PIN,
+        'inbound': door_scarcity_axis(('fifo', 'gforecast', 'ggated_h050')),
+        'reference': 'k1_off_fifo',
+        'run_defaults': PHASE2_RUN_DEFAULTS,
+        'ranking': PHASE2_RANKING,
+        'phase': 2,
+    },
+    # THE PLAN-TRACE PROBE (`.scratch/inbound-throughput/` 03): the fifo reference and the
+    # two gain policies, with the two gain cells TRACED every `PHASE2_PLAN_TRACE_EVERY`-th
+    # batch.  A traced cell ranks byte-identically -- the exact plan still decides, the
+    # reductions are priced beside it on the same frozen state and only recorded -- so its
+    # cells keep the campaign's names and `run_digest.py --cell k1_off_gmyopic` against the
+    # finished `inbound_unload` root is the proof the instrument is inert.  The sidecars
+    # are scored offline by `.scratch/inbound-throughput/assets/score_plan_trace.py`.
+    '_probe_plan_trace': {
+        'ks': [1], 'losses': [0.0], 'zoning': [('off', {'enabled': False})],
+        'schedulers': ['lpt'], 'rule_pairs': [PHASE2_WINNER, PHASE2_RIDER],
+        'staffing_pin': PHASE2_STAFFING_PIN,
+        'inbound': [(n, {**ov, 'plan_trace': (PHASE2_PLAN_TRACE_EVERY if n != 'fifo'
+                                               else None)})
+                    for n, ov in phase2_inbound_axis(keep=('fifo', 'gmyopic', 'gforecast'))],
+        'reference': 'k1_off_fifo',
+        'run_defaults': PHASE2_RUN_DEFAULTS,
+        'ranking': PHASE2_RANKING,
+        'phase': 2,
+    },
+    # THE BYTE-IDENTITY TOY MATRIX WITH A PRICED CELL.  `smoketest --profile tiny` runs
+    # `scheduler_ab`, which has no inbound axis, so a refactor of the gain evaluator's pool
+    # path (the copy-on-write views, the pool constructors' unions, the drain) could not be
+    # digested against it -- the code under change never ran.  Two cells off phase 2's own
+    # axis, the reference `fifo` and the priced `gmyopic`, over the two ranked families the
+    # campaign found 39-59x priced (`.scratch/phase-2-campaign/issues/02`) plus the `fifo`
+    # rider, under the campaign's run defaults (coupled, the era, the arrival regime) -- and,
+    # since ticket 03, the winner pair's families `rank_cartlabor` / `rank_minlabor`, because a
+    # refactor of THEIR pools (the travel-balanced and min-labor classes) had no toy gate at
+    # all.  Twenty units at `--max-skus 8000 --coverage-days 1 --n-batches 6`.  Not for
+    # analysis; its only reader is `Tests/bench/run_digest.py` (memory
+    # `toy-run-is-the-byte-identity-instrument`).
+    '_toy_priced': {
+        'ks': [1], 'losses': [0.0], 'zoning': [('off', {'enabled': False})],
+        'schedulers': ['lpt'],
+        'arms': ('fifo', 'rank_random', 'rank_popularity', 'rank_cartlabor', 'rank_minlabor'),
+        'inbound': [e for e in phase2_inbound_axis() if e[0] in ('fifo', 'gmyopic')],
+        'reference': 'k1_off_fifo',
+        'run_defaults': PHASE2_RUN_DEFAULTS,
+    },
+    # The MERGE toy (`.scratch/placement-sortmatch/` S01): the byte-identity instrument for
+    # the merge rung's frontier replay (`Inbound.gain._plan_order_replay`).  `_toy_priced`
+    # carries no merge arm, so it cannot see that path at all; this one runs the two merge
+    # rules plus the fifo rider under the gain policies, on the calltree yard ladder's deep
+    # rung (`Tests/calltree/calltree_growth.py` 'yard': one door, a one-person door team,
+    # zero lead) so the yard actually stands many trailers deep when a plan is priced --
+    # the phase-2 regime leaves the toy fixture's yard one trailer deep, and a
+    # one-candidate plan exercises nothing.  Run it at `--max-skus 2400`.
+    '_toy_merge': {
+        'ks': [1], 'losses': [0.0], 'zoning': [('off', {'enabled': False})],
+        'schedulers': ['lpt'],
+        'arms': ('fifo', 'tmin', 'tmax'),
+        'inbound': phase2_inbound_axis(doors=1, door_team=1, lead_minutes=0.0,
+                                       lead_spread=0.0,
+                                       keep=('fifo', 'gmyopic', 'gforecast', 'ggated_h050')),
+        'reference': 'k1_off_fifo',
+        'run_defaults': PHASE2_RUN_DEFAULTS,
+    },
+    # The FILL TRIAL's toy (`.scratch/inbound-throughput/` 05): the run starts empty, the
+    # declaration arrives through the site yard over a two-day fill span, then the pick stage
+    # runs `--n-batches`.  fifo and the cheapest gain rule, two placement rules, opt arms only
+    # (a fill refuses the uniform stock mode until that decision is made).
+    '_toy_fill': {
+        'ks': [1], 'losses': [0.0], 'zoning': [('off', {'enabled': False})],
+        'schedulers': ['lpt'],
+        'arms': ('fifo', 'rank_cartlabor'),
+        'inbound': [e for e in phase2_inbound_axis() if e[0] in ('fifo', 'gmyopic')],
+        'reference': 'k1_off_fifo',
+        'run_defaults': {**PHASE2_RUN_DEFAULTS, 'inbound_fill_span_days': 2.0},
+    },
+    # THE FILL TRIAL (`.scratch/inbound-throughput/` 06): which unloading policy places stock
+    # best when EVERYTHING must land.  The warehouse starts empty, the whole declaration comes
+    # through the coupled site yard over the derived fill crews, and the 40-batch pick stage
+    # that follows ranks the cells on pick labour (`FILL_RANKING`).  Nine cells (Q23), the
+    # winner pair plus the rider as control (Q4).  The 40k perf catalogue first (Q18), so no
+    # staffing pin: the pin is the reference catalogue's.  OPT ARMS ONLY until the user decides
+    # what the uniform stock mode means in a fill (ticket 05) -- the driver drops them.
+    # Registered, not launched: its gain cells need the cheaper evaluator (ticket 04), and
+    # `_probe_fill_depth` says first how deep a fill's yard stands.
+    'inbound_fill': {
+        'ks': [1], 'losses': [0.0], 'zoning': [('off', {'enabled': False})],
+        'schedulers': ['lpt'], 'rule_pairs': [PHASE2_WINNER, PHASE2_RIDER],
+        'inbound': [e for e in phase2_inbound_axis() if e[0] not in FILL_AXIS_EXCLUDED],
+        'unpinned': 'the 40k fill prototype binds the perf catalogue by design (Q18); its 400k confirmation (ticket 08) carries the pin',
+        'reference': 'k1_off_fifo',
+        'run_defaults': FILL_RUN_DEFAULTS,
+        'ranking': FILL_RANKING,
+        'phase': 'fill',
+    },
+    # HOW DEEP A FILL'S YARD STANDS, and how long the fill runs, before anything priced is
+    # launched into one: fifo and lifo only (no evaluator), the winner pair and the rider.
+    # The gain evaluator costs ~T^3 per drain, and a fill at ratio 0.95 is the deepest
+    # queue this repo has asked it to plan; this probe measures T instead of projecting it.
+    '_probe_fill_depth': {
+        'ks': [1], 'losses': [0.0], 'zoning': [('off', {'enabled': False})],
+        'schedulers': ['lpt'], 'rule_pairs': [PHASE2_WINNER, PHASE2_RIDER],
+        'inbound': [e for e in phase2_inbound_axis() if e[0] in ('fifo', 'lifo')],
+        'unpinned': 'the 40k fill prototype binds the perf catalogue by design (Q18); its 400k confirmation (ticket 08) carries the pin',
+        'reference': 'k1_off_fifo',
+        'run_defaults': FILL_RUN_DEFAULTS,
+        'ranking': FILL_RANKING,
+        'phase': 'fill',
+    },
+    # THE CHURN PROBE (`.scratch/aisle-churn/`, S10-S12): how much a placement rule and an
+    # unloading order move pick labour as the aisles churn faster.  ONE spec, run once per grid
+    # point of demand density x stock depth by the RUN-LEVEL flags (`--store-demand`,
+    # `--ff-demand`, `--first-time-confidence`), because both levers are era inputs the
+    # derivation reads, never cell overrides.  fifo and lifo only (no evaluator: two
+    # velocity-blind orders are EXCHANGEABLE, so their gap is the order question's null, S09),
+    # the winner pair and the fifo rider, both stock modes -- 8 units per grid point.  Ranked
+    # on pick labour like the fill trial; not a fill.
+    '_churn_probe': {
+        'ks': [1], 'losses': [0.0], 'zoning': [('off', {'enabled': False})],
+        'schedulers': ['lpt'], 'rule_pairs': [PHASE2_WINNER, PHASE2_RIDER],
+        'inbound': [e for e in phase2_inbound_axis() if e[0] in ('fifo', 'lifo')],
+        'unpinned': 'the churn grid moves the declared demand and confidence at every point, so no single staffing derivation describes it; it binds the 40k perf catalogue',
+        'reference': 'k1_off_fifo',
+        'run_defaults': PHASE2_RUN_DEFAULTS,
+        'ranking': FILL_RANKING,
+    },
+    # THE CHURN PROBE'S RULE SUPPLEMENT (`.scratch/aisle-churn/` S15): the plan's other
+    # placement rules on BOTH channels -- the demand-dispersing ranked rule, the min-labor LPT,
+    # and the velocity-aware optimal map (the one kind the S09 frontier law says can hold a
+    # ground share above its own occupancy) -- beside the fifo rider, fifo/lifo unloading, both
+    # stock modes.  Same run-level grid flags as `_churn_probe`; run below the dock gate and
+    # the aisle ceiling (k <= 10).
+    '_churn_rules': {
+        'ks': [1], 'losses': [0.0], 'zoning': [('off', {'enabled': False})],
+        'schedulers': ['lpt'],
+        'rule_pairs': [('rank_popularity', 'rank_popularity'),
+                       ('rank_minlabor', 'rank_minlabor'), ('map', 'map'), PHASE2_RIDER],
+        'inbound': [e for e in phase2_inbound_axis() if e[0] in ('fifo', 'lifo')],
+        'unpinned': 'the churn grid moves the declared demand and confidence at every point, so no single staffing derivation describes it; it binds the 40k perf catalogue',
+        'reference': 'k1_off_fifo',
+        'run_defaults': PHASE2_RUN_DEFAULTS,
+        'ranking': FILL_RANKING,
+    },
+    # THE FULL-SCALE INBOUND PERFORMANCE PROBE (`.scratch/inbound-fullscale-perf/`, runs A and
+    # B): the campaign's two shapes of inbound cost at 400k -- an unpriced cell (fifo) and the
+    # cheapest priced one (gmyopic) -- under phase 1's winner pair, the merge rule tmin (the
+    # frontier replay's path) and the fifo rider, both stock modes; 12 units.  Run at
+    # `--n-batches 20 --profiles-dir <reference catalogue>`, the same flags for A and B, so
+    # every difference between the two roots' runtime rows is the code.  `rank_sortmatch`
+    # rides the companion spec below: it has no gain adapter, so a gmyopic cell refuses it.
+    '_inbound_perf_400k': {
+        'ks': [1], 'losses': [0.0], 'zoning': [('off', {'enabled': False})],
+        'schedulers': ['lpt'],
+        'rule_pairs': [PHASE2_WINNER, ('tmin', 'tmin'), PHASE2_RIDER],
+        'inbound': phase2_inbound_axis(keep=('fifo', 'gmyopic')),
+        'unpinned': 'a performance probe compares CODE, not rankings: runs A and B bind the same reference catalogue and flags, and the campaign pin refuses the current derivation (it moved after phase 1)',
+        'reference': 'k1_off_fifo',
+        'run_defaults': PHASE2_RUN_DEFAULTS,
+    },
+    '_inbound_perf_400k_sm': {
+        'ks': [1], 'losses': [0.0], 'zoning': [('off', {'enabled': False})],
+        'schedulers': ['lpt'],
+        'rule_pairs': [('rank_sortmatch', 'rank_sortmatch'), PHASE2_RIDER],
+        'inbound': phase2_inbound_axis(keep=('fifo',)),
+        'unpinned': 'a performance probe compares CODE, not rankings: runs A and B bind the same reference catalogue and flags, and the campaign pin refuses the current derivation (it moved after phase 1)',
+        'reference': 'k1_off_fifo',
+        'run_defaults': PHASE2_RUN_DEFAULTS,
+    },
+    # THE SORT-MATCH PROBE (`.scratch/placement-sortmatch/` S07): does the lab's finalist --
+    # `rank_sortmatch`, a drain's packs by lifetime pick work onto its bins by D + hbar M --
+    # keep its realised-work lead once the simulator routes pickers, swaps carts and bills
+    # put-away?  Against phase 1's winner pair, `tmin` (the same two-sorted-lists machinery
+    # with travel-only keys) and the fifo rider, both stock modes, fifo unloading only (the
+    # order is exchangeable below the dock gate, aisle-churn S12).  Same run-level grid flags
+    # as `_churn_probe`: 8 units per grid point.
+    '_sortmatch_probe': {
+        'ks': [1], 'losses': [0.0], 'zoning': [('off', {'enabled': False})],
+        'schedulers': ['lpt'],
+        'rule_pairs': [('rank_sortmatch', 'rank_sortmatch'), PHASE2_WINNER,
+                       ('tmin', 'tmin'), PHASE2_RIDER],
+        'inbound': [e for e in phase2_inbound_axis() if e[0] == 'fifo'],
+        'unpinned': 'a research grid over the declared demand, like `_churn_probe`; it binds the 40k perf catalogue',
+        'reference': 'k1_off_fifo',
+        'run_defaults': PHASE2_RUN_DEFAULTS,
+        'ranking': FILL_RANKING,
+    },
+    # The door lever's toy: fifo at the campaign's four doors and at one, where the door-team
+    # cap seats 10 of the crew.  Proves a scarce cell builds, runs and records its own door
+    # count end to end in ~2 minutes, before `_probe_door_depth` spends campaign hours on it.
+    '_toy_doors': {
+        'ks': [1], 'losses': [0.0], 'zoning': [('off', {'enabled': False})],
+        'schedulers': ['lpt'],
+        'arms': ('fifo', 'rank_cartlabor'),
+        'inbound': door_scarcity_axis(('fifo',), (1,)),
+        'reference': 'k1_off_fifo',
+        'run_defaults': PHASE2_RUN_DEFAULTS,
     },
     # Schema-preflight canary: the SMALLEST spec that still produces a MULTI-cell tree (so the
     # cell level, `_frozen/`, and the cross-cell what-if outputs all appear).  Two cells x one
@@ -545,12 +1182,110 @@ def swept_rules_of(spec) -> list | None:
     return None if arms in (None, 'all') else list(arms)
 
 
+def inbound_policies_of(spec) -> tuple[str, ...]:
+    """Every yard/dock policy the spec NAMES, distinct and in declaration order — from its
+    inbound axis and its run defaults alike.
+
+    Two key spellings, because the two seams have two: an inbound axis entry states
+    `yard_policy` (a `CONFIG['global']` `inbound_*` name with the prefix dropped, which is
+    what `_inbound_axis` validates against), while `run_defaults` states the full
+    `inbound_yard_policy`.  A gate that read only one of them would pass a spec that names
+    its policy at the other seam.
+    """
+    keys = ('yard_policy', 'dock_policy')
+    names = [ov[k] for _suffix, ov in (spec.get('inbound') or [])
+             for k in keys if (ov or {}).get(k)]
+    defaults = spec.get('run_defaults') or {}
+    names += [defaults[f'inbound_{k}'] for k in keys if defaults.get(f'inbound_{k}')]
+    return tuple(dict.fromkeys(names))
+
+
+def _cells_naming(spec, policies) -> list:
+    """The axis suffixes that name any of `policies`, for a message that points at CELLS —
+    which is what a reader has to go and edit — rather than at policy names."""
+    return [suffix for suffix, ov in (spec.get('inbound') or [])
+            if {(ov or {}).get('yard_policy'), (ov or {}).get('dock_policy')} & set(policies)]
+
+
+def _refuse_unrunnable_cells(spec, name: str) -> None:
+    """Refuse a spec whose DECLARED cells the run would decline at their first drain.
+
+    THE CLASS OF DEFECT (inbound-optimization 31, 33): two honest files that nothing
+    checks against each other.  `phase2_inbound_axis()` declared ten cells and
+    `Inbound/site_space.py` refused two of them under coupling; both were right, both were
+    tested, and the campaign carried two dead cells from the day site-dock closed until a
+    probe run paid its freeze and watched 24 units fail.  The shape reaches this spec
+    registry from two directions and both are checked here:
+
+    * **The inbound axis** names a yard/dock policy that reads a `SpaceView` structure a
+      COUPLED composition does not carry (`uncomposable_policies`).  Conditional on
+      coupling: a single-leaf composition is the view by identity, so the same policy is
+      perfectly runnable uncoupled and refusing it there would be false.
+    * **The arm axis** names a restock rule the gain evaluator has no faithful bundle for
+      (`FAITHFUL_GAIN_FAMILIES`), while some cell names a gain policy.  `rule_pairs` is a
+      HAND-COPIED artifact field and the artifact legitimately reports families that still
+      need `_gain_bundle_for` extended (`needs_bundle_extension`), so copying a ranking
+      before that extension lands is a reachable edit, not a typo.
+
+    Neither is visible to the refusals above it: `validate_spec` reads the spec's SHAPE,
+    and both of these are properties of what the named POLICY and the named RULE can do.
+    """
+    policies = inbound_policies_of(spec)
+    if not policies:
+        return
+
+    # COUPLING AS DECLARED BY THE SPEC, the same source the `rule_pairs` refusal reads.
+    # A `--couple-channels` typed over an uncoupled spec is out of this check's reach and
+    # deliberately so: no registered spec carrying an inbound axis leaves coupling to the
+    # command line, and a gate that guessed at the effective value would be wrong in the
+    # direction that refuses legal runs.
+    if (spec.get('run_defaults') or {}).get('couple_channels'):
+        blocked = uncomposable_policies(policies)
+        if blocked:
+            cells = _cells_naming(spec, blocked)
+            detail = '; '.join(f'{p} reads {sorted(f)}' for p, f in sorted(blocked.items()))
+            raise ValueError(
+                f'{name}: cell(s) {cells} name inbound policies the COUPLED site model '
+                f'cannot run — {detail}. Every cell of a coupled spec composes two leaves '
+                f'(Inbound.site_space.compose_site_view), and a composed view does not '
+                f'carry those structures, so each of these cells dies at its first drain '
+                f'after the run has paid for its freeze. Compose the structure (move the '
+                f'field into COMPOSED_VIEW_FIELDS and merge it) or drop the cells.')
+
+    if not set(policies) & GAIN_POLICIES:
+        return
+    # THE ARM SIDE.  `arms` only when it is a declared list: 'all' is the whole grid and
+    # `None` means "leave CHANNEL_RESTOCKS as committed", neither of which is a chosen set
+    # this check can speak about — and neither reaches a gain cell without `rule_pairs`,
+    # which the refusals above already require of an inbound matrix.
+    declared = spec.get('rule_pairs')
+    rules = ([r for pair in _rule_pairs(declared, name) for r in pair] if declared is not None
+             else list(spec['arms']) if isinstance(spec.get('arms'), (list, tuple)) else [])
+    unfaithful = [r for r in dict.fromkeys(rules) if r not in FAITHFUL_GAIN_FAMILIES]
+    if unfaithful:
+        gain_cells = _cells_naming(spec, set(policies) & GAIN_POLICIES)
+        raise ValueError(
+            f'{name}: names restock rule(s) {unfaithful} and gain cell(s) {gain_cells}. The '
+            f'gain evaluator has a faithful bundle only for '
+            f'{", ".join(FAITHFUL_GAIN_FAMILIES)}, and raises for anything else rather than '
+            f'pricing a fiction under that arm\'s name — so every gain cell of this spec '
+            f'dies at its first drain. Extend _gain_bundle_for AND Inbound.gain.'
+            f'FAITHFUL_GAIN_FAMILIES for those families (the selection artifact flags them '
+            f'as `needs_bundle_extension`), or copy a ranking that stays inside the set.')
+
+
 def validate_spec(spec, name: str = '<spec>') -> None:
-    """Refuse a cell-matrix spec whose SHAPE cannot mean what it says.  Raises ValueError.
+    """Refuse a cell-matrix spec that cannot mean, or cannot DO, what it says.  ValueError.
 
     Called from `get_spec`, which is the single door every run comes through — so this fires
     before the run directory exists, before the catalogue is read and before a worker is
-    forked.  Cheap, total, and pure: it reads the spec and the rule grid, nothing else.
+    forked.  Cheap, total, and pure: it reads the spec against declared registries and
+    nothing else — the rule grid, and (since inbound-optimization 33) the two that say what
+    a named policy and a named rule can actually be run with, never the simulation.
+
+    The shape refusals come first and `_refuse_unrunnable_cells` last; both kinds guard the
+    same thing, a run that completes, publishes, and measures something nobody chose — or,
+    for the last one, one that pays its freeze and then dies at its first drain.
     """
     if spec.get('rule_pairs') is not None and spec.get('arms') is not None:
         raise ValueError(
@@ -572,6 +1307,31 @@ def validate_spec(spec, name: str = '<spec>') -> None:
                 f'uncoupled, the two channels sweep their columns independently and the '
                 f'diagonal means nothing. Carry PHASE2_RUN_DEFAULTS.')
 
+    # ...AND ITS STAFFING PIN.  A rule pair is a ranking, and a ranking is only about the
+    # warehouse it was taken on; the funnel puts a legal BUILD between the phases, so the era
+    # derivation can move in between and phase 2 would execute phase 1's ranking against
+    # different crews and a different line floor.  Refused HERE for the shape (there is a pin
+    # at all) and again per pair at setup for the MATCH (`workunits._record_derived`), because
+    # no derivation exists this early.
+    # ONE DECLARED EXEMPTION: `unpinned`, a sentence saying why this spec runs a rule pair on a
+    # warehouse the pin does not describe -- the fill trial's 40k prototype (inbound-throughput
+    # Q18) is the case: it binds a different catalogue by design, and its 400k confirmation
+    # carries the pin.  A reason, never a flag, so the exemption is read where it is taken.
+    _unpinned = spec.get('unpinned')
+    if _unpinned is not None and not (isinstance(_unpinned, str) and _unpinned.strip()):
+        raise ValueError(f'{name}: `unpinned` must be a sentence saying why the spec runs '
+                         f'unpinned; got {_unpinned!r}')
+    if _unpinned and spec.get('staffing_pin'):
+        raise ValueError(f'{name}: declares both a `staffing_pin` and `unpinned`; one of them '
+                         f'is wrong')
+    if pairs is not None and not spec.get('staffing_pin') and not _unpinned:
+        raise ValueError(
+            f'{name}: declares `rule_pairs` but no `staffing_pin`. Phase 1 ranked ONE '
+            f'warehouse; without the pin a between-phase build that moved the derivation '
+            f'runs that ranking on a different site and nothing notices. Set '
+            f'whatif_config.PHASE2_STAFFING_PIN from restock_selection.json’s '
+            f'`staffing.pin`.')
+
     # AN INBOUND MATRIX MUST STATE ITS ARM SET.  Neither key means "leave CHANNEL_RESTOCKS as
     # committed", which is the full 34-arm suite — 1,360 work units where the funnel budgeted
     # 480, and not the experiment phase 2 is.  The arm set is phase 1's OUTPUT, so a matrix
@@ -582,6 +1342,37 @@ def validate_spec(spec, name: str = '<spec>') -> None:
             f'phase 1 ranked (see run_restock_selection), not the committed default: set '
             f'whatif_config.PHASE2_PAIRS from restock_selection.json\'s `rule_pairs.chosen`, '
             f'including its mandatory {PHASE2_RIDER!r} rider.')
+
+    # LAST, because it is the only refusal here that asks what the named policies and rules
+    # can DO rather than what the spec's shape says — and because the shape has to be sound
+    # before `rule_pairs` can be read for the arm half.
+    _refuse_unrunnable_cells(spec, name)
+    _refuse_unfillable_cells(spec, name)
+
+
+def _refuse_unfillable_cells(spec, name: str) -> None:
+    """Refuse a FILL TRIAL spec whose cells the fill would refuse one at a time.
+
+    `sim_config.fill_spec` refuses an inbound-off cell (no trailers: nothing would land) and a
+    trailer-bound cell -- but only when that cell is PREPARED, which under the flat work pool
+    can be hours into a matrix.  The same two facts are readable off the spec, so they are
+    refused here, before anything runs (inbound-throughput Q23), together with the regime a
+    fill needs at all: the coupled era.
+    """
+    rd = spec.get('run_defaults') or {}
+    if rd.get('inbound_fill_span_days') is None:
+        return
+    if not (rd.get('couple_channels') and rd.get('shift_drain_or_cap')):
+        raise ValueError(f'{name}: a FILL TRIAL needs the coupled era in its run defaults '
+                         f'(couple_channels and shift_drain_or_cap)')
+    bad = [n for n, ov in (spec.get('inbound') or [])
+           if ('trailer_type' in ov and ov['trailer_type'] is None)
+           or ov.get('trailer_bound') is not None]
+    if bad:
+        raise ValueError(
+            f'{name}: cell(s) {bad} cannot run a FILL TRIAL -- an inbound-off cell places '
+            f'nothing (the declaration arrives by trailer) and a trailer bound was refuted as a '
+            f'ranking device; the fill excludes both by decision (inbound-throughput Q23)')
 
 
 def get_spec(name):

@@ -4,6 +4,7 @@ import heapq
 from collections import defaultdict, deque
 from typing import Any
 
+from Warehouse.kernel import perf_probe as _perf
 from Warehouse.catalog.Order import Order
 from Warehouse.layout.Warehouse_Builder import Warehouse
 from Warehouse.layout.Aisle_Storage import Aisle
@@ -21,12 +22,15 @@ log = logging.getLogger(__name__)
 
 # Shared leaf types/constants/helpers live in inventory_common (no import cycle).
 # Re-exported here so `from Inventory_Management import Placement, BinKey, ...` is unchanged.
+from Warehouse.inventory.aisle_ledger import AisleLedger
 from Warehouse.inventory.put_policy import key_for as _put_key_for
+from Warehouse.inventory.put_rungs import (
+    DECLINED, PUT_RUNGS, RungResult, chain_for as _put_chain_for)
 from Warehouse.inventory.put_queue import (
     HeldItems, PutQueueSet, single_queue, store_and_fulfillment)
 from Warehouse.inventory.inventory_common import (
     PutawayItem,
-    AssignmentFn, RankedAssignmentFn, Placement, LoadParams, WarehousePlan,
+    AssignmentFn, RankedAssignmentFn, Placement, WarehousePlan,
     BinKey, binkey_of, is_forward_pick, _SIZE_RANKS, _SIZES_DESCENDING, tier_ranks_for,
     UNIT_CLASSES,
     _equilibrium_qty, _max_qty_fitting_size, own_bin_room,
@@ -35,25 +39,12 @@ from Warehouse.inventory.inventory_common import (
 from Warehouse.inventory.inventory_planning import PlanningMixin
 from Warehouse.inventory.inventory_optimal import OptimalLayoutMixin
 from Warehouse.inventory.inventory_reorder import ReorderMixin
+# Velocity zoning is the FOURTH mixin.  `_apportion` is re-exported rather than
+# merely moved: `from ...Inventory_Management import _apportion` is an existing
+# import, and a refactor is not the place to break one.
+from Warehouse.inventory.inventory_zoning import (
+    ZoningMixin, _apportion, DEFAULT_ZONING_BANDS)
 from Warehouse.inventory.inventory_reorder import BatchTransit as _BatchTransit
-
-
-def _apportion(m: int, weights: list, n: int) -> list:
-    """Allocate `m` aisles across `n` bands proportional to `weights`, with a floor of 1 per band
-    when `m >= n` (so every band is reachable for the zone-filter spill).  When `m < n`, the first
-    `m` (hottest) bands get 1 each and the rest 0 (spill covers the empties).  Largest-remainder."""
-    if m <= 0:
-        return [0] * n
-    if m < n:
-        return [1 if j < m else 0 for j in range(n)]
-    extra = m - n                                   # after giving 1 per band
-    wsum  = sum(weights) or 1
-    raw   = [w / wsum * extra for w in weights]
-    add   = [int(x) for x in raw]
-    order = sorted(range(n), key=lambda j: -(raw[j] - int(raw[j])))
-    for i in range(extra - sum(add)):
-        add[order[i % n]] += 1
-    return [1 + add[j] for j in range(n)]
 
 
 class _MultiQueueView:
@@ -152,7 +143,7 @@ def _ranked_by_score(taken: list, prefers_low: bool) -> list:
             for u, b, sc in taken]
 
 
-class Inventory_Manager(PlanningMixin, OptimalLayoutMixin, ReorderMixin):
+class Inventory_Manager(PlanningMixin, OptimalLayoutMixin, ReorderMixin, ZoningMixin):
 
     #: SITE SCOPE.  True once this manager is one leaf of a SITE that holds more than one
     #: -- stamped by `SiteReceiving.bind` when the SECOND leaf binds, on every leaf
@@ -223,7 +214,7 @@ class Inventory_Manager(PlanningMixin, OptimalLayoutMixin, ReorderMixin):
         # _stock_ranked sub-groups the wave by band, so every arm places within the band.
         # OFF (default) = identity pass-through ⇒ byte-identical (protects FIFO's random.choice).
         self._zoning_enabled: bool = False
-        self._zoning_bands: int = 3
+        self._zoning_bands: int = DEFAULT_ZONING_BANDS
         self._sku_band: dict[int, int] = {}     # sku -> velocity band (0 = hottest)
         self._aisle_band: dict[int, int] = {}   # aisle_id -> geometry band (0 = shallowest/nearest)
         # Per-(tier BinKey, band) free-bin sub-index: the O(#bands) fast path _stock_per_unit uses
@@ -242,6 +233,11 @@ class Inventory_Manager(PlanningMixin, OptimalLayoutMixin, ReorderMixin):
         # Count of queued units per SKU — O(1) alternative to rebuilding a set
         # from the full queue on every check_reorders call.
         self._queued_sku_counts: dict[int, int] = {}
+        # ADR-0003's put-away fallback chain, bound once.  See `put_chain` below and
+        # `Warehouse/inventory/put_rungs.py`.
+        self._put_chain_names: tuple[str, ...] = ()
+        self._put_chain: tuple = ()
+        self.put_chain = None                 # resolves to DEFAULT_PUT_CHAIN
         # Product-quantity on-order trackers (parallel to the unit-count dicts):
         # _queued_qty   = items reordered and ADMITTED UPSTREAM OF A BIN but not yet binned --
         #                 standing on the dock or waiting in a put queue.  Both, deliberately:
@@ -383,6 +379,16 @@ class Inventory_Manager(PlanningMixin, OptimalLayoutMixin, ReorderMixin):
         self._sigma_y: float = 0.0   # per-inch PACE (sec_per_inch of the ft/s y_speed)
         self._sigma_fd: float = 0.0
 
+        # The PICK WORK OWED score (`enable_pick_owed` / `pick_owed`) — what the planned
+        # demand will cost to serve from the CURRENT placement.  None until the harness
+        # binds a demand weighting and a pick cost; see `enable_pick_owed` for why this is
+        # a second accumulator rather than an extension of Sigma f*D above.
+        self._po_weight: dict | None = None     # sku -> planned lines (the demand weight)
+        self._po_hand: dict = {}                # sku -> per-pick handling at its planned qty
+        self._po_x: float = 0.0                 # per-inch PACE, as _sigma_x
+        self._po_y: float = 0.0
+        self._po_brackets: tuple = ()           # height brackets M(y)
+
         # Put-away timing.  None until enable_putaway_timing() binds a crew speed + cost
         # model; then every _execute_placement costs seconds and appends a record.
         # OFF by default so a test, a Diagnostics probe or any direct caller that has no
@@ -404,41 +410,53 @@ class Inventory_Manager(PlanningMixin, OptimalLayoutMixin, ReorderMixin):
         self._bin_pref: dict[int, float] = {}
         self._map_target: dict[int, float] = {}
 
-        # Persistent lift state shared with load-aware assignment functions.
-        self._aisle_sku_sets: dict[int, set[int]]         = defaultdict(set)
-        self._aisle_lift_sum: dict[int, float]             = defaultdict(float)
-        self._aisle_sku_counts: dict[int, dict[int, int]] = defaultdict(dict)
+        # ── THE AISLE LEDGER ──────────────────────────────────────────────────────────
+        # What each aisle currently holds, priced: eleven dicts that are one concept, owned
+        # by one module (Warehouse/inventory/aisle_ledger.py).  Two quantities drifted while
+        # these were eleven loose attributes with an add half in the placement policies and a
+        # drop half in reorder -- see the module docstring.
+        #
+        # The eight AISLE dicts are bound here as direct aliases, not properties: they are
+        # never rebound (only cleared and mutated), they are read on the placement hot path,
+        # and an indirection there is a per-candidate cost.  The three per-SKU PRODUCT dicts
+        # ARE rebound, by init_demand_state, so those are properties with setters below.
+        self.ledger = AisleLedger()
+
+        # Per-aisle membership, shared with the affinity-aware assignment functions.
+        self._aisle_sku_sets: dict[int, set[int]]         = self.ledger.sku_sets
+        self._aisle_sku_counts: dict[int, dict[int, int]] = self.ledger.sku_counts
         # Pre-translated matrix indices mirror of _aisle_sku_sets — eliminates
         # the O(N_aisle_members) dict lookup set-comprehension in delta_lift_idxs.
-        self._aisle_idx_sets: dict[int, set[int]]         = defaultdict(set)
+        self._aisle_idx_sets: dict[int, set[int]]         = self.ledger.idx_sets
+        # The inverse of `_aisle_idx_sets` (matrix index -> aisles holding it); the ledger
+        # mirrors it at its own write points, so this alias exists only for the policy
+        # binding in `strategy_runner` (`_aisle_<book>`), like every other book here.
+        self._aisle_partner_aisles: dict[int, set[int]]   = self.ledger.partner_aisles
         # Per-aisle placed-member COLUMN positions: aisle → {sku_idx → [x_phys, ...]},
         # one x per LIVE bin.  Pruned on reclaim/eviction right beside _aisle_idx_sets,
         # so it holds only SKUs currently in the aisle (no stale positions, no unbounded
         # growth, and the partner-centroid scan is O(distinct SKUs in aisle)).
         # Lets co-demand compaction/expansion + the labor minimiser score a candidate
         # bin by its column distance to an entering SKU's already-placed affinity partners.
-        self._aisle_member_pos: dict[int, dict[int, list[float]]] = defaultdict(lambda: defaultdict(list))
+        self._aisle_member_pos: dict[int, dict[int, list[float]]] = self.ledger.member_pos
         # id(bin) → sku; needed for lift removal after storage is cleared.
         self._bin_sku: dict[int, int] = {}
 
         # Demand-based state for trip-cost assignment functions.
         # Populated by init_demand_state(); unused for strategy A.
-        self._aisle_demand_sum: dict[int, float]   = defaultdict(float)
-        self._sku_demand_product: dict[int, float] = {}   # sku -> f * q
+        self._aisle_demand_sum: dict[int, float]   = self.ledger.demand_sum
 
         # Cost-weighted twin of the demand state: expected picking labor.
         # _sku_pick_load_product[sku] = f * q * cost1 (= order.expected_labor);
         # _aisle_pick_load_sum[aid]   = Σ over the aisle's SKUs.  Maintained in lockstep
         # with the demand_sum state; read by the Rank_labor aisle-balance selector.
-        self._aisle_pick_load_sum: dict[int, float]   = defaultdict(float)
-        self._sku_pick_load_product: dict[int, float] = {}   # sku -> f * q * cost1
+        self._aisle_pick_load_sum: dict[int, float]   = self.ledger.pick_load_sum
 
         # Expected-volume twin (for the cart-swap-aware Rank_cartlabor selector):
         # _sku_vol_product[sku] = f * q * volume (raw expected picked volume mass);
         # _aisle_vol_sum[aid]   = Σ over the aisle's SKUs.  Compared to a per-cart
         # threshold to estimate expected cart swaps.  Maintained like the pick-load twin.
-        self._aisle_vol_sum: dict[int, float]   = defaultdict(float)
-        self._sku_vol_product: dict[int, float] = {}   # sku -> f * q * volume
+        self._aisle_vol_sum: dict[int, float]   = self.ledger.vol_sum
 
         # SKU → bins split by unit type for Task.from_batch lookups.
         # _SortedBins keeps each SKU's bins PERMANENTLY in `location` order — the same
@@ -499,19 +517,53 @@ class Inventory_Manager(PlanningMixin, OptimalLayoutMixin, ReorderMixin):
         self._stock()
         return self
 
-    def init_lift_state(self, affinity: AffinityStore) -> None:
-        """Populate aisle lift state from current warehouse contents.
+    def declare_all(self, orders: list[Order]) -> list[tuple[int, int, float]]:
+        """Declare `orders` WITHOUT placing them: the FILL TRIAL's intake (CONTEXT.md).
 
-        Call after uniform stocking, before swapping to a load-aware
-        assignment_fn.  Ensures reorder decisions see the actual aisle
-        composition rather than starting from zero.  Also rebuilds
-        _current_quantities so the incremental counter is consistent with
-        the actual bin contents after any bulk stocking operation.
+        `enqueue_all`'s bookkeeping minus its admission.  The templates and their declared
+        levels are recorded exactly as intake records them -- `_originals` is what every
+        reorder, `plan_lot` and `owned_skus` read, so a fill that skipped it would receive
+        its own declaration as SKUs nobody owns -- but no unit is packed, admitted or
+        credited as queued.  The declaration arrives through the site yard instead, and the
+        dispatcher credits each lot to `_deferred_qty` as it DISPATCHES it, which is where a
+        reorder's quantity sits too; crediting it here would count units still on a
+        loading plan as on order, and the transit census would disagree with the ledger.
+
+        Returns `(sku, qty, unit_volume)` per order with a positive level, in the order
+        given: the lots the dispatcher shuffles into the world order.
+        """
+        lots: list[tuple[int, int, float]] = []
+        for order in orders:
+            qty = _equilibrium_qty(order)
+            if order.sku not in self._originals and not getattr(order, '_is_reorder', False):
+                self._originals[order.sku] = order
+                self._initial_quantities[order.sku] = qty
+            if qty > 0:
+                lots.append((order.sku, int(qty), order.volume()))
+        return lots
+
+    def init_placement_state(self, affinity: AffinityStore) -> None:
+        """Rebuild every index derived from WHERE things are currently placed.
+
+        Two jobs, and the split matters.  The aisle ledger's membership half --
+        which SKUs an aisle holds, their matrix indices, their bin counts and
+        their column positions -- plus the manager's own per-bin indexes:
+        `_bin_sku`, `_current_quantities` and the per-SKU singleton/pallet sets.
+
+        Call after uniform stocking, before swapping to an affinity-aware
+        assignment_fn, so reorder decisions see the actual aisle composition
+        rather than starting from zero, and so the incremental `_current_quantities`
+        counter agrees with the bins after any bulk stocking operation.
+
+        Named `init_lift_state` until 2026-09-16, when the aisle lift sum it was
+        named for was deleted as write-only.  The name outlived the quantity by
+        about an hour and the method by none of it: everything else it seeds is
+        still load-bearing.
         """
         self._aisle_sku_sets.clear()
-        self._aisle_lift_sum.clear()
         self._aisle_sku_counts.clear()
         self._aisle_idx_sets.clear()
+        self._aisle_partner_aisles.clear()
         self._aisle_member_pos.clear()
         self._bin_sku.clear()
         self._current_quantities.clear()
@@ -525,29 +577,23 @@ class Inventory_Manager(PlanningMixin, OptimalLayoutMixin, ReorderMixin):
                 sku = bin_.storage.order.sku
                 aid = bin_.location[0]
                 qty = bin_.storage.quantity
-                self._aisle_sku_sets[aid].add(sku)
-                counts = self._aisle_sku_counts[aid]
-                counts[sku] = counts.get(sku, 0) + 1
+                self.ledger.add_sku(aid, sku)      # membership only; the levels are
+                self.ledger.count_bin(aid, sku)    # priced by init_demand_state, below
                 self._bin_sku[id(bin_)] = sku
                 self._current_quantities[sku] = (
                     self._current_quantities.get(sku, 0) + qty
                 )
-                idx = sku_to_idx.get(sku)
-                if idx is not None:
-                    self._aisle_idx_sets[aid].add(idx)
-                    self._aisle_member_pos[aid][idx].append(bin_.x_phys)
+                self.ledger.add_bin(aid, sku_to_idx.get(sku), bin_.x_phys)
                 if is_forward_pick(bin_):
                     self._sku_singleton_bins[sku].add(bin_)
                 else:
                     self._sku_pallet_bins[sku].add(bin_)
 
-        for aid, sku_set in self._aisle_sku_sets.items():
-            self._aisle_lift_sum[aid] = affinity.sum_lift(list(sku_set))
 
     def init_travel_costs(self, wp: Any) -> None:
         """Precompute _D on every bin and build the per-aisle sorted secondary index.
 
-        Must be called after init_lift_state() and before swapping to a
+        Must be called after init_placement_state() and before swapping to a
         load-aware assignment_fn built with build_load_*_assignment_fn(...,
         aisle_index=self._aisle_index).  After this call, _index_add and
         _index_remove maintain _aisle_index incrementally.
@@ -574,17 +620,36 @@ class Inventory_Manager(PlanningMixin, OptimalLayoutMixin, ReorderMixin):
                 bisect.insort(by_aisle[b.location[0]], b, key=lambda x: x._D)
         self._travel_costs_ready = True
 
-    def init_demand_state(self, inventory: Any, wp: Any = None) -> None:
+    def init_demand_state(self, inventory: Any, wp: Any = None,
+                          terms: 'tuple[str, ...] | None' = None) -> None:
         """Populate demand-product lookup and per-aisle demand sums.
 
-        Must be called after init_lift_state() so _aisle_sku_sets already
+        Must be called after init_placement_state() so _aisle_sku_sets already
         reflects the actual placement.  Call once per strategy worker before
         swapping to a trip-cost assignment function.
 
         When *wp* is given, also build the cost-weighted labor twin
         (_sku_pick_load_product = f*q*cost1 = order.expected_labor, and the
         per-aisle _aisle_pick_load_sum) used by the Rank_labor balance selector.
+
+        **`terms` prices only the levels the ARM maintains** -- the ledger book names its
+        `PlacementPolicy.ledger_terms` declares.  `None` prices everything, which is what
+        every caller without an arm (tests, the benches, the diagnostics) wants.
+
+        Pricing more than the arm maintains is not free, and it is ticket 20's finding.
+        `enqueue_all` runs the initial stock through the arm's OWN policy, which commits
+        only the levels it scores on; from the first placed unit the others are stale, and
+        `drop_sku` then decrements them unconditionally, so they DECAY.  Measured at 65 of
+        65 aisles on a cluster_map fixture.  Nothing read them -- `aisle_metrics.lift_sum`
+        and `.pick_load_sum` were both deleted on that evidence -- but that is exactly what
+        was true of `vol_sum` until `rank_cartlabor` started reading it.
+
+        The per-SKU PRODUCT goes with its level, deliberately.  Seeding the product without
+        the level would leave `AisleLedger.reconcile()` comparing an empty level against
+        products nobody summed -- a finding about the seed rather than about the warehouse.
         """
+        want_load = terms is None or 'pick_load_sum' in terms
+        want_vol = terms is None or 'vol_sum' in terms
         self._sku_demand_product = {
             c.sku: c.demand.relative_frequency * c.demand.quantity_rate
             for c in inventory.orders
@@ -595,7 +660,7 @@ class Inventory_Manager(PlanningMixin, OptimalLayoutMixin, ReorderMixin):
                 self._sku_demand_product.get(s, 0.0) for s in sku_set
             )
 
-        if wp is not None:
+        if wp is not None and want_load:
             # order.expected_labor reads labor_cost, which the worker sets via
             # compute_labor_cost() before this call.
             self._sku_pick_load_product = {
@@ -607,8 +672,9 @@ class Inventory_Manager(PlanningMixin, OptimalLayoutMixin, ReorderMixin):
                     self._sku_pick_load_product.get(s, 0.0) for s in sku_set
                 )
 
-            # Expected picked-volume mass (f * q * volume) per SKU and per aisle, seeded
-            # from the current placement — read by the Rank_cartlabor cart-swap term.
+        # Expected picked-volume mass (f * q * volume) per SKU and per aisle, seeded
+        # from the current placement — read by the Rank_cartlabor cart-swap term.
+        if wp is not None and want_vol:
             self._sku_vol_product = {
                 c.sku: c.demand.relative_frequency * c.demand.quantity_rate * c.volume()
                 for c in inventory.orders
@@ -618,6 +684,40 @@ class Inventory_Manager(PlanningMixin, OptimalLayoutMixin, ReorderMixin):
                 self._aisle_vol_sum[aid] = sum(
                     self._sku_vol_product.get(s, 0.0) for s in sku_set
                 )
+
+    # ── the ledger's three per-SKU product dicts ──────────────────────────────────────
+    #
+    # Properties rather than aliases because `init_demand_state` REBINDS these (it builds a
+    # fresh dict per call), and a plain alias would silently detach from the ledger at that
+    # point -- leaving `reconcile()` comparing a level against products nobody wrote.  The
+    # eight AISLE dicts are only ever cleared and mutated, so those stay direct aliases.
+    #
+    # Cold by construction: every hot-path consumer receives these as a parameter, hoisted
+    # once when its closure is built, never re-read per candidate.
+
+    @property
+    def _sku_demand_product(self) -> dict[int, float]:      # sku -> f * q
+        return self.ledger.sku_demand_product
+
+    @_sku_demand_product.setter
+    def _sku_demand_product(self, value: dict[int, float]) -> None:
+        self.ledger.sku_demand_product = value
+
+    @property
+    def _sku_pick_load_product(self) -> dict[int, float]:   # sku -> f * q * cost1
+        return self.ledger.sku_pick_load_product
+
+    @_sku_pick_load_product.setter
+    def _sku_pick_load_product(self, value: dict[int, float]) -> None:
+        self.ledger.sku_pick_load_product = value
+
+    @property
+    def _sku_vol_product(self) -> dict[int, float]:         # sku -> f * q * volume
+        return self.ledger.sku_vol_product
+
+    @_sku_vol_product.setter
+    def _sku_vol_product(self, value: dict[int, float]) -> None:
+        self.ledger.sku_vol_product = value
 
     @property
     def available(self) -> list[Aisle.Bin]:
@@ -772,143 +872,6 @@ class Inventory_Manager(PlanningMixin, OptimalLayoutMixin, ReorderMixin):
             if i < len(aisle_lst):
                 del aisle_lst[i]
 
-    # ── velocity zoning setup ────────────────────────────────────────────────
-
-    def configure_zoning(self, enabled: bool, n_bands: int = 3, orders: Any = None,
-                         *, mode: str = 'equal', abc: dict | None = None) -> None:
-        """Enable/disable velocity zoning and precompute the band maps (once, before stocking).
-
-        mode='equal' (default): SKUs and aisles sliced into n_bands EQUAL-COUNT groups (hottest /
-        shallowest = band 0).  mode='abc': SKUs banded by cumulative demand-MASS thresholds
-        (abc['mass_thresholds'], manual A/B/C), and aisles allocated per BinKey PROPORTIONAL to each
-        band's SKU footprint — so the hot A-band is a SMALL aisle fraction and the cold C-band is
-        many rarely-visited aisles (batches skip them).  Disabled ⇒ maps cleared (byte-identical).
-        """
-        self._zoning_enabled = bool(enabled)
-        self._zoning_bands = max(1, int(n_bands))
-        self._sku_band = {}
-        self._aisle_band = {}
-        self._band_index = {}      # rebuilt below when enabled; empty (unused) when off
-        self._band_pos = {}
-        if not self._zoning_enabled:
-            return
-        n = self._zoning_bands
-        if mode == 'abc' and orders is not None:
-            self._build_abc_bands(orders, n, abc)
-            self._build_band_index()
-            return
-        # ── equal-count (default; byte-identical) ─────────────────────────────
-        # SKU velocity band (global; hottest = band 0).
-        if orders is not None:
-            vel = {c.sku: (c.demand.relative_frequency * c.demand.quantity_rate) for c in orders}
-            skus = sorted(vel, key=lambda s: -vel[s])
-            m = len(skus)
-            for i, s in enumerate(skus):
-                self._sku_band[s] = min(n - 1, i * n // m) if m else 0
-        # Aisle geometry band per BinKey (shallowest/nearest = band 0).
-        by_key: dict = defaultdict(list)
-        for aisle in self.warehouse.aisles:
-            if not aisle.bins:
-                continue
-            by_key[binkey_of(aisle.bins[0])].append(aisle)
-        for _key, aisles in by_key.items():
-            aisles.sort(key=lambda a: (getattr(a, 'aisle_width', 0), a.aisle_id))
-            m = len(aisles)
-            for i, a in enumerate(aisles):
-                self._aisle_band[a.aisle_id] = min(n - 1, i * n // m) if m else 0
-        self._build_band_index()
-
-    def _build_band_index(self) -> None:
-        """Partition each free-bin tier list into per-band buckets, once, after the band maps are
-        set.  Anchors the O(#bands) `_band_pick` fast path; maintained incrementally thereafter by
-        `_index_add`/`_index_remove`.  Re-derives `_band_pos` from scratch, so it is correct
-        regardless of whether bins were registered before or after zoning was enabled."""
-        n = self._zoning_bands
-        self._band_index = defaultdict(lambda: [[] for _ in range(n)])
-        self._band_pos = {}
-        for key, lst in self._index.items():
-            buckets = self._band_index[key]
-            for b in lst:
-                band = self._aisle_band.get(b.location[0], 0)
-                self._band_pos[id(b)] = len(buckets[band])
-                buckets[band].append(b)
-
-    def _build_abc_bands(self, orders: Any, n: int, abc: dict | None) -> None:
-        """Manual A/B/C bands: SKUs cut at cumulative demand-mass thresholds; aisles allocated per
-        BinKey by each band's SKU footprint (few hot SKUs ⇒ few hot aisles)."""
-        cuts = list((abc or {}).get('mass_thresholds') or [])
-        # SKU band = # of mass thresholds the cumulative (hottest-first) mass has passed.
-        vel = {c.sku: (c.demand.relative_frequency * c.demand.quantity_rate) for c in orders}
-        total = sum(vel.values()) or 1.0
-        cum = 0.0
-        for s in sorted(vel, key=lambda k: -vel[k]):
-            cum += vel[s] / total
-            self._sku_band[s] = min(n - 1, bisect.bisect_left(cuts, cum))
-        # Per-band footprint = global SKU count (hot band has few SKUs → few aisles).
-        band_counts: dict = {}
-        for band in self._sku_band.values():
-            band_counts[band] = band_counts.get(band, 0) + 1
-        weights = [band_counts.get(j, 0) for j in range(n)]
-        # Aisle allocation per BinKey (shallowest = band 0), floor of 1 per band when m ≥ n so the
-        # _zone_filter spill contract holds; when m < n some bands are empty and spill covers them.
-        by_key: dict = defaultdict(list)
-        for aisle in self.warehouse.aisles:
-            if not aisle.bins:
-                continue
-            by_key[binkey_of(aisle.bins[0])].append(aisle)
-        for _key, aisles in by_key.items():
-            aisles.sort(key=lambda a: (getattr(a, 'aisle_width', 0), a.aisle_id))
-            counts = _apportion(len(aisles), weights, n)
-            idx = 0
-            for band, cnt in enumerate(counts):
-                for _ in range(cnt):
-                    self._aisle_band[aisles[idx].aisle_id] = band
-                    idx += 1
-
-    def _band_of_unit(self, unit: StorageUnit) -> int:
-        return self._sku_band.get(unit.order.sku, 0)
-
-    def _spill_bands(self, target: int):
-        """Band visit order for zoning spill: the unit's band, then COLDER (downgrade to the next
-        hotness), then HOTTER (upgrade) — the single source shared by _zone_filter and _band_pick."""
-        yield from range(target, self._zoning_bands)      # colder-first
-        yield from range(target - 1, -1, -1)              # then hotter
-
-    def _zone_filter(self, unit: StorageUnit, bins: list) -> list:
-        """Restrict *bins* to the unit's velocity band, spilling COLDER-first then HOTTER-fallback:
-        a hot item whose band is full drops to the next available (colder) aisle; a cold item whose
-        band is full UPGRADES toward hotter aisles until it is placed.  Never returns empty.
-
-        The O(len(bins)) partition path used by the ranked wave (once per wave) and the direct unit
-        tests; the per-unit path uses the O(#bands) _band_pick over the maintained sub-index."""
-        target = self._band_of_unit(unit)
-        by_band: dict = defaultdict(list)
-        for b in bins:
-            by_band[self._aisle_band.get(b.location[0], 0)].append(b)
-        for band in self._spill_bands(target):
-            if by_band.get(band):
-                return by_band[band]
-        return bins
-
-    def _band_pick(self, unit: StorageUnit, key) -> list:
-        """O(#bands) equivalent of _zone_filter via the maintained per-band sub-index: the first
-        non-empty band bucket in spill order.  `key` is the tier BinKey from _candidates_raw; the
-        caller guarantees the tier is non-empty, so some bucket is non-empty (the fallback to the
-        raw tier list is unreachable defensive cover)."""
-        buckets = self._band_index[key]
-        for band in self._spill_bands(self._band_of_unit(unit)):
-            if buckets[band]:
-                return buckets[band]
-        return self._index.get(key, [])
-
-    def _group_key(self, unit: StorageUnit):
-        """Ranked-wave grouping key.  With zoning, sub-group by (BinKey, band) so each sub-wave
-        is a single band (the once-per-wave candidate fetch is then band-correct); OFF ⇒ BinKey
-        only (byte-identical)."""
-        if self._zoning_enabled:
-            return (binkey_of(unit), self._band_of_unit(unit))
-        return binkey_of(unit)
-
     # ── placement ───────────────────────────────────────────────────────────
 
     def _candidates(self, unit: StorageUnit) -> list[Aisle.Bin]:
@@ -1017,9 +980,7 @@ class Inventory_Manager(PlanningMixin, OptimalLayoutMixin, ReorderMixin):
         else:
             self._sku_pallet_bins[sku].add(bin_)
         if self._affinity is not None:
-            aid    = bin_.location[0]
-            counts = self._aisle_sku_counts[aid]
-            counts[sku] = counts.get(sku, 0) + 1
+            self.ledger.count_bin(bin_.location[0], sku)
         self._reorder_placements += 1
         if self._sigma_freq is not None:
             self._sigma_fd += self._sigma_delta(sku, bin_)
@@ -1658,6 +1619,29 @@ class Inventory_Manager(PlanningMixin, OptimalLayoutMixin, ReorderMixin):
             if queue.items and not queue.can_start(deadline):
                 queue.cut += len(queue.items)
 
+    @property
+    def put_chain(self) -> tuple[str, ...]:
+        """ADR-0003's fallback rung names, in order — what `_stock_per_unit` walks.
+
+        The ADR parks two rejected alternatives (home bin, relocate on top-up) and says the
+        rule "may become a knob later, which is why the rework is recorded rather than
+        hidden".  This is that knob: a chain is a tuple of names, resolved through
+        `put_rungs.chain_for`, which refuses an unknown one rather than leaving a rung that
+        silently never fires.  Before ticket 17 the same change was an edit inside a
+        180-line loop.
+
+        Setting it does NOT re-litigate the ADR.  The default IS the ADR's ruling, and
+        `put_rungs.DEFAULT_PUT_CHAIN` records what a reordering forfeits.
+        """
+        return self._put_chain_names
+
+    @put_chain.setter
+    def put_chain(self, names) -> None:
+        self._put_chain_names = _put_chain_for(names)
+        # Bound once, not resolved per unit: this is walked for every queued unit on every
+        # drain, and a `getattr` per rung per unit would be a real per-placement cost.
+        self._put_chain = tuple(getattr(self, PUT_RUNGS[n]) for n in self._put_chain_names)
+
     def _stock_per_unit(self, budget: int | None = None, queue=None,
                         deadline: float | None = None) -> None:
         """Place queued StorageUnit objects one at a time via placement.place_one.
@@ -1665,14 +1649,17 @@ class Inventory_Manager(PlanningMixin, OptimalLayoutMixin, ReorderMixin):
         Used for initial enqueue, FIFO/cohesion reorders, and the stragglers a ranked
         wave leaves behind.  The coupling guard runs in _stock() (the single entry).
 
-        Placement failures:
-          1. Repack into a smaller pallet size tier (retried immediately via appendleft).
-          2. Fall back to singleton bins of the same order type (same).
-          3. If no bin is available, the unit stays in the queue (FIFO, no expiry).
+        **The fallback chain is `self._put_chain`, not a branch tree in here.** ADR-0003
+        fixes what happens when no empty bin fits -- the SKU's own bins, then a repack into
+        a smaller tier, then a singleton rescue, then pending -- and each of those is a rung
+        answering `RungResult` (`Warehouse/inventory/put_rungs.py`). This loop walks the
+        chain, takes the first rung that did something, and books it. Adding a rung is a
+        name in a tuple; it used to be an edit inside these 180 lines.
 
         ``budget`` caps PLACEMENTS, not pops: a repack splits one unit into several and
         pushes them back, and charging a budget for that would make the cap depend on how
-        badly the warehouse is packed rather than on how much the crew can move.
+        badly the warehouse is packed rather than on how much the crew can move. A rung
+        reports its own `bins`, so a unit absorbed into three of its own bins costs three.
 
         ``deadline`` is the day's whistle on the crew's batch-local clock; see `_stock`.
         Checked per unit rather than once, because each put advances the clock that decides
@@ -1697,139 +1684,170 @@ class Inventory_Manager(PlanningMixin, OptimalLayoutMixin, ReorderMixin):
                 pending.extend(waiting)
                 waiting.clear()
                 break
-            item   = waiting.popleft()
-            unit   = item.unit
-            order = unit.order
-            sku    = order.sku
+            item = waiting.popleft()
+            unit = item.unit
+            sku  = unit.order.sku
 
-            # B/C: aisle_index is active — assign derives BinKey from unit directly.
-            # A: uniform assignment needs a real candidates list.  Under zoning, take the O(#bands)
-            # _band_pick fast path (same in-band candidate SET as _zone_filter, off the maintained
-            # sub-index) instead of the O(free-bins) partition — this per-unit path is what made
-            # zoned FIFO O(placements x free-bins).  OFF ⇒ unchanged (_candidates) ⇒ byte-identical.
-            if self._travel_costs_ready:
-                candidates = None
-            elif self._zoning_enabled:
-                key, bins  = self._candidates_raw(unit)
-                candidates = self._band_pick(unit, key) if bins else bins
-            else:
-                candidates = self._candidates(unit)
-            bin_       = self.placement.place_one(unit, candidates)
+            # ADR-0003's order, walked. The first rung that did anything wins; a chain that
+            # declines all the way through means no bin anywhere can hold this unit, and it
+            # goes to a local `pending` deque that becomes the new queue and retries next
+            # batch. There is NO expiry: a unit no bin can ever hold retries forever, and
+            # `mgr.queue_depth` is the only signal it is happening. (An earlier comment here
+            # described a `_MAX_DRAIN_RETRIES` abandonment cap; no such constant has ever
+            # existed in the repo.)
+            res = DECLINED
+            for rung in self._put_chain:
+                res = rung(unit, item, queue)
+                if res:
+                    break
+            if not res:
+                pending.append(item)
+                continue
 
-            if bin_ is not None:
-                self._execute_placement(unit, bin_, source=item.source)
-                placed += 1
-            else:
-                # No EMPTY bin fits this unit.  Attempt the fallback chain in order
-                # (ADR-0003 fixes the order; the first rung is the new one):
-                #   0. The SKU's OWN bins, fullest first, filled to capacity.
-                #   1. Repack into smaller pallet size tier (existing logic).
-                #   2. Fall back to singleton bins of the same order type.
-                #   3. If all else fails, the unit goes to a local `pending` deque
-                #      that becomes the new _stock_queue, and it retries next batch.
-                #      There is NO expiry: a unit no bin can ever hold retries forever,
-                #      and `mgr.queue_depth` is the only signal it is happening.  (An
-                #      earlier version of this comment described a `_MAX_DRAIN_RETRIES`
-                #      abandonment cap; no such constant has ever existed in the repo.)
-                #
-                # 0 AHEAD OF 1 AND 2 IS THE WHOLE POINT: the rescues exist for a pallet
-                # meeting a small-bin warehouse, and they must not fire for a carton whose
-                # own shelf has room.  A rescue is rework; a top-up is a put.
-                repacked = False
-                shc = order.storage_handle_config
-
-                # ── rung 0: the SKU's own bins (ADR-0003) ─────────────────────────
-                _topups_before = self._put_topups
-                took = self._top_up_own_bins(unit, source=item.source, queue=queue)
-                if took:
-                    # The budget counts PLACEMENTS, and a unit absorbed into three own bins
-                    # is three trips, three `bin_placement` rows and three `_reorder_placements`
-                    # -- so it must cost three here too, or a crew cap is silently generous
-                    # exactly when the warehouse is most fragmented.  Read off the flow rather
-                    # than returned, so `_top_up_own_bins` keeps its one-number interface.
-                    _bins_touched = self._put_topups - _topups_before
-                    if took == unit.quantity:
-                        # Fully absorbed: the unit is off the queue for good, so the
-                        # queued-unit count drops exactly as `_execute_placement` drops it.
-                        n_q = self._queued_sku_counts.get(sku, 0)
-                        if n_q <= 1:
-                            self._queued_sku_counts.pop(sku, None)
-                        else:
-                            self._queued_sku_counts[sku] = n_q - 1
-                        placed += _bins_touched
-                        continue
-                    # Partial: the remainder goes back on the queue as ONE unit and takes
-                    # the chain from the top -- a smaller unit may now find an empty bin,
-                    # which is still empty-first.  One unit in, one unit out, so
-                    # `_queued_sku_counts` needs no delta (unlike the rescues, which split).
-                    waiting.appendleft(
-                        item.respawn(type(unit)(order, unit.quantity - took)))
-                    placed += _bins_touched
-                    continue
-
-                # ── rescue 1: repack into a smaller size tier (pallet OR fulfillment) ──
-                # Both are size-tiered; tier_ranks_for() + the unit class select the family.
-                if unit.unit_category in UNIT_CLASSES and unit.storage_size is not None:
-                    utype        = unit.unit_category
-                    unit_cls, ranks, sizes_desc = UNIT_CLASSES[utype]
-                    current_rank = ranks.get(unit.storage_size, 99)
-                    for size in sizes_desc:
-                        if ranks[size] >= current_rank:
-                            continue   # same or larger tier — already failed
-                        avail = self._index.get(
-                            (shc.handling, shc.category, size, utype))
-                        if not avail:
-                            continue
-                        max_q = _max_qty_fitting_size(order, size, utype)
-                        if max_q <= 0:
-                            continue
-                        remaining  = unit.quantity
-                        new_units: list[StorageUnit] = []
-                        while remaining > 0:
-                            q = min(remaining, max_q)
-                            new_units.append(unit_cls(order, q))
-                            remaining -= q
-                        delta = len(new_units) - 1
-                        if delta:
-                            self._queued_sku_counts[sku] = (
-                                self._queued_sku_counts.get(sku, 1) + delta
-                            )
-                        # The rework is RECEIVING work, priced per resulting pack.
-                        self._charge_repack(order, new_units)
-                        for u in reversed(new_units):
-                            waiting.appendleft(item.respawn(u))
-                        repacked = True
-                        break
-
-                # ── rescue 2: singleton bins of same order type (store only; a
-                #    fulfillment unit has no singleton fallback — it stays ff) ──
-                if not repacked and unit.unit_category != FULFILLMENT:
-                    max_sing = _sq_max(order, Singleton)
-                    avail = self._index.get((shc.handling, shc.category, None, 'singleton'))
-                    if max_sing > 0 and avail:
-                        remaining = unit.quantity
-                        new_units: list[StorageUnit] = []
-                        while remaining > 0:
-                            q = min(remaining, max_sing)
-                            new_units.append(Singleton(order, q))
-                            remaining -= q
-                        delta = len(new_units) - 1
-                        if delta:
-                            self._queued_sku_counts[sku] = (
-                                self._queued_sku_counts.get(sku, 1) + delta
-                            )
-                        # Same rework, same price -- a singleton rescue is a repack that
-                        # happens to land in the forward-pick family.
-                        self._charge_repack(order, new_units)
-                        for u in reversed(new_units):
-                            waiting.appendleft(item.respawn(u))
-                        repacked = True
-
-                # ── no bin available — hold in queue, retry next batch ────────
-                if not repacked:
-                    pending.append(item)
+            placed += res.bins
+            for u in reversed(res.units):
+                waiting.appendleft(item.respawn(u))
+            # ── the bookkeeping that was written five times, written once ──────────
+            # The item was POPPED, so it stops counting as one queued unit and
+            # `len(res.units)` take its place. The two forms below are NOT the same
+            # expression, and that difference was invisible while it lived in three
+            # separate blocks: leaving the queue POPS the key at zero (the form
+            # `_execute_placement` uses), while a split ADDS with a default of 1.
+            if not res.counts_booked:
+                back = len(res.units)
+                if back == 0:                      # gone for good
+                    n_q = self._queued_sku_counts.get(sku, 0)
+                    if n_q <= 1:
+                        self._queued_sku_counts.pop(sku, None)
+                    else:
+                        self._queued_sku_counts[sku] = n_q - 1
+                elif back > 1:                     # split into several
+                    self._queued_sku_counts[sku] = (
+                        self._queued_sku_counts.get(sku, 1) + (back - 1)
+                    )
+                # back == 1 is one unit in, one unit out -- no delta, and saying so
+                # explicitly is why the partial top-up needed a comment before.
         queue.items = pending
         self._placed_this_call += placed
+
+    # ── the put-away rungs (ADR-0003) ─────────────────────────────────────────────────
+    #
+    # Each answers `(unit, item, queue) -> RungResult`; falsy means DECLINED and the chain
+    # walks on. The bodies are here rather than in `put_rungs.py` because they reach into
+    # `_index`, `_execute_placement`, `_top_up_own_bins` and `_charge_repack` -- the depth
+    # that lets `put_policy`'s adapters live in their own module and stops these from doing
+    # the same. `put_rungs.py` owns the result type, the registry and the resolver.
+
+    def _rung_empty_bin(self, unit: StorageUnit, item, queue) -> RungResult:
+        """Rung 0: an EMPTY bin, chosen by the arm's own placement policy.
+
+        THE ONLY RUNG THAT RANKS ANYTHING, and ADR-0003 says why it stays first: "the
+        new-bin decision is where placement optimisation happens: a restock that returned to
+        its own bin would hand the arms nothing to rank until a shelf was taken to zero."
+        Demoting this rung would leave every arm running and every comparison between them
+        measuring less, with nothing raising.
+        """
+        # B/C: aisle_index is active — assign derives BinKey from unit directly.
+        # A: uniform assignment needs a real candidates list.  Under zoning, take the O(#bands)
+        # _band_pick fast path (same in-band candidate SET as _zone_filter, off the maintained
+        # sub-index) instead of the O(free-bins) partition — this per-unit path is what made
+        # zoned FIFO O(placements x free-bins).  OFF ⇒ unchanged (_candidates) ⇒ byte-identical.
+        if self._travel_costs_ready:
+            candidates = None
+        elif self._zoning_enabled:
+            key, bins  = self._candidates_raw(unit)
+            candidates = self._band_pick(unit, key) if bins else bins
+        else:
+            candidates = self._candidates(unit)
+        bin_ = self.placement.place_one(unit, candidates)
+        if bin_ is None:
+            return DECLINED
+        self._execute_placement(unit, bin_, source=item.source)
+        # `_execute_placement` drops the queued count itself, because it is also reached from
+        # callers that never had a queue item; the driver must not drop it a second time.
+        return RungResult(bins=1, counts_booked=True)
+
+    def _rung_own_bins(self, unit: StorageUnit, item, queue) -> RungResult:
+        """Rung 1: the SKU's OWN bins, fullest first, filled to capacity (ADR-0003).
+
+        AHEAD OF THE TWO RESCUES IS THE WHOLE POINT: the rescues exist for a pallet meeting
+        a small-bin warehouse, and they must not fire for a carton whose own shelf has room.
+        A rescue is rework; a top-up is a put.
+
+        The bin count is read off the `_put_topups` FLOW rather than returned, so
+        `_top_up_own_bins` keeps its one-number interface.  It matters: a unit absorbed into
+        three own bins is three trips, three `bin_placement` rows and three
+        `_reorder_placements`, so it must cost three against the budget too, or a crew cap is
+        silently generous exactly when the warehouse is most fragmented.
+
+        A PARTIAL absorb sends the remainder back as ONE unit to take the chain from the
+        top -- a smaller unit may now find an empty bin, which is still empty-first.
+        """
+        before = self._put_topups
+        took = self._top_up_own_bins(unit, source=item.source, queue=queue)
+        if not took:
+            return DECLINED
+        bins = self._put_topups - before
+        if took == unit.quantity:
+            return RungResult(bins=bins)
+        return RungResult(bins=bins,
+                          units=(type(unit)(unit.order, unit.quantity - took),))
+
+    def _rung_repack(self, unit: StorageUnit, item, queue) -> RungResult:
+        """Rung 2: repack into a smaller size tier — pallet OR fulfillment.
+
+        Both families are size-tiered; `UNIT_CLASSES` + the unit class select which.  The
+        rework is RECEIVING work, priced per RESULTING pack (`_charge_repack`).
+        """
+        if unit.unit_category not in UNIT_CLASSES or unit.storage_size is None:
+            return DECLINED
+        order = unit.order
+        shc   = order.storage_handle_config
+        utype = unit.unit_category
+        unit_cls, ranks, sizes_desc = UNIT_CLASSES[utype]
+        current_rank = ranks.get(unit.storage_size, 99)
+        for size in sizes_desc:
+            if ranks[size] >= current_rank:
+                continue   # same or larger tier — already failed
+            avail = self._index.get((shc.handling, shc.category, size, utype))
+            if not avail:
+                continue
+            max_q = _max_qty_fitting_size(order, size, utype)
+            if max_q <= 0:
+                continue
+            remaining = unit.quantity
+            new_units: list[StorageUnit] = []
+            while remaining > 0:
+                q = min(remaining, max_q)
+                new_units.append(unit_cls(order, q))
+                remaining -= q
+            self._charge_repack(order, new_units)
+            return RungResult(units=tuple(new_units))
+        return DECLINED
+
+    def _rung_singleton(self, unit: StorageUnit, item, queue) -> RungResult:
+        """Rung 3: singleton bins of the same order type — STORE ONLY.
+
+        A fulfillment unit has no singleton fallback; it stays ff.  Same rework and same
+        price as the repack above: a singleton rescue is a repack that happens to land in
+        the forward-pick family.
+        """
+        if unit.unit_category == FULFILLMENT:
+            return DECLINED
+        order    = unit.order
+        shc      = order.storage_handle_config
+        max_sing = _sq_max(order, Singleton)
+        avail    = self._index.get((shc.handling, shc.category, None, 'singleton'))
+        if max_sing <= 0 or not avail:
+            return DECLINED
+        remaining = unit.quantity
+        new_units: list[StorageUnit] = []
+        while remaining > 0:
+            q = min(remaining, max_sing)
+            new_units.append(Singleton(order, q))
+            remaining -= q
+        self._charge_repack(order, new_units)
+        return RungResult(units=tuple(new_units))
 
 
     @property
@@ -2241,7 +2259,18 @@ class Inventory_Manager(PlanningMixin, OptimalLayoutMixin, ReorderMixin):
                 # POOLED: the DRAIN owns the order, the pool owns the choice.  One snapshot
                 # per group, exactly as the wave took -- the candidate set never depended on
                 # the order, because every unit in a group shares a BinKey.
+                _t = _perf.now()
                 pool = self.placement.open_pool(self._candidates(units[0]), units[0])
+                # A pool that decides its pairing for the WHOLE group (an index match:
+                # `Assignment_Functions._SortMatchPool`) is shown the group before anyone is
+                # served, so a narrow window changes who goes first but not which bin each
+                # unit gets.  No other pool has the hook, and for them this is nothing.
+                prepare = getattr(pool, 'prepare', None)
+                if prepare is not None:
+                    prepare(units)
+                _perf.add('put_open', _perf.now() - _t)
+                _perf.count('put_opens')
+                _perf.count('put_units', len(units))
                 taken = []
                 for unit in self._serve_order(pool, units, window, put_key):
                     bin_, score = pool.take(unit)

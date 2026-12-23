@@ -46,6 +46,25 @@ from Optimization.simconfig.constants import _FF_PICKERS, _STORE_PICKERS, PROVEN
 _DEFAULTS = {'store_pickers': _STORE_PICKERS, 'ff_pickers': _FF_PICKERS}
 
 
+def _leaf_source() -> str:
+    """One leaf, in three pieces since ticket 06.
+
+    `_build_arm` constructs the arm and returns an `ArmAssembly`; `_build_leaf` closes the two
+    batch halves over it; `_shift_close_out` is the day close-out the stepping half calls.
+    A question about "what the runner does" spans all three, and a scan of one would now pass
+    by looking in the wrong place.
+
+    All three are module-level since ticket 07, so the result parses as a module with no
+    dedent — these scans `ast.parse` what they get back.
+    """
+    import inspect
+
+    from Optimization.simdriver import strategy_runner as _sr
+    return (inspect.getsource(_sr._build_arm)
+            + inspect.getsource(_sr._build_leaf)
+            + inspect.getsource(_sr._shift_close_out))
+
+
 @pytest.fixture()
 def restore():
     """CONFIG is mutated in place and shared; put it back however the test exits."""
@@ -186,9 +205,14 @@ def test_the_flag_rejects_a_zero_crew_at_the_parser():
 
 
 def test_the_override_loop_writes_every_staffing_key():
-    from Optimization import run_simulation
-    src = inspect.getsource(run_simulation.main)
-    assert 'for _k in STAFFING_KEYS:\n        g[_k] = getattr(args, _k)' in src
+    from Optimization.config.sim_config import KNOB_BY_NAME, STAFFING_KEYS
+    # The family loop became THE registry loop: every staffing key is a declared knob written
+    # back unconditionally, which is what the old source literal asserted -- and the registry
+    # also guarantees the family tuple itself is derived rather than hand-kept.
+    for _k in STAFFING_KEYS:
+        assert _k in KNOB_BY_NAME, f'{_k}: not a declared knob, so no loop carries it'
+        assert KNOB_BY_NAME[_k].apply == 'always', f'{_k}: not written back unconditionally'
+        assert KNOB_BY_NAME[_k].family == 'staffing', f'{_k}: lost its family'
 
 
 # ── seam 4: recorded, and restored on BOTH paths ──────────────────────────────────
@@ -288,7 +312,7 @@ def test_the_worker_checks_its_crew_against_the_record_and_never_the_module():
                     node.body.pop(0)
         return ast.unparse(tree)
 
-    body = _code(sr._build_leaf)
+    body = _code(sr._build_arm) + _code(sr._build_leaf)
     assert '_check_declared_crew(args, k_pickers, site_crews=unit is None)' in body, \
         'the worker no longer checks'
     # And the SITE half is checked once per unit, never per leaf. Two leaves each verifying

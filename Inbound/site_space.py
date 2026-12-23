@@ -48,7 +48,75 @@ from __future__ import annotations
 
 from Warehouse.kernel.regime import regime_of
 
+from Inbound.priorities import view_needs
 from Inbound.space import SpaceView
+
+# ── what a composition carries, declared rather than discovered ───────────────────
+#
+# Every `SpaceView` field is in exactly ONE of these two sets, and
+# `test_campaign_cells_can_run.py` pins the partition against `SpaceView.__slots__`.  The
+# exhaustiveness IS the feature: a new field added to the view lands in neither set and
+# fails that test, so classifying it is a decision somebody makes rather than a default
+# somebody inherits.  Derive-one-from-the-other would give it a default in whichever
+# direction is cheapest to write, which is how the window got here.
+#
+# They are read from two places and mean two different things to each.  The composer
+# below REFUSES any contribution carrying an uncomposed field, generically — so the
+# refusal cannot fall behind the declaration.  `uncomposable_policies` reads them the
+# other way, to tell a campaign axis which of its declared cells would die at their first
+# drain (inbound-optimization 33).
+
+#: The fields `compose_site_view` actually merges.  Each is handled explicitly below, and
+#: each is in the returned view.
+COMPOSED_VIEW_FIELDS: frozenset = frozenset({
+    'empties', 'emptied_at', 'predicted', 'released_at', 'versions', 'frozen_at',
+    'window'})
+
+#: The fields it declines — EMPTY since "Build the coupled futuresight window zip"
+#: (inbound-optimization 34) composed `window`, the only member this set ever had.
+#:
+#: KEPT RATHER THAN DELETED, and the emptiness is the interesting state.  Deleting it
+#: deletes the PARTITION, and the partition is what makes a new `SpaceView` field a
+#: decision somebody makes instead of a default somebody inherits — which is the exact
+#: route `window` took in.  A leaf carrying a member is refused LOUDLY: a composed view
+#: that silently answers None where a leaf answered something is, for a field an arm
+#: REQUIRES, a dead arm rather than a degraded one.
+#:
+#: The composer's refusal below reads this set generically, so an empty set leaves that
+#: loop unexercised — `test_site_space_view.py` re-classifies a field for the length of
+#: one call to keep it provably live (memory `real-test-coverage-is-317`).
+UNCOMPOSED_VIEW_FIELDS: frozenset = frozenset()
+
+
+def uncomposable_policies(policies) -> dict:
+    """`{policy: the fields it reads that a coupled composition does not carry}`, for the
+    policies that have any — empty when every one of them can run coupled.
+
+    THE JOIN, and the only place the two halves meet.  `POLICY_VIEW_NEEDS` says what an
+    entry opens; `COMPOSED_VIEW_FIELDS` says what a two-leaf view can hand it.  A
+    campaign axis names policies, so this is what a spec-time gate can ask without
+    building a warehouse: `validate_spec` calls it over the cells a coupled spec declares
+    and refuses before the run directory exists, where the failure it replaces was a
+    burned freeze and 24 units dying at their first drain.
+
+    Unknown policy names raise (`view_needs`): a gate that skipped what it could not
+    resolve would pass the one spelling mistake the registries also miss.
+
+    AGAINST WHAT IS COMPOSED, never against what is refused, and the difference is the
+    whole generality of this predicate.  The two sets partition the view, so for today's
+    fields the answers are identical — but `UNCOMPOSED_VIEW_FIELDS` empties when 34 lands
+    the window zip, and an intersection with an empty set can never catch anything again.
+    Subtracting the composed set keeps asking the question the class is actually about:
+    *does this policy need a structure a composed view does not carry* — which still has
+    an answer for a field nobody has classified yet, and for one that does not exist on
+    the view at all.
+    """
+    out = {}
+    for policy in dict.fromkeys(policies):
+        blocked = view_needs(policy) - COMPOSED_VIEW_FIELDS
+        if blocked:
+            out[policy] = blocked
+    return out
 
 
 def compose_site_view(contributions) -> SpaceView | None:
@@ -95,23 +163,22 @@ def compose_site_view(contributions) -> SpaceView | None:
             f'the leaves froze at different instants {sorted(stamps)}; one drain is one '
             f'freeze, and `frozen_at` is the urgency gate\'s "now"')
 
-    # THE FUTURESIGHT WINDOW IS REFUSED, NOT ZIPPED.  The rule is settled and written down
-    # below for whoever lifts this; what is refused is shipping it unexercised.  `_window`
-    # is None on every LAWFUL arm (`futuresight` is the declared-unlawful entry), so a zip
-    # here would be a path no run takes -- and an unexercised path is not a feature, it is
-    # a place for one to rot (memory `hand-run-test-tiers-rot-silently`).
+    # AN UNCOMPOSED FIELD IS REFUSED, NOT DROPPED -- over the DECLARATION at the top of
+    # this module rather than a branch per field, so the refusal cannot fall behind the
+    # set (the two would then be the same two-honest-files gap this join exists to close).
+    # `window` is the only member today; its zip rule is written on the declaration.
     #
-    # The rule, when a lawful arm needs it: zip the two tuples BY BATCH INDEX (legitimate --
-    # one batch is one site day, and the staffing derivation refuses channels with different
-    # batch counts), then union each pair of `{sku: qty}` dicts, which are disjoint because
-    # no SKU belongs to both leaves.
-    windowed = [r for r, v in entries if v.window is not None]
-    if windowed:
-        raise ValueError(
-            f'leaf/leaves {windowed} carry a futuresight window, and composing two windows '
-            f'is a rule this function states but deliberately does not implement: no lawful '
-            f'arm builds one, so the zip would ship unexercised. See the comment above this '
-            f'refusal for the rule to build when an arm needs it')
+    # `is not None` and not truthiness: an EMPTY window is a futuresight run at the end of
+    # its script, which is a real value and still uncomposable.
+    for field in sorted(UNCOMPOSED_VIEW_FIELDS):
+        carriers = [r for r, v in entries if getattr(v, field) is not None]
+        if carriers:
+            raise ValueError(
+                f'leaf/leaves {carriers} carry `{field}`, a SpaceView structure '
+                f'`compose_site_view` declines to compose '
+                f'(UNCOMPOSED_VIEW_FIELDS). Every policy that reads it is unrunnable '
+                f'coupled, which `uncomposable_policies` reports at spec build; see the '
+                f'declaration for the rule to implement when one has to run')
 
     empties: dict = {}
     predicted: dict = {}
@@ -166,6 +233,65 @@ def compose_site_view(contributions) -> SpaceView | None:
                     f'different bins and not one bin emptied twice')
             emptied_at[bin_id] = stamp
 
+    # THE FUTURESIGHT WINDOW: ZIP BY BATCH INDEX, THEN UNION EACH PAIR OF `{sku: qty}`.
+    # Indexing is legitimate because ONE BATCH IS ONE SITE DAY: both leaves advance one
+    # script index per drain, `_futuresight_window` clamps each at the same `n_batches`,
+    # and the staffing derivation refuses channels with different batch counts — so slot
+    # `i` is the same day on both sides rather than two leaves' i-th remaining batch.
+    #
+    # The union is DISJOINT because a SKU is single-regime, which is also why
+    # `_window_rates` needs no change: the flat `{sku: (total, events)}` shape survives and
+    # every load still reads exactly its own leaf's entry.  A per-regime window would break
+    # that aggregation and is the wrong shape.
+    #
+    # ALL OR NONE, refused rather than filled in.  `_fs_w` comes off the inbound spec and a
+    # cell names ONE policy, so production feeds every leaf or none; a window on one side
+    # only is a feed that ran half the site, and composing it would price one channel's
+    # future picks against the other channel's blindness — `futuresight` running as
+    # `gain_forecast` under its own name, which is the fake-arm hazard `_require` exists
+    # for.  An EMPTY window on every leaf is not that: it composes to `()`, which is a run
+    # at the end of its script and legal.
+    windows = [v.window for _, v in entries]
+    carriers = [r for (r, _), w in zip(entries, windows) if w is not None]
+    if carriers and len(carriers) != len(entries):
+        raise ValueError(
+            f'only leaf/leaves {carriers} carry `window`, of {regimes!r}; the futuresight '
+            f"feed is driven by the cell's ONE policy, so either every leaf gets a window "
+            f'or none does, and a half-fed site would price one channel clairvoyantly and '
+            f'the other blind under a single arm name')
+    window = None
+    if carriers:
+        depths = {len(w) for w in windows}
+        if len(depths) != 1:
+            raise ValueError(
+                f'the leaves carry windows of different depths {sorted(depths)}; both the '
+                f'clamp at `n_batches` and the equal batch counts the staffing derivation '
+                f'enforces make these agree, so a mismatch means one of those broke and '
+                f'slot i is no longer one site day')
+        zipped = []
+        for i, per_batch in enumerate(zip(*windows)):
+            merged: dict = {}
+            for d in per_batch:
+                n = len(merged)
+                merged.update(d)
+                if len(merged) != n + len(d):
+                    # The collision check RIDES the union's own iteration (`predicted` and
+                    # `emptied_at` above raise under the same disjoint-by-construction
+                    # argument).  WHICH SKUs collided is recomputed here, on the failure
+                    # path, rather than paid for on every batch of every drain.
+                    seen: dict = {}
+                    for r, w in zip(regimes, windows):
+                        for sku in w[i]:
+                            seen.setdefault(sku, []).append(r)
+                    raise ValueError(
+                        f'SKU(s) {sorted(k for k, rs in seen.items() if len(rs) > 1)} '
+                        f"appear in more than one leaf's window at batch {i}; a SKU "
+                        f'belongs to exactly one channel, so the windows are disjoint by '
+                        f'construction and a collision means the batch scripts were built '
+                        f'over a catalogue the owner map does not describe')
+            zipped.append(merged)
+        window = tuple(zipped)
+
     return SpaceView(
         empties=empties,
         emptied_at=emptied_at,
@@ -187,4 +313,9 @@ def compose_site_view(contributions) -> SpaceView | None:
         # contract; equality is the only operation.
         versions=tuple(tuple(v.versions[slot] for _, v in entries) for slot in range(3)),
         frozen_at=next(iter(stamps)),
-        window=None)
+        # ZIPPED ABOVE, and this line is the half that is easy to miss: a `window=None`
+        # left hard-coded here composes the field perfectly and then throws it away, which
+        # `futuresight` cannot tell from a feed that never ran.  Declaring and merging are
+        # two edits, and `test_a_composed_field_actually_survives_the_composition` is the
+        # one that fails if only the first is made.
+        window=window)
