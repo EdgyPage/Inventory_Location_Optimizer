@@ -39,6 +39,7 @@ from functools import lru_cache
 from typing import Mapping, NamedTuple
 
 from Optimization.simconfig.constants import PROVENANCE
+from Optimization.simconfig.equation_python import compile_model
 from Optimization.simconfig.equation_text import parse_model, to_text
 from Warehouse.kernel.closed_form import (Model, Result, handle_var_equation,
                                           height_multiplier_equation)
@@ -105,6 +106,11 @@ def _model(task: Task, hands: str, height: str) -> Model:
     return parse_model(task.name, task.text(hands, height), doc=task.doc)
 
 
+@lru_cache(maxsize=None)
+def _compiled(task: Task, hands: str, height: str):
+    return compile_model(_model(task, hands, height))
+
+
 PICK = Task('pick', 'One order line picked at one bin.', (
     Part('walk'), Part('lift'), Part('stop', height=True), Part('label', 'q', height=True),
     Part('hands', 'q', height=True)))
@@ -169,7 +175,7 @@ SHARED: dict = {
 class Values:
     """One channel's inputs, and its two equations that are a choice of shape."""
     name: str
-    inputs: Mapping[str, Input]
+    inputs: Mapping[str, Input]     # change with `but`, never in place
     hands: str                      # seconds to move one item by hand, from `w` and `vol`
     height: str                     # the height factor, from `y`
     lane: float = 0.0               # length of a one-way aisle in inches; 0 = two-way
@@ -178,6 +184,11 @@ class Values:
         for name, i in self.inputs.items():
             if not isinstance(i, Input) or i.source not in SOURCES:
                 raise ValueError(f'{self.name}: {name} needs an Input with a source in {SOURCES}')
+        object.__setattr__(self, 'inputs', dict(self.inputs))      # the caller's dict may change
+        object.__setattr__(self, '_ready', {})      # task -> what `result` needs; not a field
+
+    def __getstate__(self):                         # compiled functions do not travel to a worker
+        return {**self.__dict__, '_ready': {}}
 
     def __getitem__(self, name: str) -> float:
         return self.inputs[name].value
@@ -190,21 +201,30 @@ class Values:
         new = {n: self.inputs[n]._replace(value=v, source=source) for n, v in values.items()}
         return replace(self, inputs={**self.inputs, **new})
 
-    def result(self, task: Task, **event: float) -> Result:
-        """Every equation of `task` for one event: `['seconds']`, and each action by name."""
+    def _prepare(self, task: Task) -> tuple:
         if not task.parts:
             raise ValueError(f'{task.name} is not modelled, so it has no time')
         model = task.model(self.hands, self.height)
+        fixed = {n: self.inputs[n].value for n in model.inputs & set(self.inputs)}
+        return _compiled(task, self.hands, self.height), fixed, model.inputs - set(fixed), model._order
+
+    def _refuse(self, task: Task, event, wanted):
         clash = set(event) & set(self.inputs)
-        missing = model.inputs - set(event) - set(self.inputs)
-        unknown = set(event) - model.inputs
-        if clash or missing or unknown:
-            raise ValueError(f'{self.name} {task.name}: ' + '; '.join(
-                f'{what} {sorted(names)}' for what, names in (
-                    ('missing', missing), ('not used by this task', unknown - clash),
-                    ('an input of the channel, change it with but()', clash)) if names))
-        r = model.evaluate({**{n: self.inputs[n].value for n in model.inputs & set(self.inputs)},
-                            **event})
+        raise ValueError(f'{self.name} {task.name}: ' + '; '.join(
+            f'{what} {sorted(names)}' for what, names in (
+                ('missing', wanted - set(event)),
+                ('not used by this task', set(event) - wanted - clash),
+                ('an input of the channel, change it with but()', clash)) if names))
+
+    def result(self, task: Task, **event: float) -> Result:
+        """Every equation of `task` for one event: `['seconds']`, and each action by name."""
+        ready = self._ready.get(task.name)
+        if ready is None or ready[0] is not task:
+            ready = self._ready[task.name] = (task, *self._prepare(task))
+        _, run, fixed, wanted, order = ready
+        if event.keys() != wanted:
+            self._refuse(task, event, wanted)
+        r = Result(run({**fixed, **event}), order)
         for p in task.parts:
             if not math.isfinite(r[p.action]) or r[p.action] < 0:
                 raise ValueError(f'{self.name} {task.name}: {p.action} came to {r[p.action]!r} s')

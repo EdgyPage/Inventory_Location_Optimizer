@@ -59,11 +59,14 @@ def test_digging_on_a_high_shelf_is_slowed_like_the_rest_of_the_stop():
     assert trip.digging == pytest.approx(4.5)
 
 
+def test_going_back_in_a_one_way_aisle_means_walking_it_twice():
+    # 200 ft twice at 2 ft/s, and two stops of 5.1 s
+    assert cart_trip([_pack(1, 50), _pack(1, 20)], FF) == pytest.approx((210.2, 200.0, 0.0, 2))
+
+
 def test_impossible_trips_are_refused():
     with pytest.raises(ValueError, match='does not fit'):
         cart_trip([_pack(1, 10, volume=CART), _pack(1, 20)], FF)
-    with pytest.raises(ValueError, match='one-way'):
-        cart_trip([_pack(1, 50), _pack(1, 20)], FF)
-    with pytest.raises(ValueError, match='one-way'):
+    with pytest.raises(ValueError, match='no bin at'):
         cart_trip([_pack(1, 201)], FF)
     assert cart_trip([], FF) == (0.0, 0.0, 0.0, 0)

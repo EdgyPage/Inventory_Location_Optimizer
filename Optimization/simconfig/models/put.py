@@ -1,8 +1,9 @@
 """put.py -- what one cart of small goods costs to put away, stop by stop.
 
-The starting point every chosen location is measured against is the NAIVE PUT: goods go wherever is
-easiest, off the top of the cart, so nothing has to be searched for.  A chosen location can make the
-putter DIG for a particular item and walk further, and has to earn that back in picking.  This module
+The starting point every chosen location is measured against is the NAIVE PUT
+(`Warehouse/placement/naive.py`): goods go wherever is easiest, and the putter DIGS only for what
+fits the aisle at hand.  A chosen location can mean more digging and more walking, and has to earn
+that back in picking.  This module
 prices either; which bin a load gets is an assignment function's decision and not made here.
 
 The seconds are `tasks.PUT` and `tasks.WAY_OUT`.  What this adds is the TRIP: how far each stop is
@@ -32,15 +33,28 @@ class Stop(NamedTuple):
 class Trip(NamedTuple):
     seconds: float
     travel: float           # walking and lifting, with the way out of one-way aisles
-    digging: float          # included in `seconds`; 0 for a naive put
+    digging: float          # included in `seconds`
     aisles: int             # aisle entries: coming back to an aisle counts again
+
+
+def stops_of(puts: Iterable) -> list:
+    """The `Stop`s of a load's chosen bins (`Warehouse.placement.naive.Put`, or anything with its
+    fields).  Refused if a unit has no bin: it is still on the cart, so the trip is not over."""
+    out = []
+    for p in puts:
+        if p.bin is None:
+            raise ValueError(f'item {p.unit.order.sku} has no bin, so this load cannot be priced')
+        o = p.unit.order
+        out.append(Stop(p.bin.location[0], p.bin.x_phys, p.bin.y_phys, o.weight, o.volume(),
+                        p.unit.quantity, p.needed))
+    return out
 
 
 def cart_trip(stops: Iterable[Stop], values: Values) -> Trip:
     """What one cart costs, its stops worked in the order given.
 
-    Refused: a load larger than the cart, a stop past the end of a one-way aisle, and turning back
-    in one.
+    A stop behind the putter in a one-way aisle means coming round: the aisle is walked out and
+    entered again.  Refused: a load larger than the cart, and a stop past the end of the aisle.
     """
     stops, lane = list(stops), values.lane
     left = sum(s.volume * s.units for s in stops)
@@ -53,12 +67,12 @@ def cart_trip(stops: Iterable[Stop], values: Values) -> Trip:
         return values.seconds(WAY_OUT, walked=lane - x, lifted=y) if lane and aisles else 0.0
 
     for s in stops:
-        if s.aisle != here:
+        if s.aisle != here or (lane and s.x < x):       # a new aisle, or round again in this one
             out = way_out()
             seconds, travel = seconds + out, travel + out
             aisles, here, x, y = aisles + 1, s.aisle, 0.0, 0.0
-        if lane and not x <= s.x <= lane:
-            raise ValueError(f'one-way aisle {s.aisle} of {lane:g} in: cannot go from {x:g} to {s.x:g}')
+        if lane and s.x > lane:
+            raise ValueError(f'aisle {s.aisle} is {lane:g} in long; there is no bin at {s.x:g}')
         left = max(0.0, left - s.volume * s.units)
         r = values.result(PUT, walked=abs(s.x - x), lifted=abs(s.y - y), y=s.y, w=s.weight,
                           vol=s.volume, q=s.units, others=left, needed=int(s.needed))

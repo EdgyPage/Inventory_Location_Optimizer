@@ -110,6 +110,18 @@ def test_a_slower_walk_slows_only_the_walking_in_every_task():
     assert FF['pace_walk'] == 1.0
 
 
+def test_two_tasks_may_share_a_name():
+    one, two = (t.Task('move', '', (t.Part('drop', n),)) for n in ('1', '2'))
+    assert [STORE.seconds(k) for k in (one, two, one)] == [30.0, 60.0, 30.0]
+
+
+def test_values_do_not_follow_a_dict_they_were_made_from():
+    inputs = dict(STORE.inputs)
+    values = t.Values('copy', inputs, STORE.hands, STORE.height)
+    inputs['load_s'] = inputs['load_s']._replace(value=100.0)
+    assert values.seconds(t.PUT_PALLET, **PALLET) == pytest.approx(48.0)
+
+
 # ── the trace ────────────────────────────────────────────────────────────────────────────────
 
 def test_a_record_survives_storage_and_replays():

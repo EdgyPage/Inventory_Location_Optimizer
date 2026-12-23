@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Optimization.simconfig.models.load · ILO code map</title>
+<link rel="stylesheet" href="../assets/arch.css">
+</head><body>
+<header class="topbar">
+  <a class="title" href="../index.html">ILO code map</a>
+  <nav><a href="../explorer.html">Explorer</a> · <a href="../layers.html">Layers</a> · <a href="../catalog.html">Files</a> · <a href="../inefficiency.html">Inefficiency</a></nav>
+</header>
+<main>
+<article class="node" id="nOptimization_simconfig_models_load_py" data-id="Optimization/simconfig/models/load.py">
+<nav class="crumbs"><a href="../layers.html">optimization</a> <span class="sep">›</span> <span class="here"><code>Optimization/simconfig/models/load.py</code></span></nav>
+<h1><span class="kind kind-module">module</span> <code>Optimization.simconfig.models.load</code></h1>
+<p class="meta">layer <span class="chip">optimization</span> · file <a href="../files/nOptimization_simconfig_models_load_py.html"><code>Optimization/simconfig/models/load.py</code></a></p>
+
+<pre class="sig"><code>Optimization.simconfig.models.load</code></pre>
+<section class="doc">load.py -- what the assignment functions need to price one load in seconds.
+
+`Warehouse/placement` may not import the task times, so its rules take three functions, and `Prices`
+is all three for one channel:
+
+    reach     the putter&#x27;s seconds from where they stand to one bin          (`tasks.PUT`, `PUT_PALLET`)
+    trip      the putter&#x27;s seconds for a whole load, digging and exits too   (`models.put.cart_trip`)
+    picking   the picker&#x27;s seconds a pack causes until its bin is empty      (`models.pick.pack_picking`)
+
+THE CHANCE THAT AN AISLE IS ALREADY OPEN.  A pick pays for opening an aisle only when nothing else
+opens it that day.  `AisleBook` holds what is on each aisle&#x27;s shelves with each item&#x27;s expected order
+lines a day.  On a day item s is ordered, item i is ordered `lift(s, i)` times as often as usual, so
+the other lines expected in the aisle are
+
+    sum over the other items i there of  rate_i x lift(s, i)
+
+and the aisle is empty of them with chance exp(-that).  This is where goods ordered together earn a
+shared aisle: treating every line as independent (lift 1) gets the sign of that wrong
+(`models.pick`, S07).  On a two-way aisle the same sum over the items beyond a point gives the extra
+walk past the farthest other stop.
+
+ASSUMED: an item has at most one order line a day, as the batch sampler draws them; lines are
+otherwise independent; an item&#x27;s lines count in every aisle that
+holds it, though a line often draws from one, which makes aisles look busier than they are; packs
+of the load being placed do not count for each other until they are in the book; and a visit pays the full height of its bin even when the picker is already up.</section>
+<section class="rel"><h2>Imports <span class="count">(3)</span></h2><ul><li><a href="nOptimization_simconfig_models_pick_py.html"><code>Optimization.simconfig.models.pick</code></a> <span class="dim">Optimization/simconfig/models/pick.py</span></li><li><a href="nOptimization_simconfig_models_put_py.html"><code>Optimization.simconfig.models.put</code></a> <span class="dim">Optimization/simconfig/models/put.py</span></li><li><a href="nOptimization_simconfig_tasks_py.html"><code>Optimization.simconfig.tasks</code></a> <span class="dim">Optimization/simconfig/tasks.py</span></li></ul></section><section class="rel"><h2>Imported by <span class="count">(0)</span></h2></section><section class="rel"><h2>Defines <span class="count">(14)</span></h2><ul><li><a href="nOptimization_simconfig_models_load_py__AisleBook.html"><code>AisleBook</code></a> <span class="dim">Optimization/simconfig/models/load.py</span></li><li><a href="nOptimization_simconfig_models_load_py__Demand.html"><code>Demand</code></a> <span class="dim">Optimization/simconfig/models/load.py</span></li><li><a href="nOptimization_simconfig_models_load_py__Prices.html"><code>Prices</code></a> <span class="dim">Optimization/simconfig/models/load.py</span></li><li><a href="nOptimization_simconfig_models_load_py__AisleBook___init__.html"><code>__init__</code></a> <span class="dim">Optimization/simconfig/models/load.py</span></li><li><a href="nOptimization_simconfig_models_load_py__Prices___init__.html"><code>__init__</code></a> <span class="dim">Optimization/simconfig/models/load.py</span></li><li><a href="nOptimization_simconfig_models_load_py__AisleBook__changed.html"><code>_changed</code></a> <span class="dim">Optimization/simconfig/models/load.py</span></li><li><a href="nOptimization_simconfig_models_load_py__Prices__pallet.html"><code>_pallet</code></a> <span class="dim">Optimization/simconfig/models/load.py</span></li><li><a href="nOptimization_simconfig_models_load_py__AisleBook_add.html"><code>add</code></a> <span class="dim">Optimization/simconfig/models/load.py</span></li><li><a href="nOptimization_simconfig_models_load_py__AisleBook_others.html"><code>others</code></a> <span class="dim">Optimization/simconfig/models/load.py</span></li><li><a href="nOptimization_simconfig_models_load_py__Prices_picking.html"><code>picking</code></a> <span class="dim">Optimization/simconfig/models/load.py</span></li><li><a href="nOptimization_simconfig_models_load_py__Prices_reach.html"><code>reach</code></a> <span class="dim">Optimization/simconfig/models/load.py</span></li><li><a href="nOptimization_simconfig_models_load_py__AisleBook_remove.html"><code>remove</code></a> <span class="dim">Optimization/simconfig/models/load.py</span></li><li><a href="nOptimization_simconfig_models_load_py__Prices_trip.html"><code>trip</code></a> <span class="dim">Optimization/simconfig/models/load.py</span></li><li><a href="nOptimization_simconfig_models_load_py__AisleBook_visit.html"><code>visit</code></a> <span class="dim">Optimization/simconfig/models/load.py</span></li></ul></section>
+<p class="actions"><a class="btn" href="../explorer.html?focus=nOptimization_simconfig_models_load_py">Open in explorer ▸</a><a class="btn" rel="external" href="https://github.com/EdgyPage/Inventory_Location_Optimizer/blob/main/Optimization/simconfig/models/load.py">Source ↗</a></p>
+</article>
+</main>
+</body></html>

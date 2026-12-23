@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Warehouse.placement.naive · ILO code map</title>
+<link rel="stylesheet" href="../assets/arch.css">
+</head><body>
+<header class="topbar">
+  <a class="title" href="../index.html">ILO code map</a>
+  <nav><a href="../explorer.html">Explorer</a> · <a href="../layers.html">Layers</a> · <a href="../catalog.html">Files</a> · <a href="../inefficiency.html">Inefficiency</a></nav>
+</header>
+<main>
+<article class="node" id="nWarehouse_placement_naive_py" data-id="Warehouse/placement/naive.py">
+<nav class="crumbs"><a href="../layers.html">wh_placement</a> <span class="sep">›</span> <span class="here"><code>Warehouse/placement/naive.py</code></span></nav>
+<h1><span class="kind kind-module">module</span> <code>Warehouse.placement.naive</code></h1>
+<p class="meta">layer <span class="chip">wh_placement</span> · file <a href="../files/nWarehouse_placement_naive_py.html"><code>Warehouse/placement/naive.py</code></a></p>
+
+<pre class="sig"><code>Warehouse.placement.naive</code></pre>
+<section class="doc">naive.py -- the naive put: goods go wherever is easiest for the putter.
+
+The starting point every other assignment function is measured against.  The putter walks into the
+nearest aisle with a free bin for the goods and uses the bin that is QUICKEST to put into from where
+they stand.  Nothing about sales, or about what picking will cost, is looked at.
+
+This is NOT the `fifo` rule, which draws a free bin at random.  It is nearest to `tmin`, which also
+wants the shortest walk and lift; `tmin` judges every bin from the aisle mouth and may use a new aisle
+for each pack, where the naive putter stays in the aisle and moves on from the last bin.
+
+A LOAD is one pallet, or one full cart of small goods with the top of the cart first; its bins are
+chosen together and held.  Every aisle holds one bin size, so a cart of mixed sizes cannot be emptied
+in one aisle, and there are two ways to work it:
+
+    &#x27;aisle&#x27;   THE NAIVE PUT: everything on the cart that fits ahead in this aisle before leaving.  A pack
+              that was not on top had to be found, and is marked `needed` so that digging is charged
+              for it.  That costs seconds, where walking another aisle costs minutes.
+    &#x27;top&#x27;     strictly off the top.  Nothing is searched for, and the putter leaves for another aisle
+              whenever the next pack needs a different size.  Kept for comparison.
+
+&quot;Nearest&quot; is by aisle number.  A larger bin is used only when every smaller size that fits is full,
+which is the warehouse&#x27;s own rule.  A one-way aisle is not walked
+backwards: a bin behind the putter means coming round again.</section>
+<section class="rel"><h2>Imports <span class="count">(0)</span></h2></section><section class="rel"><h2>Imported by <span class="count">(1)</span></h2><ul><li><a href="nWarehouse_placement_least_labour_py.html"><code>Warehouse.placement.least_labour</code></a> <span class="dim">Warehouse/placement/least_labour.py</span></li></ul></section><section class="rel"><h2>Defines <span class="count">(9)</span></h2><ul><li><a href="nWarehouse_placement_naive_py__Free.html"><code>Free</code></a> <span class="dim">Warehouse/placement/naive.py</span></li><li><a href="nWarehouse_placement_naive_py__Put.html"><code>Put</code></a> <span class="dim">Warehouse/placement/naive.py</span></li><li><a href="nWarehouse_placement_naive_py__Reach.html"><code>Reach</code></a> <span class="dim">Warehouse/placement/naive.py</span></li><li><a href="nWarehouse_placement_naive_py__WAYS.html"><code>WAYS</code></a> <span class="dim">Warehouse/placement/naive.py</span></li><li><a href="nWarehouse_placement_naive_py__naive_put_here.html"><code>here</code></a> <span class="dim">Warehouse/placement/naive.py</span></li><li><a href="nWarehouse_placement_naive_py__naive_put.html"><code>naive_put</code></a> <span class="dim">Warehouse/placement/naive.py</span></li><li><a href="nWarehouse_placement_naive_py__naive_put_next_aisle.html"><code>next_aisle</code></a> <span class="dim">Warehouse/placement/naive.py</span></li><li><a href="nWarehouse_placement_naive_py__naive_put_quickest.html"><code>quickest</code></a> <span class="dim">Warehouse/placement/naive.py</span></li><li><a href="nWarehouse_placement_naive_py__with_room.html"><code>with_room</code></a> <span class="dim">Warehouse/placement/naive.py</span></li></ul></section>
+<p class="actions"><a class="btn" href="../explorer.html?focus=nWarehouse_placement_naive_py">Open in explorer ▸</a><a class="btn" rel="external" href="https://github.com/EdgyPage/Inventory_Location_Optimizer/blob/main/Warehouse/placement/naive.py">Source ↗</a></p>
+</article>
+</main>
+</body></html>

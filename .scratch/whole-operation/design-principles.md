@@ -12,7 +12,8 @@ faster. When is the extra put-away time worth it, for which goods, and by how mu
 1. Keep goods on the shelf first, then use the fewest total labour hours.
 2. Measure hours of work, not staffing. A worker count says how much happens in parallel, never what it costs.
 3. Build every task time from small designed actions, each written once as an equation. The simulator charges from it.
-4. Compare everything with the naive putter: nearest aisle, first free bin that fits.
+4. Compare everything with the naive putter: nearest aisle, the quickest free bin there, each aisle finished
+   before leaving it.
 5. Assignment functions choose bins, weighing the putter's time against the picker's.
 6. Departments connect only through handoffs. Each handoff can carry a cost, 0 until it is wanted.
 7. Every reported number traces to its equation and inputs. The same inputs always give the same number.

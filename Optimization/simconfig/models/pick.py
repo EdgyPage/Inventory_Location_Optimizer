@@ -33,7 +33,9 @@ from __future__ import annotations
 
 import math
 from collections import defaultdict
+from typing import NamedTuple
 
+from Optimization.simconfig.tasks import PICK, Values
 from Warehouse.kernel.closed_form import Call, Equation, Model, Sym
 
 
@@ -156,3 +158,45 @@ def location_value(sku, aisle, x_b: float, h_b: float, days, where: dict, where_
     dt = sum(dts) / len(dts) if dts else 0.0
     return LOCATION.evaluate({'lam': lam, 'h_b': h_b, 'P0': p0, 'T_new': t_new,
                               'dT': dt})['g_b']
+
+
+# ── what one pack will cost to pick ──────────────────────────────────────────────────────────
+
+class PackPicking(NamedTuple):
+    seconds: float          # over the pack's whole time in the bin
+    visits: float           # times a picker comes to it
+    aisles: float           # aisles opened for nothing else
+
+
+def alone_chance(other_lines: float) -> float:
+    """The chance that no other line opens the aisle, at `other_lines` a day on average and drawn
+    independently.  `palm_open` is the form that knows which items are ordered together."""
+    return math.exp(-other_lines)
+
+
+def pack_picking(values: Values, *, x: float, y: float, units: float, line: float,
+                 weight: float, volume: float, alone: float, reach: float = 0.0,
+                 climb: float | None = None) -> PackPicking:
+    """The picking a pack causes from the bin at `(x, y)` inches until it is empty.
+
+    Every unit put in a bin is picked from it, by lines of `line` units on average that may begin in
+    the bin before or run on into the next.  So the pack is visited `1 + (units - 1) / line` times:
+    once for its first unit, and again wherever a later unit starts a new line.  Each visit is a
+    `tasks.PICK`.  With chance `alone` nothing else opens the aisle that day and the visit pays for
+    the whole of it: a one-way aisle end to end with the platform up and down, a two-way one out to
+    the bin.  Otherwise it adds only `reach` inches past the farthest other stop (0 on a one-way
+    aisle) and `climb` inches of height; `climb` defaults to the full height, which
+    usually errs high.
+    Cart swaps are not included: they follow volume, not the bin.
+    """
+    if not 0.0 <= alone <= 1.0:
+        raise ValueError(f'alone is a chance, got {alone!r}')
+    if units < 1 or line < 1:
+        raise ValueError(f'a pack and a line hold at least one unit, got {units!r} and {line!r}')
+    lane, visits = values.lane, 1.0 + (units - 1.0) / line
+    if lane and reach:
+        raise ValueError('a one-way aisle is walked whole, so there is no extra reach')
+    r = values.result(PICK, walked=alone * (lane or x) + (1 - alone) * reach,
+                      lifted=alone * y * (2 if lane else 1) + (1 - alone) * (y if climb is None else climb),
+                      y=y, q=units / visits, w=weight, vol=volume)
+    return PackPicking(visits * r['seconds'], visits, visits * alone)

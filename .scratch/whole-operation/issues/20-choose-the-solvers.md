@@ -125,8 +125,8 @@ Settled with the user, 2026-12-23. Where an earlier section differs, this holds.
   which trailer to unload and same-day moves follow simple rules: trailers empty last in, first out, and shared goods
   top off fulfillment with the rest to the store. A solver for them stays possible later. They can still change what
   is missed, so misses are reported for each.
-- **The starting point is the naive put:** nearest aisle for that type of goods, first free bin that fits, top of the
-  cart first; a pallet goes to the nearest, lowest free bin. The existing `fifo` rule draws a random bin; it stays as
+- **The starting point is the naive put:** nearest aisle for that type of goods, first free bin that fits, putting away
+  everything on the cart that fits an aisle before leaving it (changed the same day from "top of the cart first"); a pallet goes to the nearest, lowest free bin. The existing `fifo` rule draws a random bin; it stays as
   a second comparison because past runs used it.
 - **When:** a pallet gets its bin when it is packed; small goods get theirs when their cart, grouped by type, is full.
   The bins are held until the goods arrive. Moving either to the aisles is a separate cost at the seam, 0 for now.

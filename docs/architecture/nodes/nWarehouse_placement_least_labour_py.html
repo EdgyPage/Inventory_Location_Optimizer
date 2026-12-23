@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Warehouse.placement.least_labour · ILO code map</title>
+<link rel="stylesheet" href="../assets/arch.css">
+</head><body>
+<header class="topbar">
+  <a class="title" href="../index.html">ILO code map</a>
+  <nav><a href="../explorer.html">Explorer</a> · <a href="../layers.html">Layers</a> · <a href="../catalog.html">Files</a> · <a href="../inefficiency.html">Inefficiency</a></nav>
+</header>
+<main>
+<article class="node" id="nWarehouse_placement_least_labour_py" data-id="Warehouse/placement/least_labour.py">
+<nav class="crumbs"><a href="../layers.html">wh_placement</a> <span class="sep">›</span> <span class="here"><code>Warehouse/placement/least_labour.py</code></span></nav>
+<h1><span class="kind kind-module">module</span> <code>Warehouse.placement.least_labour</code></h1>
+<p class="meta">layer <span class="chip">wh_placement</span> · file <a href="../files/nWarehouse_placement_least_labour_py.html"><code>Warehouse/placement/least_labour.py</code></a></p>
+
+<pre class="sig"><code>Warehouse.placement.least_labour</code></pre>
+<section class="doc">least_labour.py -- put a load where the putter&#x27;s and the picker&#x27;s seconds add up to the least.
+
+`rank_minlabor` looks for the least PICKING work and never sees the putter.  This rule adds the
+putter&#x27;s trip, and is measured against the naive put it starts from:
+
+    seconds of a plan  =  the trip that puts the whole load away  +  the picking each pack will cause
+
+A PALLET is alone, so every free bin is tried and the choice is the least there is.
+
+A CART is chosen as a whole, because packs in one aisle share the walk.  The naive plan is the
+start; then the single best change is made, again and again, until none helps:
+
+    a pack     to another bin, in an aisle already on the trip or one of its best few others
+    two packs  exchange bins
+    an aisle   everything going to one aisle sent to another instead
+
+A change counts only when the whole plan, trip and picking, is recalculated and comes out lower.  So a
+cart plan is never worse than the naive one on these estimates, but it is A RULE, NOT THE BEST
+POSSIBLE: it looks only so far (`LOOK`), and misses a better plan that needs two changes at once.
+
+A larger bin is used only by a pack that the naive put would also have had to give one, because every
+smaller size ran out.
+
+What it does not weigh: goods still to come that will want the same bin.</section>
+<section class="rel"><h2>Imports <span class="count">(1)</span></h2><ul><li><a href="nWarehouse_placement_naive_py.html"><code>Warehouse.placement.naive</code></a> <span class="dim">Warehouse/placement/naive.py</span></li></ul></section><section class="rel"><h2>Imported by <span class="count">(0)</span></h2></section><section class="rel"><h2>Defines <span class="count">(12)</span></h2><ul><li><a href="nWarehouse_placement_least_labour_py__LOOK.html"><code>LOOK</code></a> <span class="dim">Warehouse/placement/least_labour.py</span></li><li><a href="nWarehouse_placement_least_labour_py__Plan.html"><code>Plan</code></a> <span class="dim">Warehouse/placement/least_labour.py</span></li><li><a href="nWarehouse_placement_least_labour_py__WORTH.html"><code>WORTH</code></a> <span class="dim">Warehouse/placement/least_labour.py</span></li><li><a href="nWarehouse_placement_least_labour_py___improve.html"><code>_improve</code></a> <span class="dim">Warehouse/placement/least_labour.py</span></li><li><a href="nWarehouse_placement_least_labour_py___sequence.html"><code>_sequence</code></a> <span class="dim">Warehouse/placement/least_labour.py</span></li><li><a href="nWarehouse_placement_least_labour_py___improve_exchanges.html"><code>exchanges</code></a> <span class="dim">Warehouse/placement/least_labour.py</span></li><li><a href="nWarehouse_placement_least_labour_py__least_labour.html"><code>least_labour</code></a> <span class="dim">Warehouse/placement/least_labour.py</span></li><li><a href="nWarehouse_placement_least_labour_py___improve_move.html"><code>move</code></a> <span class="dim">Warehouse/placement/least_labour.py</span></li><li><a href="nWarehouse_placement_least_labour_py___improve_moves.html"><code>moves</code></a> <span class="dim">Warehouse/placement/least_labour.py</span></li><li><a href="nWarehouse_placement_least_labour_py__least_labour_pick.html"><code>pick</code></a> <span class="dim">Warehouse/placement/least_labour.py</span></li><li><a href="nWarehouse_placement_least_labour_py___improve_targets.html"><code>targets</code></a> <span class="dim">Warehouse/placement/least_labour.py</span></li><li><a href="nWarehouse_placement_least_labour_py__least_labour_total.html"><code>total</code></a> <span class="dim">Warehouse/placement/least_labour.py</span></li></ul></section>
+<p class="actions"><a class="btn" href="../explorer.html?focus=nWarehouse_placement_least_labour_py">Open in explorer ▸</a><a class="btn" rel="external" href="https://github.com/EdgyPage/Inventory_Location_Optimizer/blob/main/Warehouse/placement/least_labour.py">Source ↗</a></p>
+</article>
+</main>
+</body></html>

@@ -13188,6 +13188,31 @@
     {
       "dst": "Warehouse/kernel/closed_form.py",
       "kind": "imports",
+      "src": "Optimization/simconfig/equation_python.py"
+    },
+    {
+      "dst": "Optimization/simconfig/equation_python.py::_name",
+      "kind": "calls",
+      "src": "Optimization/simconfig/equation_python.py::_py"
+    },
+    {
+      "dst": "Optimization/simconfig/equation_python.py::python_source",
+      "kind": "calls",
+      "src": "Optimization/simconfig/equation_python.py::compile_model"
+    },
+    {
+      "dst": "Optimization/simconfig/equation_python.py::_name",
+      "kind": "calls",
+      "src": "Optimization/simconfig/equation_python.py::python_source"
+    },
+    {
+      "dst": "Optimization/simconfig/equation_python.py::_py",
+      "kind": "calls",
+      "src": "Optimization/simconfig/equation_python.py::python_source"
+    },
+    {
+      "dst": "Warehouse/kernel/closed_form.py",
+      "kind": "imports",
       "src": "Optimization/simconfig/equation_text.py"
     },
     {
@@ -14926,7 +14951,77 @@
       "src": "Optimization/simconfig/models/levels.py::section"
     },
     {
+      "dst": "Optimization/simconfig/models/pick.py",
+      "kind": "imports",
+      "src": "Optimization/simconfig/models/load.py"
+    },
+    {
+      "dst": "Optimization/simconfig/models/put.py",
+      "kind": "imports",
+      "src": "Optimization/simconfig/models/load.py"
+    },
+    {
+      "dst": "Optimization/simconfig/tasks.py",
+      "kind": "imports",
+      "src": "Optimization/simconfig/models/load.py"
+    },
+    {
+      "dst": "Optimization/simconfig/models/load.py::AisleBook._changed",
+      "kind": "calls",
+      "src": "Optimization/simconfig/models/load.py::AisleBook.add"
+    },
+    {
+      "dst": "Optimization/simconfig/models/load.py::AisleBook._changed",
+      "kind": "calls",
+      "src": "Optimization/simconfig/models/load.py::AisleBook.remove"
+    },
+    {
+      "dst": "Optimization/simconfig/models/load.py::AisleBook.others",
+      "kind": "calls",
+      "src": "Optimization/simconfig/models/load.py::AisleBook.visit"
+    },
+    {
+      "dst": "Optimization/simconfig/models/pick.py::alone_chance",
+      "kind": "calls",
+      "src": "Optimization/simconfig/models/load.py::AisleBook.visit"
+    },
+    {
+      "dst": "Optimization/simconfig/models/pick.py::pack_picking",
+      "kind": "calls",
+      "src": "Optimization/simconfig/models/load.py::Prices.picking"
+    },
+    {
+      "dst": "Optimization/simconfig/models/load.py::Prices._pallet",
+      "kind": "calls",
+      "src": "Optimization/simconfig/models/load.py::Prices.reach"
+    },
+    {
+      "dst": "Optimization/simconfig/models/load.py::Prices._pallet",
+      "kind": "calls",
+      "src": "Optimization/simconfig/models/load.py::Prices.trip"
+    },
+    {
+      "dst": "Optimization/simconfig/models/load.py::Prices.reach",
+      "kind": "calls",
+      "src": "Optimization/simconfig/models/load.py::Prices.trip"
+    },
+    {
+      "dst": "Optimization/simconfig/models/put.py::cart_trip",
+      "kind": "calls",
+      "src": "Optimization/simconfig/models/load.py::Prices.trip"
+    },
+    {
+      "dst": "Optimization/simconfig/models/put.py::stops_of",
+      "kind": "calls",
+      "src": "Optimization/simconfig/models/load.py::Prices.trip"
+    },
+    {
       "dst": "Optimization/simconfig/expected_travel.py",
+      "kind": "imports",
+      "src": "Optimization/simconfig/models/pick.py"
+    },
+    {
+      "dst": "Optimization/simconfig/tasks.py",
       "kind": "imports",
       "src": "Optimization/simconfig/models/pick.py"
     },
@@ -14991,6 +15086,11 @@
       "src": "Optimization/simconfig/models/pick.py::location_value"
     },
     {
+      "dst": "Optimization/simconfig/models/pick.py::PackPicking",
+      "kind": "calls",
+      "src": "Optimization/simconfig/models/pick.py::pack_picking"
+    },
+    {
       "dst": "Optimization/simconfig/expected_travel.py::accumulate",
       "kind": "calls",
       "src": "Optimization/simconfig/models/pick.py::pick_day"
@@ -15024,6 +15124,11 @@
       "dst": "Optimization/simconfig/models/put.py::Trip",
       "kind": "calls",
       "src": "Optimization/simconfig/models/put.py::cart_trip"
+    },
+    {
+      "dst": "Optimization/simconfig/models/put.py::Stop",
+      "kind": "calls",
+      "src": "Optimization/simconfig/models/put.py::stops_of"
     },
     {
       "dst": "Warehouse/kernel/closed_form.py",
@@ -15286,6 +15391,11 @@
       "src": "Optimization/simconfig/tasks.py"
     },
     {
+      "dst": "Optimization/simconfig/equation_python.py",
+      "kind": "imports",
+      "src": "Optimization/simconfig/tasks.py"
+    },
+    {
       "dst": "Optimization/simconfig/equation_text.py",
       "kind": "imports",
       "src": "Optimization/simconfig/tasks.py"
@@ -15371,6 +15481,11 @@
       "src": "Optimization/simconfig/tasks.py::UNLOAD"
     },
     {
+      "dst": "Optimization/simconfig/tasks.py::_compiled",
+      "kind": "calls",
+      "src": "Optimization/simconfig/tasks.py::Values._prepare"
+    },
+    {
       "dst": "Optimization/simconfig/tasks.py::Values.result",
       "kind": "calls",
       "src": "Optimization/simconfig/tasks.py::Values.record"
@@ -15379,6 +15494,21 @@
       "dst": "Optimization/simconfig/tasks.py::_id",
       "kind": "calls",
       "src": "Optimization/simconfig/tasks.py::Values.record"
+    },
+    {
+      "dst": "Optimization/simconfig/tasks.py::Values._prepare",
+      "kind": "calls",
+      "src": "Optimization/simconfig/tasks.py::Values.result"
+    },
+    {
+      "dst": "Optimization/simconfig/tasks.py::Values._refuse",
+      "kind": "calls",
+      "src": "Optimization/simconfig/tasks.py::Values.result"
+    },
+    {
+      "dst": "Warehouse/kernel/closed_form.py::Result",
+      "kind": "calls",
+      "src": "Optimization/simconfig/tasks.py::Values.result"
     },
     {
       "dst": "Optimization/simconfig/tasks.py::Values.result",
@@ -15394,6 +15524,16 @@
       "dst": "Optimization/simconfig/tasks.py::Task",
       "kind": "calls",
       "src": "Optimization/simconfig/tasks.py::WAY_OUT"
+    },
+    {
+      "dst": "Optimization/simconfig/equation_python.py::compile_model",
+      "kind": "calls",
+      "src": "Optimization/simconfig/tasks.py::_compiled"
+    },
+    {
+      "dst": "Optimization/simconfig/tasks.py::_model",
+      "kind": "calls",
+      "src": "Optimization/simconfig/tasks.py::_compiled"
     },
     {
       "dst": "Optimization/simconfig/tasks.py::Input",
@@ -24949,6 +25089,56 @@
       "dst": "Warehouse/placement/frozen_tier.py::_Cursor._settle_lo",
       "kind": "calls",
       "src": "Warehouse/placement/frozen_tier.py::_Cursor.popleft"
+    },
+    {
+      "dst": "Warehouse/placement/naive.py",
+      "kind": "imports",
+      "src": "Warehouse/placement/least_labour.py"
+    },
+    {
+      "dst": "Warehouse/placement/least_labour.py::_sequence",
+      "kind": "calls",
+      "src": "Warehouse/placement/least_labour.py::_improve"
+    },
+    {
+      "dst": "Warehouse/placement/naive.py::Put",
+      "kind": "calls",
+      "src": "Warehouse/placement/least_labour.py::_sequence"
+    },
+    {
+      "dst": "Warehouse/placement/least_labour.py::Plan",
+      "kind": "calls",
+      "src": "Warehouse/placement/least_labour.py::least_labour"
+    },
+    {
+      "dst": "Warehouse/placement/least_labour.py::_improve",
+      "kind": "calls",
+      "src": "Warehouse/placement/least_labour.py::least_labour"
+    },
+    {
+      "dst": "Warehouse/placement/naive.py::Put",
+      "kind": "calls",
+      "src": "Warehouse/placement/least_labour.py::least_labour"
+    },
+    {
+      "dst": "Warehouse/placement/naive.py::naive_put",
+      "kind": "calls",
+      "src": "Warehouse/placement/least_labour.py::least_labour"
+    },
+    {
+      "dst": "Warehouse/placement/naive.py::Put",
+      "kind": "calls",
+      "src": "Warehouse/placement/naive.py::naive_put"
+    },
+    {
+      "dst": "Warehouse/placement/naive.py::with_room",
+      "kind": "calls",
+      "src": "Warehouse/placement/naive.py::naive_put.here"
+    },
+    {
+      "dst": "Warehouse/placement/naive.py::with_room",
+      "kind": "calls",
+      "src": "Warehouse/placement/naive.py::naive_put.next_aisle"
     },
     {
       "dst": "Warehouse/inventory/aisle_ledger.py",
@@ -42047,6 +42237,54 @@
       "public": true
     },
     {
+      "file": "Optimization/simconfig/equation_python.py",
+      "id": "Optimization/simconfig/equation_python.py",
+      "kind": "module",
+      "module": "Optimization/simconfig/equation_python.py",
+      "name": "Optimization.simconfig.equation_python",
+      "public": true
+    },
+    {
+      "file": "Optimization/simconfig/equation_python.py",
+      "id": "Optimization/simconfig/equation_python.py::_NAME",
+      "kind": "const",
+      "module": "Optimization/simconfig/equation_python.py",
+      "name": "_NAME",
+      "public": false
+    },
+    {
+      "file": "Optimization/simconfig/equation_python.py",
+      "id": "Optimization/simconfig/equation_python.py::_name",
+      "kind": "function",
+      "module": "Optimization/simconfig/equation_python.py",
+      "name": "_name",
+      "public": false
+    },
+    {
+      "file": "Optimization/simconfig/equation_python.py",
+      "id": "Optimization/simconfig/equation_python.py::_py",
+      "kind": "function",
+      "module": "Optimization/simconfig/equation_python.py",
+      "name": "_py",
+      "public": false
+    },
+    {
+      "file": "Optimization/simconfig/equation_python.py",
+      "id": "Optimization/simconfig/equation_python.py::compile_model",
+      "kind": "function",
+      "module": "Optimization/simconfig/equation_python.py",
+      "name": "compile_model",
+      "public": true
+    },
+    {
+      "file": "Optimization/simconfig/equation_python.py",
+      "id": "Optimization/simconfig/equation_python.py::python_source",
+      "kind": "function",
+      "module": "Optimization/simconfig/equation_python.py",
+      "name": "python_source",
+      "public": true
+    },
+    {
       "file": "Optimization/simconfig/equation_text.py",
       "id": "Optimization/simconfig/equation_text.py",
       "kind": "module",
@@ -43919,6 +44157,126 @@
       "public": true
     },
     {
+      "file": "Optimization/simconfig/models/load.py",
+      "id": "Optimization/simconfig/models/load.py",
+      "kind": "module",
+      "module": "Optimization/simconfig/models/load.py",
+      "name": "Optimization.simconfig.models.load",
+      "public": true
+    },
+    {
+      "file": "Optimization/simconfig/models/load.py",
+      "id": "Optimization/simconfig/models/load.py::AisleBook",
+      "kind": "class",
+      "module": "Optimization/simconfig/models/load.py",
+      "name": "AisleBook",
+      "public": true
+    },
+    {
+      "file": "Optimization/simconfig/models/load.py",
+      "id": "Optimization/simconfig/models/load.py::AisleBook.__init__",
+      "kind": "function",
+      "module": "Optimization/simconfig/models/load.py",
+      "name": "__init__",
+      "public": false
+    },
+    {
+      "file": "Optimization/simconfig/models/load.py",
+      "id": "Optimization/simconfig/models/load.py::AisleBook._changed",
+      "kind": "function",
+      "module": "Optimization/simconfig/models/load.py",
+      "name": "_changed",
+      "public": false
+    },
+    {
+      "file": "Optimization/simconfig/models/load.py",
+      "id": "Optimization/simconfig/models/load.py::AisleBook.add",
+      "kind": "function",
+      "module": "Optimization/simconfig/models/load.py",
+      "name": "add",
+      "public": true
+    },
+    {
+      "file": "Optimization/simconfig/models/load.py",
+      "id": "Optimization/simconfig/models/load.py::AisleBook.others",
+      "kind": "function",
+      "module": "Optimization/simconfig/models/load.py",
+      "name": "others",
+      "public": true
+    },
+    {
+      "file": "Optimization/simconfig/models/load.py",
+      "id": "Optimization/simconfig/models/load.py::AisleBook.remove",
+      "kind": "function",
+      "module": "Optimization/simconfig/models/load.py",
+      "name": "remove",
+      "public": true
+    },
+    {
+      "file": "Optimization/simconfig/models/load.py",
+      "id": "Optimization/simconfig/models/load.py::AisleBook.visit",
+      "kind": "function",
+      "module": "Optimization/simconfig/models/load.py",
+      "name": "visit",
+      "public": true
+    },
+    {
+      "file": "Optimization/simconfig/models/load.py",
+      "id": "Optimization/simconfig/models/load.py::Demand",
+      "kind": "class",
+      "module": "Optimization/simconfig/models/load.py",
+      "name": "Demand",
+      "public": true
+    },
+    {
+      "file": "Optimization/simconfig/models/load.py",
+      "id": "Optimization/simconfig/models/load.py::Prices",
+      "kind": "class",
+      "module": "Optimization/simconfig/models/load.py",
+      "name": "Prices",
+      "public": true
+    },
+    {
+      "file": "Optimization/simconfig/models/load.py",
+      "id": "Optimization/simconfig/models/load.py::Prices.__init__",
+      "kind": "function",
+      "module": "Optimization/simconfig/models/load.py",
+      "name": "__init__",
+      "public": false
+    },
+    {
+      "file": "Optimization/simconfig/models/load.py",
+      "id": "Optimization/simconfig/models/load.py::Prices._pallet",
+      "kind": "function",
+      "module": "Optimization/simconfig/models/load.py",
+      "name": "_pallet",
+      "public": false
+    },
+    {
+      "file": "Optimization/simconfig/models/load.py",
+      "id": "Optimization/simconfig/models/load.py::Prices.picking",
+      "kind": "function",
+      "module": "Optimization/simconfig/models/load.py",
+      "name": "picking",
+      "public": true
+    },
+    {
+      "file": "Optimization/simconfig/models/load.py",
+      "id": "Optimization/simconfig/models/load.py::Prices.reach",
+      "kind": "function",
+      "module": "Optimization/simconfig/models/load.py",
+      "name": "reach",
+      "public": true
+    },
+    {
+      "file": "Optimization/simconfig/models/load.py",
+      "id": "Optimization/simconfig/models/load.py::Prices.trip",
+      "kind": "function",
+      "module": "Optimization/simconfig/models/load.py",
+      "name": "trip",
+      "public": true
+    },
+    {
       "file": "Optimization/simconfig/models/pick.py",
       "id": "Optimization/simconfig/models/pick.py",
       "kind": "module",
@@ -43952,6 +44310,14 @@
     },
     {
       "file": "Optimization/simconfig/models/pick.py",
+      "id": "Optimization/simconfig/models/pick.py::PackPicking",
+      "kind": "class",
+      "module": "Optimization/simconfig/models/pick.py",
+      "name": "PackPicking",
+      "public": true
+    },
+    {
+      "file": "Optimization/simconfig/models/pick.py",
       "id": "Optimization/simconfig/models/pick.py::TASKS",
       "kind": "const",
       "module": "Optimization/simconfig/models/pick.py",
@@ -43964,6 +44330,14 @@
       "kind": "const",
       "module": "Optimization/simconfig/models/pick.py",
       "name": "TASK_MODEL",
+      "public": true
+    },
+    {
+      "file": "Optimization/simconfig/models/pick.py",
+      "id": "Optimization/simconfig/models/pick.py::alone_chance",
+      "kind": "function",
+      "module": "Optimization/simconfig/models/pick.py",
+      "name": "alone_chance",
       "public": true
     },
     {
@@ -43988,6 +44362,14 @@
       "kind": "function",
       "module": "Optimization/simconfig/models/pick.py",
       "name": "overshoot_travel",
+      "public": true
+    },
+    {
+      "file": "Optimization/simconfig/models/pick.py",
+      "id": "Optimization/simconfig/models/pick.py::pack_picking",
+      "kind": "function",
+      "module": "Optimization/simconfig/models/pick.py",
+      "name": "pack_picking",
       "public": true
     },
     {
@@ -44068,6 +44450,14 @@
       "kind": "function",
       "module": "Optimization/simconfig/models/put.py",
       "name": "way_out",
+      "public": true
+    },
+    {
+      "file": "Optimization/simconfig/models/put.py",
+      "id": "Optimization/simconfig/models/put.py::stops_of",
+      "kind": "function",
+      "module": "Optimization/simconfig/models/put.py",
+      "name": "stops_of",
       "public": true
     },
     {
@@ -44680,10 +45070,34 @@
     },
     {
       "file": "Optimization/simconfig/tasks.py",
+      "id": "Optimization/simconfig/tasks.py::Values.__getstate__",
+      "kind": "function",
+      "module": "Optimization/simconfig/tasks.py",
+      "name": "__getstate__",
+      "public": false
+    },
+    {
+      "file": "Optimization/simconfig/tasks.py",
       "id": "Optimization/simconfig/tasks.py::Values.__post_init__",
       "kind": "function",
       "module": "Optimization/simconfig/tasks.py",
       "name": "__post_init__",
+      "public": false
+    },
+    {
+      "file": "Optimization/simconfig/tasks.py",
+      "id": "Optimization/simconfig/tasks.py::Values._prepare",
+      "kind": "function",
+      "module": "Optimization/simconfig/tasks.py",
+      "name": "_prepare",
+      "public": false
+    },
+    {
+      "file": "Optimization/simconfig/tasks.py",
+      "id": "Optimization/simconfig/tasks.py::Values._refuse",
+      "kind": "function",
+      "module": "Optimization/simconfig/tasks.py",
+      "name": "_refuse",
       "public": false
     },
     {
@@ -44725,6 +45139,14 @@
       "module": "Optimization/simconfig/tasks.py",
       "name": "WAY_OUT",
       "public": true
+    },
+    {
+      "file": "Optimization/simconfig/tasks.py",
+      "id": "Optimization/simconfig/tasks.py::_compiled",
+      "kind": "function",
+      "module": "Optimization/simconfig/tasks.py",
+      "name": "_compiled",
+      "public": false
     },
     {
       "file": "Optimization/simconfig/tasks.py",
@@ -59573,6 +59995,190 @@
       "module": "Warehouse/placement/frozen_tier.py",
       "name": "__all__",
       "public": false
+    },
+    {
+      "file": "Warehouse/placement/least_labour.py",
+      "id": "Warehouse/placement/least_labour.py",
+      "kind": "module",
+      "module": "Warehouse/placement/least_labour.py",
+      "name": "Warehouse.placement.least_labour",
+      "public": true
+    },
+    {
+      "file": "Warehouse/placement/least_labour.py",
+      "id": "Warehouse/placement/least_labour.py::LOOK",
+      "kind": "const",
+      "module": "Warehouse/placement/least_labour.py",
+      "name": "LOOK",
+      "public": true
+    },
+    {
+      "file": "Warehouse/placement/least_labour.py",
+      "id": "Warehouse/placement/least_labour.py::Plan",
+      "kind": "class",
+      "module": "Warehouse/placement/least_labour.py",
+      "name": "Plan",
+      "public": true
+    },
+    {
+      "file": "Warehouse/placement/least_labour.py",
+      "id": "Warehouse/placement/least_labour.py::WORTH",
+      "kind": "const",
+      "module": "Warehouse/placement/least_labour.py",
+      "name": "WORTH",
+      "public": true
+    },
+    {
+      "file": "Warehouse/placement/least_labour.py",
+      "id": "Warehouse/placement/least_labour.py::_improve",
+      "kind": "function",
+      "module": "Warehouse/placement/least_labour.py",
+      "name": "_improve",
+      "public": false
+    },
+    {
+      "file": "Warehouse/placement/least_labour.py",
+      "id": "Warehouse/placement/least_labour.py::_improve.exchanges",
+      "kind": "function",
+      "module": "Warehouse/placement/least_labour.py",
+      "name": "exchanges",
+      "public": true
+    },
+    {
+      "file": "Warehouse/placement/least_labour.py",
+      "id": "Warehouse/placement/least_labour.py::_improve.move",
+      "kind": "function",
+      "module": "Warehouse/placement/least_labour.py",
+      "name": "move",
+      "public": true
+    },
+    {
+      "file": "Warehouse/placement/least_labour.py",
+      "id": "Warehouse/placement/least_labour.py::_improve.moves",
+      "kind": "function",
+      "module": "Warehouse/placement/least_labour.py",
+      "name": "moves",
+      "public": true
+    },
+    {
+      "file": "Warehouse/placement/least_labour.py",
+      "id": "Warehouse/placement/least_labour.py::_improve.targets",
+      "kind": "function",
+      "module": "Warehouse/placement/least_labour.py",
+      "name": "targets",
+      "public": true
+    },
+    {
+      "file": "Warehouse/placement/least_labour.py",
+      "id": "Warehouse/placement/least_labour.py::_sequence",
+      "kind": "function",
+      "module": "Warehouse/placement/least_labour.py",
+      "name": "_sequence",
+      "public": false
+    },
+    {
+      "file": "Warehouse/placement/least_labour.py",
+      "id": "Warehouse/placement/least_labour.py::least_labour",
+      "kind": "function",
+      "module": "Warehouse/placement/least_labour.py",
+      "name": "least_labour",
+      "public": true
+    },
+    {
+      "file": "Warehouse/placement/least_labour.py",
+      "id": "Warehouse/placement/least_labour.py::least_labour.pick",
+      "kind": "function",
+      "module": "Warehouse/placement/least_labour.py",
+      "name": "pick",
+      "public": true
+    },
+    {
+      "file": "Warehouse/placement/least_labour.py",
+      "id": "Warehouse/placement/least_labour.py::least_labour.total",
+      "kind": "function",
+      "module": "Warehouse/placement/least_labour.py",
+      "name": "total",
+      "public": true
+    },
+    {
+      "file": "Warehouse/placement/naive.py",
+      "id": "Warehouse/placement/naive.py",
+      "kind": "module",
+      "module": "Warehouse/placement/naive.py",
+      "name": "Warehouse.placement.naive",
+      "public": true
+    },
+    {
+      "file": "Warehouse/placement/naive.py",
+      "id": "Warehouse/placement/naive.py::Free",
+      "kind": "const",
+      "module": "Warehouse/placement/naive.py",
+      "name": "Free",
+      "public": true
+    },
+    {
+      "file": "Warehouse/placement/naive.py",
+      "id": "Warehouse/placement/naive.py::Put",
+      "kind": "class",
+      "module": "Warehouse/placement/naive.py",
+      "name": "Put",
+      "public": true
+    },
+    {
+      "file": "Warehouse/placement/naive.py",
+      "id": "Warehouse/placement/naive.py::Reach",
+      "kind": "const",
+      "module": "Warehouse/placement/naive.py",
+      "name": "Reach",
+      "public": true
+    },
+    {
+      "file": "Warehouse/placement/naive.py",
+      "id": "Warehouse/placement/naive.py::WAYS",
+      "kind": "const",
+      "module": "Warehouse/placement/naive.py",
+      "name": "WAYS",
+      "public": true
+    },
+    {
+      "file": "Warehouse/placement/naive.py",
+      "id": "Warehouse/placement/naive.py::naive_put",
+      "kind": "function",
+      "module": "Warehouse/placement/naive.py",
+      "name": "naive_put",
+      "public": true
+    },
+    {
+      "file": "Warehouse/placement/naive.py",
+      "id": "Warehouse/placement/naive.py::naive_put.here",
+      "kind": "function",
+      "module": "Warehouse/placement/naive.py",
+      "name": "here",
+      "public": true
+    },
+    {
+      "file": "Warehouse/placement/naive.py",
+      "id": "Warehouse/placement/naive.py::naive_put.next_aisle",
+      "kind": "function",
+      "module": "Warehouse/placement/naive.py",
+      "name": "next_aisle",
+      "public": true
+    },
+    {
+      "file": "Warehouse/placement/naive.py",
+      "id": "Warehouse/placement/naive.py::naive_put.quickest",
+      "kind": "function",
+      "module": "Warehouse/placement/naive.py",
+      "name": "quickest",
+      "public": true
+    },
+    {
+      "file": "Warehouse/placement/naive.py",
+      "id": "Warehouse/placement/naive.py::with_room",
+      "kind": "function",
+      "module": "Warehouse/placement/naive.py",
+      "name": "with_room",
+      "public": true
     },
     {
       "file": "Warehouse/placement/policy.py",

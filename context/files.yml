@@ -1413,6 +1413,13 @@ files:
       - {name: "solve_floor_lines", file: "Optimization/simconfig/coverage.py", kind: "function"}
       - {name: "converged", file: "Optimization/simconfig/coverage.py", kind: "function"}
     notes: ""
+  "Optimization/simconfig/equation_python.py":
+    purpose: "Turns a kernel Model once into one plain Python function that gives bit-identical floats, for the task times in hot loops."
+    layer: "optimization"
+    key_symbols:
+      - {name: "python_source", file: "Optimization/simconfig/equation_python.py", kind: "function"}
+      - {name: "compile_model", file: "Optimization/simconfig/equation_python.py", kind: "function"}
+    notes: ""
   "Optimization/simconfig/equation_text.py":
     purpose: "Equation text: a hand-written parser that reads equations into the kernel's expression trees and prints any tree back, with errors that name the line and column. Runs no code; opaque functions are supplied by the caller."
     layer: "optimization"
@@ -1576,6 +1583,14 @@ files:
       - {name: "sku_inputs", file: "Optimization/simconfig/models/levels.py", kind: "function"}
       - {name: "section", file: "Optimization/simconfig/models/levels.py", kind: "function"}
     notes: ""
+  "Optimization/simconfig/models/load.py":
+    purpose: "Prices one load for the assignment functions: the putter trip, the reach to a bin, and the picking a pack will cause, with the chance an aisle is already open including goods ordered together."
+    layer: "optimization"
+    key_symbols:
+      - {name: "Demand", file: "Optimization/simconfig/models/load.py", kind: "class"}
+      - {name: "AisleBook", file: "Optimization/simconfig/models/load.py", kind: "class"}
+      - {name: "Prices", file: "Optimization/simconfig/models/load.py", kind: "class"}
+    notes: ""
   "Optimization/simconfig/models/pick.py":
     purpose: "A day's picking under either drain order, the aisles a day opens (independent vs script-conditional), and the Palm-form value of one location (S06, S07)."
     layer: "optimization"
@@ -1593,6 +1608,9 @@ files:
       - {name: "LOCATION", file: "Optimization/simconfig/models/pick.py", kind: "const"}
       - {name: "overshoot_travel", file: "Optimization/simconfig/models/pick.py", kind: "function"}
       - {name: "location_value", file: "Optimization/simconfig/models/pick.py", kind: "function"}
+      - {name: "PackPicking", file: "Optimization/simconfig/models/pick.py", kind: "class"}
+      - {name: "alone_chance", file: "Optimization/simconfig/models/pick.py", kind: "function"}
+      - {name: "pack_picking", file: "Optimization/simconfig/models/pick.py", kind: "function"}
     notes: ""
   "Optimization/simconfig/models/put.py":
     purpose: "One cart of small goods put away stop by stop: how far each stop is from the last, digging for a particular item, and the way out of a one-way aisle. Seconds come from simconfig/tasks.py."
@@ -1600,6 +1618,7 @@ files:
     key_symbols:
       - {name: "Stop", file: "Optimization/simconfig/models/put.py", kind: "class"}
       - {name: "Trip", file: "Optimization/simconfig/models/put.py", kind: "class"}
+      - {name: "stops_of", file: "Optimization/simconfig/models/put.py", kind: "function"}
       - {name: "cart_trip", file: "Optimization/simconfig/models/put.py", kind: "function"}
     notes: ""
   "Optimization/simconfig/models/reorders.py":
@@ -4652,6 +4671,17 @@ files:
       - {name: "test_a_top_up_conserves_every_item", file: "Tests/unit/test_empty_first_topup.py", kind: "function"}
       - {name: "test_a_rescue_conserves_every_item", file: "Tests/unit/test_empty_first_topup.py", kind: "function"}
     notes: ""
+  "Tests/unit/test_equation_python.py":
+    purpose: "Generated Python gives the same floats as walking the equation tree for every task and expression kind; what a model should not hold is refused."
+    layer: "tests"
+    key_symbols:
+      - {name: "CHANNELS", file: "Tests/unit/test_equation_python.py", kind: "const"}
+      - {name: "test_every_task_gives_the_same_floats", file: "Tests/unit/test_equation_python.py", kind: "function"}
+      - {name: "test_every_kind_of_expression_gives_the_same_floats", file: "Tests/unit/test_equation_python.py", kind: "function"}
+      - {name: "test_a_quantity_may_have_any_name_and_reach_nothing", file: "Tests/unit/test_equation_python.py", kind: "function"}
+      - {name: "test_what_cannot_be_compiled_is_refused", file: "Tests/unit/test_equation_python.py", kind: "function"}
+      - {name: "test_values_still_travel_to_a_worker", file: "Tests/unit/test_equation_python.py", kind: "function"}
+    notes: ""
   "Tests/unit/test_equation_text.py":
     purpose: "The equation-text parser: random arithmetic equals Python exactly, every shipped equation and random trees survive the round trip, bad text is refused with its place, and text cannot reach code."
     layer: "tests"
@@ -5449,6 +5479,28 @@ files:
       - {name: "test_every_rung_is_slotted_so_a_typo_cannot_shadow_a_member", file: "Tests/unit/test_leaf_scope.py", kind: "function"}
       - {name: "test_the_runner_consults_the_scope_and_nothing_else", file: "Tests/unit/test_leaf_scope.py", kind: "function"}
     notes: ""
+  "Tests/unit/test_least_labour.py":
+    purpose: "The least-labour rule and its prices: worked by hand, against every possible plan of small loads, larger bins only when smaller ones run out, and one test per review finding."
+    layer: "tests"
+    key_symbols:
+      - {name: "FF", file: "Tests/unit/test_least_labour.py", kind: "const"}
+      - {name: "STORE", file: "Tests/unit/test_least_labour.py", kind: "const"}
+      - {name: "DEMAND", file: "Tests/unit/test_least_labour.py", kind: "const"}
+      - {name: "test_the_chance_of_opening_an_aisle_alone", file: "Tests/unit/test_least_labour.py", kind: "function"}
+      - {name: "test_the_walk_past_the_farthest_other_stop", file: "Tests/unit/test_least_labour.py", kind: "function"}
+      - {name: "test_an_item_kept_in_two_places_counts_once_at_the_farther_one", file: "Tests/unit/test_least_labour.py", kind: "function"}
+      - {name: "test_a_pallet_takes_a_farther_bin_when_the_picker_gains_more", file: "Tests/unit/test_least_labour.py", kind: "function"}
+      - {name: "test_a_pallet_choice_is_the_least_there_is", file: "Tests/unit/test_least_labour.py", kind: "function"}
+      - {name: "test_goods_ordered_together_draw_a_pack_to_their_aisle_when_it_pays", file: "Tests/unit/test_least_labour.py", kind: "function"}
+      - {name: "test_a_second_aisle_is_walked_only_when_the_picking_saved_covers_it", file: "Tests/unit/test_least_labour.py", kind: "function"}
+      - {name: "test_a_cart_plan_lies_between_the_best_possible_and_the_naive_put", file: "Tests/unit/test_least_labour.py", kind: "function"}
+      - {name: "test_the_same_load_always_gets_the_same_plan", file: "Tests/unit/test_least_labour.py", kind: "function"}
+      - {name: "test_a_larger_bin_is_used_when_the_smaller_ones_run_out_and_not_before", file: "Tests/unit/test_least_labour.py", kind: "function"}
+      - {name: "test_a_pack_with_no_bin_still_lies_on_top_of_the_others", file: "Tests/unit/test_least_labour.py", kind: "function"}
+      - {name: "test_a_new_aisle_is_found_however_many_are_already_on_the_trip", file: "Tests/unit/test_least_labour.py", kind: "function"}
+      - {name: "test_the_extra_walk_past_other_stops_reaches_the_price", file: "Tests/unit/test_least_labour.py", kind: "function"}
+      - {name: "test_what_does_not_fit_is_returned_without_a_bin", file: "Tests/unit/test_least_labour.py", kind: "function"}
+    notes: ""
   "Tests/unit/test_line_distribution.py":
     purpose: "the line law is STAMPED on the SKU, and every reader reads it."
     layer: "tests"
@@ -5590,6 +5642,11 @@ files:
       - {name: "test_co_locating_an_affine_pair_saves_tasks_the_independent_form_cannot_see", file: "Tests/unit/test_models_pick.py", kind: "function"}
       - {name: "test_palm_open_and_location_value", file: "Tests/unit/test_models_pick.py", kind: "function"}
       - {name: "test_drain_orders_differ_only_in_order", file: "Tests/unit/test_models_pick.py", kind: "function"}
+      - {name: "test_a_fulfillment_pack_by_hand", file: "Tests/unit/test_models_pick.py", kind: "function"}
+      - {name: "test_a_store_pack_by_hand", file: "Tests/unit/test_models_pick.py", kind: "function"}
+      - {name: "test_a_pack_costs_what_it_adds_to_the_expected_day", file: "Tests/unit/test_models_pick.py", kind: "function"}
+      - {name: "test_how_often_a_bin_is_visited_when_lines_run_across_bins", file: "Tests/unit/test_models_pick.py", kind: "function"}
+      - {name: "test_impossible_packs_are_refused", file: "Tests/unit/test_models_pick.py", kind: "function"}
     notes: ""
   "Tests/unit/test_models_put.py":
     purpose: "The cart trip: worked by hand, digging falling as the cart empties, two-way and one-way aisles, and impossible trips refused."
@@ -5603,7 +5660,26 @@ files:
       - {name: "test_digging_falls_as_the_cart_empties", file: "Tests/unit/test_models_put.py", kind: "function"}
       - {name: "test_a_two_way_aisle_charges_no_walk_back_out_and_allows_turning_round", file: "Tests/unit/test_models_put.py", kind: "function"}
       - {name: "test_digging_on_a_high_shelf_is_slowed_like_the_rest_of_the_stop", file: "Tests/unit/test_models_put.py", kind: "function"}
+      - {name: "test_going_back_in_a_one_way_aisle_means_walking_it_twice", file: "Tests/unit/test_models_put.py", kind: "function"}
       - {name: "test_impossible_trips_are_refused", file: "Tests/unit/test_models_put.py", kind: "function"}
+    notes: ""
+  "Tests/unit/test_naive_put.py":
+    purpose: "The naive put on a tiny section: nearest bin first, off the top against finishing an aisle, one-way aisles never walked backwards, and the trip priced end to end."
+    layer: "tests"
+    key_symbols:
+      - {name: "FF", file: "Tests/unit/test_naive_put.py", kind: "const"}
+      - {name: "STORE", file: "Tests/unit/test_naive_put.py", kind: "const"}
+      - {name: "Bins", file: "Tests/unit/test_naive_put.py", kind: "class"}
+      - {name: "test_a_fulfillment_cart_fills_a_bay_before_the_next", file: "Tests/unit/test_naive_put.py", kind: "function"}
+      - {name: "test_a_store_pallet_goes_along_the_floor_before_going_up", file: "Tests/unit/test_naive_put.py", kind: "function"}
+      - {name: "test_the_nearest_aisle_comes_before_a_quicker_bin_farther_on", file: "Tests/unit/test_naive_put.py", kind: "function"}
+      - {name: "MIXED", file: "Tests/unit/test_naive_put.py", kind: "const"}
+      - {name: "test_the_naive_putter_finishes_an_aisle_first", file: "Tests/unit/test_naive_put.py", kind: "function"}
+      - {name: "test_strictly_off_the_top_changes_aisle_whenever_the_size_changes", file: "Tests/unit/test_naive_put.py", kind: "function"}
+      - {name: "test_a_one_way_aisle_is_never_walked_backwards", file: "Tests/unit/test_naive_put.py", kind: "function"}
+      - {name: "test_a_bin_ahead_is_used_before_a_nearer_one_behind_only_when_the_aisle_is_one_way", file: "Tests/unit/test_naive_put.py", kind: "function"}
+      - {name: "test_a_larger_bin_is_used_only_when_the_smaller_ones_are_full", file: "Tests/unit/test_naive_put.py", kind: "function"}
+      - {name: "test_goods_with_nowhere_to_go_are_returned_and_not_priced", file: "Tests/unit/test_naive_put.py", kind: "function"}
     notes: ""
   "Tests/unit/test_operations_actors.py":
     purpose: "who does the work, and the two id spaces."
@@ -7142,6 +7218,8 @@ files:
       - {name: "test_hours_add_up_by_department_and_action", file: "Tests/unit/test_tasks.py", kind: "function"}
       - {name: "test_pick_put_and_way_out_equal_the_simulator", file: "Tests/unit/test_tasks.py", kind: "function"}
       - {name: "test_a_slower_walk_slows_only_the_walking_in_every_task", file: "Tests/unit/test_tasks.py", kind: "function"}
+      - {name: "test_two_tasks_may_share_a_name", file: "Tests/unit/test_tasks.py", kind: "function"}
+      - {name: "test_values_do_not_follow_a_dict_they_were_made_from", file: "Tests/unit/test_tasks.py", kind: "function"}
       - {name: "test_a_record_survives_storage_and_replays", file: "Tests/unit/test_tasks.py", kind: "function"}
       - {name: "test_a_changed_record_is_refused", file: "Tests/unit/test_tasks.py", kind: "function"}
       - {name: "test_unloading_has_no_time", file: "Tests/unit/test_tasks.py", kind: "function"}
@@ -8024,6 +8102,24 @@ files:
       - {name: "FrozenTier", file: "Warehouse/placement/frozen_tier.py", kind: "class"}
       - {name: "TierSlice", file: "Warehouse/placement/frozen_tier.py", kind: "class"}
       - {name: "HeapBucket", file: "Warehouse/placement/frozen_tier.py", kind: "class"}
+    notes: ""
+  "Warehouse/placement/least_labour.py":
+    purpose: "The lowest total of putter and picker seconds for one load: every free bin for a pallet, a whole-cart search from the naive plan for small goods. Not yet wired to the drain."
+    layer: "wh_placement"
+    key_symbols:
+      - {name: "LOOK", file: "Warehouse/placement/least_labour.py", kind: "const"}
+      - {name: "WORTH", file: "Warehouse/placement/least_labour.py", kind: "const"}
+      - {name: "Plan", file: "Warehouse/placement/least_labour.py", kind: "class"}
+      - {name: "least_labour", file: "Warehouse/placement/least_labour.py", kind: "function"}
+    notes: ""
+  "Warehouse/placement/naive.py":
+    purpose: "The naive put, the starting point other assignment functions are measured against: nearest aisle, quickest free bin there, for one load at a time. Not the fifo rule, and not yet wired to the drain."
+    layer: "wh_placement"
+    key_symbols:
+      - {name: "WAYS", file: "Warehouse/placement/naive.py", kind: "const"}
+      - {name: "Put", file: "Warehouse/placement/naive.py", kind: "class"}
+      - {name: "with_room", file: "Warehouse/placement/naive.py", kind: "function"}
+      - {name: "naive_put", file: "Warehouse/placement/naive.py", kind: "function"}
     notes: ""
   "Warehouse/placement/policy.py":
     purpose: "one placement family, declared once."

@@ -85,3 +85,92 @@ def test_drain_orders_differ_only_in_order():
     assert sorted(s.qty for s in rec) == [5, 50]
     with pytest.raises(ValueError):
         pick.placement(bm, _G(), 'largest')
+
+
+# ── what one pack will cost to pick ──────────────────────────────────────────────────────────
+
+def _values(channel):
+    from Optimization.config.channels import fulfillment_pick_config
+    from Optimization.simconfig import tasks
+    from Optimization.simconfig.configs.store import store
+    from Warehouse.picking.Pick import PickConfig
+    if channel == 'store':
+        cfg = PickConfig(**{k: v for k, v in store().items() if k != 'name'})
+        return cfg, tasks.channel_values(cfg, channel)
+    cfg = fulfillment_pick_config()
+    return cfg, tasks.channel_values(cfg, channel, lane=2400.0)
+
+
+def test_a_fulfillment_pack_by_hand():
+    # 5 units by lines of 2: the first unit and, of the other 4, every second one starts a visit = 3.
+    # Half the time the 100 s aisle is opened just for it: 50 s, and 4 ft up and down, half of 2 s.
+    # 10 s at the bin each time, and 5 labels of 0.5 s.  3 x 61 + 2.5 = 185.5 s.
+    values = _values('fulfillment')[1].but(cw=0.0, cv=0.0)
+    got = pick.pack_picking(values, x=600, y=48, units=5, line=2, weight=1, volume=1,
+                            alone=0.5, climb=0)
+    assert got == pytest.approx((185.5, 3.0, 1.5))
+
+
+def test_a_store_pack_by_hand():
+    # never alone, 30 ft past the last stop (10 s), up 10 ft (5 s); at the bin 1.2 x (15 + 0.5)
+    values = _values('store')[1].but(cw=0.0, cv=0.0)
+    got = pick.pack_picking(values, x=1200, y=120, units=4, line=1, weight=1, volume=1,
+                            alone=0.0, reach=360)
+    assert got.seconds == pytest.approx(4 * (15 + 18.6)) and got.aisles == 0.0
+
+
+def test_a_pack_costs_what_it_adds_to_the_expected_day():
+    """`expected_pick` prices the whole day.  A slow item added to a busy one-way aisle raises that
+    day by its lines times what `pack_picking` says one of its visits costs."""
+    from types import SimpleNamespace
+
+    from Optimization.simconfig import expected_travel as et
+    from Warehouse.catalog.Demand import Demand
+
+    cfg, values = _values('fulfillment')
+    key = ('conveyable', 'food', 'ff_small', 'fulfillment')
+    geometry = et.Geometry([et.AisleGeom(1, key, 150, 1, 16, 12)])
+
+    def item(sku, share):
+        return SimpleNamespace(sku=sku, weight=3.0, volume=lambda: 200.0,
+                               demand=Demand.from_rates(share, 1.5))
+    busy, slow = item(1, 1.0), item(2, 1e-5)
+    where = {1: [(1, 10, 1, 500)], 2: [(1, 70, 1, 500)]}
+    lines = 0.8
+
+    def day(orders, n):
+        rates = et.accumulate(orders, cfg, et.PlacementDist.initial(where, geometry), geometry)
+        d = et.expected_pick(rates, geometry, cfg, n, 0.0)
+        return d['total_s'] - d['swap_s'], d['tasks']
+
+    before, after = day([busy], lines), day([busy, slow], lines * (1 + 1e-5))
+    # a bin so deep that where its first line began does not matter
+    one = pick.pack_picking(values, x=69 * 16 + 8, y=6, units=1e8, line=slow.demand.line.mean(),
+                            weight=3.0, volume=200.0, alone=pick.alone_chance(lines), climb=0)
+    assert (after[0] - before[0]) / (lines * 1e-5) == pytest.approx(one.seconds / one.visits, rel=1e-4)
+    assert (after[1] - before[1]) / (lines * 1e-5) == pytest.approx(one.aisles / one.visits, rel=1e-4)
+
+
+def test_how_often_a_bin_is_visited_when_lines_run_across_bins():
+    """Lines of 1 to 6 units drawn from a long row of bins of 4: visits a bin, counted."""
+    import itertools
+    rng, bins, sizes = random.Random(6), 40_000, (1, 2, 6)
+    visits, at = set(), 0
+    for n in itertools.count():
+        for _ in range(rng.choice(sizes)):
+            visits.add((n, at // 4))
+            at += 1
+        if at >= 4 * bins:
+            break
+    got = pick.pack_picking(_values('fulfillment')[1], x=0, y=0, units=4, line=3.0, weight=1,
+                            volume=1, alone=0.0)
+    assert got.visits == 2.0 == pytest.approx(len(visits) / bins, rel=0.01)
+
+
+def test_impossible_packs_are_refused():
+    values = _values('fulfillment')[1]
+    ok = dict(x=0, y=0, units=4, line=2, weight=1, volume=1, alone=0.5)
+    for bad, why in ((dict(alone=1.2), 'chance'), (dict(units=0.5), 'at least one'),
+                     (dict(line=0), 'at least one'), (dict(reach=10), 'walked whole')):
+        with pytest.raises(ValueError, match=why):
+            pick.pack_picking(values, **{**ok, **bad})

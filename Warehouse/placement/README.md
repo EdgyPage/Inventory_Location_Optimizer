@@ -6,6 +6,8 @@ simulator exists to compare lives here.
 | Module | Owns |
 |---|---|
 | `Assignment_Functions.py` | every placement family — the `build_*` factories and the closures they produce |
+| `naive.py` | the naive put: nearest aisle, quickest free bin there, one load at a time |
+| `least_labour.py` | the lowest total of putter and picker seconds for one load, starting from the naive put |
 | `Capacity_Reloader.py` | bounded re-slot via evict-and-requeue |
 
 ## The coupling that static analysis cannot see

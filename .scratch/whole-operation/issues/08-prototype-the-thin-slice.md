@@ -1,7 +1,7 @@
 # Confirm one chain of formulas with a thin slice
 
 Type: prototype
-Status: open
+Status: claimed
 Blocked by: 02, 18, 19, 22, 23
 
 ## Question

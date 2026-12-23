@@ -169,6 +169,9 @@ Redrawn from the first destination, which was built to test that claim.
   cart is packed; the move to the aisles is a cost set to 0; no function is picked until they are written as equations.
 - [Decide rebuild or refactor](issues/09-decide-rebuild-or-refactor.md): refactor in this repo and add new code beside it;
   no second engine.
+- [Write the assignment functions as equations](issues/24-write-the-assignment-functions-as-equations.md): tasks are composed
+  from actions in code; the naive put and a lowest-total rule for putter and picker are built on them; none of the 18
+  existing functions counts the putter's time.
 
 ## Not yet specified
 

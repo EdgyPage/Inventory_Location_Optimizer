@@ -17,9 +17,10 @@
 <pre class="sig"><code>Optimization.simconfig.models.put</code></pre>
 <section class="doc">put.py -- what one cart of small goods costs to put away, stop by stop.
 
-The starting point every chosen location is measured against is the NAIVE PUT: goods go wherever is
-easiest, off the top of the cart, so nothing has to be searched for.  A chosen location can make the
-putter DIG for a particular item and walk further, and has to earn that back in picking.  This module
+The starting point every chosen location is measured against is the NAIVE PUT
+(`Warehouse/placement/naive.py`): goods go wherever is easiest, and the putter DIGS only for what
+fits the aisle at hand.  A chosen location can mean more digging and more walking, and has to earn
+that back in picking.  This module
 prices either; which bin a load gets is an assignment function&#x27;s decision and not made here.
 
 The seconds are `tasks.PUT` and `tasks.WAY_OUT`.  What this adds is the TRIP: how far each stop is
@@ -27,7 +28,7 @@ from the one before, and how much is still on the cart.  Travel restarts at the 
 aisle; the walk to and between aisles is inside the stop time.  A one-way aisle is walked to its far
 end and the platform lowered; a two-way one charges nothing for walking back out.  Cart swaps are
 priced apart (`tasks.SWAP`), and a pallet is one `tasks.PUT_PALLET`.</section>
-<section class="rel"><h2>Imports <span class="count">(1)</span></h2><ul><li><a href="nOptimization_simconfig_tasks_py.html"><code>Optimization.simconfig.tasks</code></a> <span class="dim">Optimization/simconfig/tasks.py</span></li></ul></section><section class="rel"><h2>Imported by <span class="count">(0)</span></h2></section><section class="rel"><h2>Defines <span class="count">(4)</span></h2><ul><li><a href="nOptimization_simconfig_models_put_py__Stop.html"><code>Stop</code></a> <span class="dim">Optimization/simconfig/models/put.py</span></li><li><a href="nOptimization_simconfig_models_put_py__Trip.html"><code>Trip</code></a> <span class="dim">Optimization/simconfig/models/put.py</span></li><li><a href="nOptimization_simconfig_models_put_py__cart_trip.html"><code>cart_trip</code></a> <span class="dim">Optimization/simconfig/models/put.py</span></li><li><a href="nOptimization_simconfig_models_put_py__cart_trip_way_out.html"><code>way_out</code></a> <span class="dim">Optimization/simconfig/models/put.py</span></li></ul></section>
+<section class="rel"><h2>Imports <span class="count">(1)</span></h2><ul><li><a href="nOptimization_simconfig_tasks_py.html"><code>Optimization.simconfig.tasks</code></a> <span class="dim">Optimization/simconfig/tasks.py</span></li></ul></section><section class="rel"><h2>Imported by <span class="count">(1)</span></h2><ul><li><a href="nOptimization_simconfig_models_load_py.html"><code>Optimization.simconfig.models.load</code></a> <span class="dim">Optimization/simconfig/models/load.py</span></li></ul></section><section class="rel"><h2>Defines <span class="count">(5)</span></h2><ul><li><a href="nOptimization_simconfig_models_put_py__Stop.html"><code>Stop</code></a> <span class="dim">Optimization/simconfig/models/put.py</span></li><li><a href="nOptimization_simconfig_models_put_py__Trip.html"><code>Trip</code></a> <span class="dim">Optimization/simconfig/models/put.py</span></li><li><a href="nOptimization_simconfig_models_put_py__cart_trip.html"><code>cart_trip</code></a> <span class="dim">Optimization/simconfig/models/put.py</span></li><li><a href="nOptimization_simconfig_models_put_py__stops_of.html"><code>stops_of</code></a> <span class="dim">Optimization/simconfig/models/put.py</span></li><li><a href="nOptimization_simconfig_models_put_py__cart_trip_way_out.html"><code>way_out</code></a> <span class="dim">Optimization/simconfig/models/put.py</span></li></ul></section>
 <p class="actions"><a class="btn" href="../explorer.html?focus=nOptimization_simconfig_models_put_py">Open in explorer ▸</a><a class="btn" rel="external" href="https://github.com/EdgyPage/Inventory_Location_Optimizer/blob/main/Optimization/simconfig/models/put.py">Source ↗</a></p>
 </article>
 </main>

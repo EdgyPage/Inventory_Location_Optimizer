@@ -246,13 +246,14 @@ judged by whether it agrees with the other times, not by a measurement.
 _Avoid_: assumed (no thought behind it), calibrated
 
 **Naive put**:
-Putting goods wherever is easiest for the putter, pallets included, to save putting time. The starting point that a
+Putting goods wherever is easiest for the putter, pallets included, to save putting time: nearest aisle, quickest
+free bin there, each aisle finished before leaving it. The starting point that a
 chosen location is measured against.
 _Avoid_: random placement, blind placement
 
 **Digging**:
-The extra time to find a particular item on a crowded cart. It falls to nothing as the cart empties, and a naive
-put avoids it.
+The extra time to find a particular item on a crowded cart. It falls to nothing as the cart empties. A
+naive put digs only for what fits the aisle the putter is already in.
 _Avoid_: searching (finding the bin), sorting
 
 **Awkward item**:
