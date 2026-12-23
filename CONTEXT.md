@@ -210,6 +210,14 @@ missed. In the first what-if report it is the only way departments affect each o
 takes is part of the task times.
 _Avoid_: interaction (an effect beyond the handoff, added later), interface
 
+**Department table**:
+How much work one more unit of demand causes in each department, at the current settings.
+_Avoid_: routing matrix, staffing plan
+
+**Units owed**:
+Demanded units not yet handed over. They are filled before new orders and counted when restocking.
+_Avoid_: backlog (goods not yet unloaded), carryover
+
 **Natural variation**:
 How much a quantity differs from one task or day to the next. More data does not shrink it.
 _Avoid_: noise, error

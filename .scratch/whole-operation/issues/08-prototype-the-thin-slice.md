@@ -48,3 +48,7 @@ The slice confirms formulas; it does not compare policies. Take one small wareho
 handoffs, predict hours and misses first, then run. It passes when each department agrees within its band on
 the orders the run actually drew. It still tells ticket 09 whether the present engine can be made to follow
 the settled rules cheaply.
+
+From [Design the seam between departments](19-design-the-seam-between-departments.md): the slice is the first real test of the seam. The run must record what the lists need, and probably
+does not yet: first picks apart from returns, one row per reorder as it fires, and pick time in its parts.
+Reorders must follow demand and count units owed; the code now checks after a pick and ignores them.

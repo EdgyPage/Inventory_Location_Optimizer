@@ -68,3 +68,7 @@ dock to aisle). The lead of a cross-department rule moves to
 From [Design the seam between departments](19-design-the-seam-between-departments.md): task times already
 include the handoff. Before adding a missing walk, such as dock to aisle, check that it is not part of what
 the fixed task time was meant to cover.
+
+From [Design the seam between departments](19-design-the-seam-between-departments.md): write each department's hours as tasks with a count, a duration and a spread, averaged over real packs
+and lines and never worked out for an average lot. "Delay" means picking rounds missed before goods are on the
+shelf; a one-day slip in that meaning broke the first comparison. Same-day moves are a fourth line of hours.

@@ -133,6 +133,9 @@ Redrawn from the first destination, which was built to test that claim.
   before the dock at today's demand, 75% dock load recovers in about 10 days, and the claim can hold on
   misses in a rough model; [a calculator](assets/limits-calculator.html) now states what the simulation is
   to test. Labour hours are still missing.
+- [Design the seam between departments](issues/19-design-the-seam-between-departments.md): departments pass
+  lists and report tasks to one place that adds up the time; one pass gives the answer; the user's department
+  table from Staffing_Optimizer is the overview, where interactions attach later.
 
 ## Not yet specified
 
@@ -150,4 +153,6 @@ Redrawn from the first destination, which was built to test that claim.
 - **Building the redesigned core, and running the campaign** -- each is its own map after this one.
 - **A full matrix of interaction effects between departments and processes.** The user wants the seam between
   departments designed so that it can be added "at a later date, but not now" (2026-12-23). That includes taking handoff
-  time out of the task times and finding where interaction effects and staffing settle against each other.
+  time out of the task times and finding where interaction effects and staffing settle against each other. The
+  user's `Staffing_Optimizer` repo holds first versions: slower work as a backlog grows, and a full area holding
+  back the one before it.

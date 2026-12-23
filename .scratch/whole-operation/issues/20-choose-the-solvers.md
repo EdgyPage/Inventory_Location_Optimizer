@@ -21,3 +21,10 @@ alone fall short of the whole is the motivation and a useful baseline, not somet
   fitted to runs would break the standing rule.
 - **Precision:** policy differences so far are 0.4% to 0.9% of hours, finer than a 2% band. Say what the
   solver may claim when two settings are closer than the error.
+
+From [Design the seam between departments](19-design-the-seam-between-departments.md): alone and together use the same calculation and differ only in whose hours each department counts. The
+price of a handoff is found by changing it by one pack and recalculating. Start "together" from the "alone"
+plan, accept a change only when the recalculated total improves, try several packs at once, and use several
+starts: in one hard test, one-pack steps stopped about 80% worse than the best plan while reporting success.
+Never call a result the global best without a bound. The user's `Staffing_Optimizer` has the matching idea, a
+column giving everything one unit of demand costs.

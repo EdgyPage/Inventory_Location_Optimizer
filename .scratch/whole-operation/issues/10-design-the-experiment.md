@@ -72,3 +72,6 @@ as a baseline. New to settle, from [the stocktake](../assets/formula-inventory.m
   the worst badge among its parts.
 - Only 5 of 44 formulas are confirmed, all on today's rules. "Confirmed" means it matches the simulator, not a
   real warehouse, and the report must say so.
+
+From [Design the seam between departments](19-design-the-seam-between-departments.md): check each department's formula on the lists the run itself produced, then swap lists one at a time
+to find which one causes a gap in the total. A total can look right while two departments are wrong.
