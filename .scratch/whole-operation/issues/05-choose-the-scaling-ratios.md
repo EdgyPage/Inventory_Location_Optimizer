@@ -1,7 +1,7 @@
 # Choose the ratios that define a warehouse
 
 Type: grilling
-Status: open
+Status: resolved
 Blocked by: 01
 
 ## Question
@@ -33,3 +33,58 @@ decides whether the claim can fail. Also set here: ordinary dock load, and the d
 recovery time of the dock spell. Public sources give no typical size for a spell, so say how it is
 chosen. Settle what the daily dock limit counts (seconds, packs or trailers), since receiving's best
 rule depends on it.
+
+## Answer
+
+Resolved 2026-12-23 with the user. Evidence: [Facts behind the ratios](../assets/ratio-facts.md). Values
+marked * are starting points that [Model the system's limits and steady states](17-model-the-limits-and-steady-states.md) confirms or corrects.
+
+**Six ratios define a warehouse.** Item count only sets its size; stock, bins, trailers and the dock limit
+follow.
+
+| ratio | value |
+|---|---|
+| order lines per item per day, per channel | swept: the three warehouses below |
+| demand skew, per channel | about 75% of lines on the top 20% of items, at every demand level* |
+| planned availability | 99% of units filled first time |
+| ordinary dock load: unloading work arriving over what the dock can pass | 0.75* |
+| channel mix: share of items both channels can sell, and how demand divides | 57% by size; each channel keeps its present total |
+| order-to-shelf delay | today's, 1.77 days planned |
+
+**Three warehouses**, as multiples of each channel's present total demand: today's (1x fulfillment, 1x
+store), slow commercial (3.3x, 4x), parts site (7x, 8x). The store stays slower than real sites because one
+picker per aisle limits it to about 10x; the write-up says so. **Size:** 400,000 items for final results,
+100,000 for development.
+
+**The gate explained:** k = 2.31 and 29.6 are both dock load of about 1. Compute it from arrivals at that
+demand, not from k times today's load.
+
+**Availability.** The user wants 100%. Demand is random, so no finite stock guarantees that. It is stated in
+two parts: the AIM is as few expected missed units as possible, judged before hours; the PLANNED LEVEL is
+stock such that at most 10 of every 1,000 units demanded are expected to be missing. 97.5% (the link to past
+runs) and 99.9% are comparisons, and the level is an ablation candidate (user). It also asks whether stock or
+better decisions is the cheaper way towards 100%.
+
+**The dock.** The daily limit counts seconds of unloading work. The spell is half capacity for 10 days*; the
+half is our choice, since no source gives a figure. A shared item takes one unload time whichever channel
+gets it, and any extra packing is charged separately.
+
+**Trailers and shared items**
+
+- Restocks are ordered with no channel split, so trailers are mixed: "there is no channel split at the
+  trailer level when the restocks are ordered. Pallets are unloaded to demand of the channels." (user)
+- Size decides which items are shared: "Items should be able to go to either channel if they are small enough
+  to fit in both. Store effectively has less size restraints. Store shelves can be used for excess freight."
+  (user) Weight is not a limit.
+- Receiving's own rule: "fullfillment shelves are a premium and store shelves double as storage. top off
+  fulfillment to expected volume and the rest goes to store." (user) Expected volume means the fulfillment
+  stock that meets the planned level, not a number of days of sales.
+- "Emptier shelf" is a second, tougher department rule. The cross-department policy must beat both.
+- Overflow on store shelves may move to fulfillment later, and the move is charged as labour.
+- A pallet may be split between channels, by pack. A crew may take the needed pallets and leave the rest,
+  but the trailer keeps its door until it is empty.
+
+**What this changes in the build:** the generator (a sales rate per channel, channel from size, declared
+skew), restock ordering and goods in transit counted for the site, packing after the channel is chosen, and
+mixed loading. It breaks the present rule that an item, order and bin belong to exactly one channel; the
+spec must say so. Today's skew and today's store-first loading are comparisons.

@@ -73,3 +73,8 @@ Correction, 2026-12-22: "the fact that settled 1" is too strong. Most misses are
 visits, takes what is there, and someone returns: a miss usually ADDS a little work, about 1% of pick
 hours in all at today's stock (estimate). Hours alone reward an empty shelf mainly when a run ends
 before the return visit. The decision stands, since the user put availability first on its own merits.
+
+Follow-up, 2026-12-23, from [Choose the ratios that define a warehouse](05-choose-the-scaling-ratios.md): the 100% aim is stated as the fewest expected missed units, with stock
+planned for 99%. With shared items, "every policy pays for the same total work" is no longer automatic,
+because the channel choice changes packing, put-away and later moves. Goods still in the yard have no channel
+yet, so the charge for finishing them needs a stated rule.

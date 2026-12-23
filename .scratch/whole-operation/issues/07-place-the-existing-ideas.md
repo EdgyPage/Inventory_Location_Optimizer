@@ -19,3 +19,6 @@ phase, the fill trial (start empty, fill through the dock), the futuresight arms
 placement rule and the within-trailer order. For each, say what its existing results already settle.
 
 From [State the local-versus-global hypothesis](04-state-the-hypothesis.md): a futuresight arm is a ceiling only. The restock families serve the placement lever.
+
+From [Choose the ratios that define a warehouse](05-choose-the-scaling-ratios.md): the calibrated era assumes staffed crews, items owned by one channel and 97.5% availability. Say
+which existing results still speak to the redesigned warehouse.

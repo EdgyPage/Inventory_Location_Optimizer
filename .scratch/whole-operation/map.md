@@ -75,6 +75,8 @@ department's hours picks the wrong one.
     were not charged, so the gain above may shrink or vanish once unfinished work is charged.
   - Order matters only when the dock cannot keep up, and a dock that cannot keep up cannot also keep
     every unit on the shelf. The hypothesis answers this with one planned spell and time to recover.
+- **The dock figures above are one ratio.** k = 2.31 and 29.6 are both a dock load of about 1, because both
+  sizes had four doors ([facts](assets/ratio-facts.md)).
 - **Practices borrowed from EDA_Helper and SQL-Composer** (`origin/dev` of each, 2026-12-21): test
   levels `near` / `standard` / `full` with `near` read off the import graph; one test registry;
   shards balanced by measured file seconds; a nightly for what a push leaves out, and a test that
@@ -110,14 +112,17 @@ department's hours picks the wrong one.
   department rules, a cross-department policy must miss fewer units for no more hours during one planned
   dock spell, and one department's hours must pick the wrong winner; ties refute, and the demand level
   where it starts to hold is predicted first.
+- [Choose the ratios that define a warehouse](issues/05-choose-the-scaling-ratios.md): six ratios and three
+  warehouses from today's demand to a parts site, 99% planned availability, a dock normally 75% busy that
+  halves for 10 days; items small enough for both channels are shared, and unloading decides who gets them.
 
 ## Not yet specified
 
 - **The staffing split as an output** -- whether the best split of pickers, put-away and receiving is
   turned into a recommendation. No crew is declared now; hours per department are the raw split. Hangs
   on 10.
-- **What the store channel is for** once demand follows from ratios. It is judged on its own and may not
-  get worse; whether it is also a second regime worth sweeping hangs on 05 and 06.
+- **What the store channel is for** beyond its own sales. It also stores overflow for fulfillment; whether
+  it is a second regime worth sweeping hangs on 06 and 17.
 - **The rebuild's order and its answer-key protocol** -- hangs on 09.
 - **Later tooling** -- shards, nightly, fingerprinted fixtures, phased builds. Hangs on 09, since
   the suite it would shard may not survive.

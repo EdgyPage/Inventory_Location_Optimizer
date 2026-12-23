@@ -25,3 +25,8 @@ From [State the local-versus-global hypothesis](04-state-the-hypothesis.md): the
 dock spell with recovery. New pieces to expect: a per-day dock limit, a rule for the order inside a
 trailer (the slot exists, only arrival order is built), put-away in arrival order, and shelf stock in the
 unloading rule.
+
+From [Choose the ratios that define a warehouse](05-choose-the-scaling-ratios.md): the slice must hold one shared item, one store-only item, two channels and one mixed trailer, or it
+does not test what now separates the two routes. Check by hand that no goods vanish or count twice: removing
+today's ownership checks alone makes the store under-order with no error. The new work falls on receiving,
+reordering and goods in transit, which weakens the lean to extend the driver without reversing it.

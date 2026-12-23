@@ -25,3 +25,8 @@ predicted start; the two-by-two of unloading and placement rules; the demand-pea
 (lower availability, lost orders); and the channel rule that neither gets worse. State that turning
 trucks away and extra shifts, which real sites use to relieve a dock, are left out on purpose. Report
 hours per unit picked beside the total.
+
+From [Choose the ratios that define a warehouse](05-choose-the-scaling-ratios.md): three warehouses, 99% planned availability, one spell. **Ablation candidates:** the planned level
+(97.5%, 99%, 99.9%; the user named it), lost orders, today's skew, store-first loading, no shared items, and
+no later moves. **Control:** an equally good split made when ordering, or the unloading decision takes credit
+for better stock splitting. Compare the cost of extra stock with the cost of better decisions.

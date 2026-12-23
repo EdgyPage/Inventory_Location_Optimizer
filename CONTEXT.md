@@ -229,6 +229,24 @@ A combination of unloading and placement choices judged by on-shelf availability
 hours second, using only what the warehouse can lawfully know.
 _Avoid_: global policy (the registry name for a dock ranking), optimal policy
 
+**Shared item**:
+An item small enough to be shelved in either channel, so that both may sell it. Items too large for
+fulfillment shelves are store-only.
+_Avoid_: common item, dual-channel SKU
+
+**Planned availability**:
+The share of demanded units that stock is sized to fill the first time, before any policy is applied.
+_Avoid_: on-shelf availability (what a policy achieves), service level
+
+**Top-off rule**:
+The department rule that fills fulfillment to its planned availability and sends the rest of a shared
+item to the store.
+_Avoid_: fair share, fixed split
+
+**Overflow**:
+Goods of a shared item held on store shelves because fulfillment has no room or no need for them yet.
+_Avoid_: excess freight, backlog (goods not yet unloaded)
+
 **Unload plan**:
 The ordered list a yard or dock policy emits for one drain: a priority over which standing
 loads meet this drain's bin pool. The clocks cut it into the served set; within the served

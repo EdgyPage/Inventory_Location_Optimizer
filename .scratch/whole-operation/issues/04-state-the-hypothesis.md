@@ -81,3 +81,17 @@ move hours by about 0.1%, so a claim that it lowers them would probably fail. Ho
 Its lead over them at higher demand is untested at this warehouse's stock. B already has support from one
 fulfillment placement rule (0.07% on picking, 6.2% in total with a range of 0.3% to 13.3%), but put-away's
 own hours find that rule too, so B is about measuring by one department, not proof of a conflict.
+
+## Amended 2026-12-23
+
+By [Choose the ratios that define a warehouse](05-choose-the-scaling-ratios.md), with the user. Both halves and what refutes them stand.
+
+- **A third lever:** which channel gets a shared item, varied separately from the unloading order.
+- **Receiving's rules for a shared item:** top off fulfillment and send the rest to the store (the user's own
+  rule), or send it to the emptier shelf. The best department combination is chosen from these as well as
+  first come first served and most units per dock hour.
+- **The unloading choice** includes taking the needed pallets and leaving the rest, at the cost of the door.
+- **Moving overflow** from store to fulfillment is a fourth kind of necessary hours.
+- **Evidence:** the channel choice is the first lever with a clear lead in a rough model, mostly in
+  fulfillment against the emptier-shelf rule. Some versions took goods from the store, which the rule that
+  neither channel may get worse forbids.

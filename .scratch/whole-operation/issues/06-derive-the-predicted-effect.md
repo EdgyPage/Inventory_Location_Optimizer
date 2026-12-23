@@ -2,7 +2,7 @@
 
 Type: prototype
 Status: open
-Blocked by: 03, 05
+Blocked by: 03, 05, 17
 
 ## Question
 
@@ -34,3 +34,9 @@ nothing about misses during a spell, so this needs a new one. Compare against fa
 well: a rough model tied with it at today's demand
 ([facts](../assets/hypothesis-facts.md)). If no level in the realistic range is predicted, that refutes
 the first half before any simulation.
+
+From [Choose the ratios that define a warehouse](05-choose-the-scaling-ratios.md) and [Model the system's limits and steady states](17-model-the-limits-and-steady-states.md), which now comes first and supplies the balances and limits: predict the effect of three
+choices separately, which is trailer and pallet order, which channel gets a shared item, and placement. In a
+rough model the channel choice did nearly all the work, and most of the fulfillment gain also came from
+splitting better when ordering, so predict that control too. Predict against both department rules, at 99%
+planned availability; the gain shrinks as that level rises. Hours have not been estimated for shared items.
