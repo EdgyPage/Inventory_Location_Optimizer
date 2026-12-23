@@ -1413,6 +1413,21 @@ files:
       - {name: "solve_floor_lines", file: "Optimization/simconfig/coverage.py", kind: "function"}
       - {name: "converged", file: "Optimization/simconfig/coverage.py", kind: "function"}
     notes: ""
+  "Optimization/simconfig/equation_text.py":
+    purpose: "Equation text: a hand-written parser that reads equations into the kernel's expression trees and prints any tree back, with errors that name the line and column. Runs no code; opaque functions are supplied by the caller."
+    layer: "optimization"
+    key_symbols:
+      - {name: "RESERVED", file: "Optimization/simconfig/equation_text.py", kind: "const"}
+      - {name: "MAX_DEPTH", file: "Optimization/simconfig/equation_text.py", kind: "const"}
+      - {name: "EquationSyntaxError", file: "Optimization/simconfig/equation_text.py", kind: "class"}
+      - {name: "parse_expr", file: "Optimization/simconfig/equation_text.py", kind: "function"}
+      - {name: "parse_equations", file: "Optimization/simconfig/equation_text.py", kind: "function"}
+      - {name: "parse_equation", file: "Optimization/simconfig/equation_text.py", kind: "function"}
+      - {name: "parse_model", file: "Optimization/simconfig/equation_text.py", kind: "function"}
+      - {name: "to_text", file: "Optimization/simconfig/equation_text.py", kind: "function"}
+      - {name: "equation_text", file: "Optimization/simconfig/equation_text.py", kind: "function"}
+      - {name: "model_text", file: "Optimization/simconfig/equation_text.py", kind: "function"}
+    notes: ""
   "Optimization/simconfig/equilibrium.py":
     purpose: "the calibrated era's pre-registered EQUILIBRIUM CHECK, as a pure module."
     layer: "optimization"
@@ -4607,6 +4622,36 @@ files:
       - {name: "test_drain_sku_reports_the_demand_no_bin_could_satisfy", file: "Tests/unit/test_empty_first_topup.py", kind: "function"}
       - {name: "test_a_top_up_conserves_every_item", file: "Tests/unit/test_empty_first_topup.py", kind: "function"}
       - {name: "test_a_rescue_conserves_every_item", file: "Tests/unit/test_empty_first_topup.py", kind: "function"}
+    notes: ""
+  "Tests/unit/test_equation_text.py":
+    purpose: "The equation-text parser: random arithmetic equals Python exactly, every shipped equation and random trees survive the round trip, bad text is refused with its place, and text cannot reach code."
+    layer: "tests"
+    key_symbols:
+      - {name: "shape", file: "Tests/unit/test_equation_text.py", kind: "function"}
+      - {name: "calls_in", file: "Tests/unit/test_equation_text.py", kind: "function"}
+      - {name: "test_text_builds_the_tree_the_same_python_builds", file: "Tests/unit/test_equation_text.py", kind: "function"}
+      - {name: "test_random_arithmetic_equals_python_to_the_last_bit", file: "Tests/unit/test_equation_text.py", kind: "function"}
+      - {name: "test_brackets_decide_the_order_even_when_it_matters_most", file: "Tests/unit/test_equation_text.py", kind: "function"}
+      - {name: "test_every_equation_the_repo_states_survives_the_round_trip", file: "Tests/unit/test_equation_text.py", kind: "function"}
+      - {name: "test_random_trees_of_every_kind_survive_the_round_trip", file: "Tests/unit/test_equation_text.py", kind: "function"}
+      - {name: "test_a_quantity_may_share_a_functions_name", file: "Tests/unit/test_equation_text.py", kind: "function"}
+      - {name: "test_cases_take_the_first_that_holds", file: "Tests/unit/test_equation_text.py", kind: "function"}
+      - {name: "test_pasted_comparison_signs_keep_their_meaning", file: "Tests/unit/test_equation_text.py", kind: "function"}
+      - {name: "test_a_sum_reads_only_the_columns_it_names", file: "Tests/unit/test_equation_text.py", kind: "function"}
+      - {name: "test_a_unit_and_a_comment_may_hold_any_bracket", file: "Tests/unit/test_equation_text.py", kind: "function"}
+      - {name: "test_a_sum_runs_over_rows_and_reads_the_rest", file: "Tests/unit/test_equation_text.py", kind: "function"}
+      - {name: "test_a_model_reads_like_a_page_of_working", file: "Tests/unit/test_equation_text.py", kind: "function"}
+      - {name: "test_a_cycle_is_refused_by_the_model", file: "Tests/unit/test_equation_text.py", kind: "function"}
+      - {name: "test_bad_text_is_refused_with_its_place", file: "Tests/unit/test_equation_text.py", kind: "function"}
+      - {name: "test_a_number_that_subclasses_float_is_written_plainly", file: "Tests/unit/test_equation_text.py", kind: "function"}
+      - {name: "test_one_equation_means_one", file: "Tests/unit/test_equation_text.py", kind: "function"}
+      - {name: "test_an_error_in_a_model_names_its_own_line", file: "Tests/unit/test_equation_text.py", kind: "function"}
+      - {name: "test_deep_nesting_is_refused_before_python_gives_up", file: "Tests/unit/test_equation_text.py", kind: "function"}
+      - {name: "test_what_is_written_is_never_too_deep_to_read", file: "Tests/unit/test_equation_text.py", kind: "function"}
+      - {name: "test_a_long_sum_is_not_a_deep_one", file: "Tests/unit/test_equation_text.py", kind: "function"}
+      - {name: "test_a_tree_the_language_cannot_say_is_refused", file: "Tests/unit/test_equation_text.py", kind: "function"}
+      - {name: "test_nothing_outside_the_language_is_reachable", file: "Tests/unit/test_equation_text.py", kind: "function"}
+      - {name: "test_only_the_functions_passed_in_can_be_named", file: "Tests/unit/test_equation_text.py", kind: "function"}
     notes: ""
   "Tests/unit/test_equilibrium_check.py":
     purpose: "the calibrated era's equilibrium check CAN FAIL, clause by clause, and reads its expectations off the staffing record."

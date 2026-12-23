@@ -14400,6 +14400,347 @@
       "kind": "function",
       "signature": "(lead_s: float, lead_sigma: float, day_seconds: float) -> dict"
     },
+    "Optimization/simconfig/equation_text.py": {
+      "decorators": [],
+      "doc": "equation_text.py \u2014 equations written as TEXT, read into the kernel's own expression trees.\n\n`Warehouse/kernel/closed_form.py` states an equation once, as a tree built with Python operators.\nThis module adds a second way to WRITE one and no second way to HOLD one:  `parse_expr` returns\nthe same `Add` / `Mul` / `Piecewise` nodes the operators build, and `to_text` prints any such tree\nback.  Everything downstream -- the number, the LaTeX, the mirror test -- is untouched, so there\nis still exactly one form of each equation.\n\n    swaps  [swaps/day] = A / (full - gap) - 1/2          # one cart, starting the day empty\n    gap    [cart]      = m * (1 + c^2) / 2\n    M                  = cases(1 if y < 96, 1.2 if y < 240, else 1.4)\n    hours  [h/day]     = sum(per_day * seconds for per_day, seconds in tasks) / 3600\n\nTHE LANGUAGE\n  * `+ - * /` and `^` (or `**`), with Python's precedence:  `-a^2` is `-(a^2)`, `a^b^c` is\n    `a^(b^c)`, and `a / b * c` is `(a / b) * c`.  Multiplication is always written: `2 * x`.\n  * Functions: exp, ln, sqrt, ceil, floor, round, abs, max, min.\n  * `cases(value if condition, ..., else value)` -- the FIRST condition that holds wins.\n  * `sum(body for a, b in rows)` -- `rows` is a sequence of dicts; `a` and `b` are the per-row\n    symbols.  `sum(body for _ in rows)` when the body reads nothing from the row.\n  * `name(key=value, ...)` -- an opaque Python function, which the CALLER supplies by name.\n  * `inf` and `nan` are numbers.  `#` starts a comment; on an equation it becomes its `doc`.\n  * An equation runs on over several lines while a parenthesis is open.\n  * Brackets are kept: `a + (b - c)` is evaluated in that order.\n\nTEXT CANNOT RUN CODE.  This is a hand-written parser, not `eval`: the only functions reachable\nare the nine above and the ones passed in `functions`.  Nothing is guessed either -- an unknown\nfunction, a missing `*` or a number too large to hold is an `EquationSyntaxError` that names the\nline and column.\n\nWHAT ROUND-TRIPS.  `parse_expr(to_text(e))` rebuilds `e` node for node, with numbers exact, for\nany tree up to `MAX_DEPTH` deep (a deeper one is refused by both), so it\nevaluates to the same float.  Text does not carry LaTeX names (pass `tex=`), a `Sum`'s index\nletter, a `Mirror`, or the spacing inside a `doc`: those say how an equation is displayed and\ntested, not what it states.\n\nIt lives here and not beside the trees because a kernel module may import nothing in the repo,\nits own siblings included (`context/architecture.yml`).",
+      "kind": "module",
+      "signature": null
+    },
+    "Optimization/simconfig/equation_text.py::EquationSyntaxError": {
+      "decorators": [],
+      "doc": "Text that is not an equation, and where it stopped being one.",
+      "kind": "class",
+      "signature": "(ValueError)"
+    },
+    "Optimization/simconfig/equation_text.py::EquationSyntaxError.__init__": {
+      "decorators": [],
+      "doc": null,
+      "is_async": false,
+      "kind": "function",
+      "signature": "(self, message: str, text: str, pos: int)"
+    },
+    "Optimization/simconfig/equation_text.py::MAX_DEPTH": {
+      "decorators": [],
+      "doc": null,
+      "kind": "const",
+      "signature": null,
+      "value_preview": "60"
+    },
+    "Optimization/simconfig/equation_text.py::RESERVED": {
+      "decorators": [],
+      "doc": null,
+      "kind": "const",
+      "signature": null,
+      "value_preview": "frozenset({'if', 'else', 'for', 'in', 'cases', 'sum', 'inf', 'nan'})"
+    },
+    "Optimization/simconfig/equation_text.py::_HEAD": {
+      "decorators": [],
+      "doc": null,
+      "kind": "const",
+      "signature": null,
+      "value_preview": "re.compile('[ \\\\t]*(?P<name>[^\\\\s\\\\[=#]+)[ \\\\t]*(?:\\\\[(?P<unit>[^\\\\]\\\\n]*)\\\\][ \\\\t]*)?=(?!=)')"
+    },
+    "Optimization/simconfig/equation_text.py::_NAME": {
+      "decorators": [],
+      "doc": null,
+      "kind": "const",
+      "signature": null,
+      "value_preview": "re.compile('[A-Za-z_][A-Za-z0-9_]*')"
+    },
+    "Optimization/simconfig/equation_text.py::_ODD_LINE_END": {
+      "decorators": [],
+      "doc": null,
+      "kind": "const",
+      "signature": null,
+      "value_preview": "re.compile('\\r(?!\\n)|[\\x0b\\x0c\\x85\\u2028\\u2029]')"
+    },
+    "Optimization/simconfig/equation_text.py::_PASTED": {
+      "decorators": [],
+      "doc": null,
+      "kind": "const",
+      "signature": null,
+      "value_preview": "{'\u2264': '<=', '\u2265': '>='}"
+    },
+    "Optimization/simconfig/equation_text.py::_PASTED_CHARS": {
+      "decorators": [],
+      "doc": null,
+      "kind": "const",
+      "signature": null,
+      "value_preview": "str.maketrans({'\u2212': '-', '\u00d7': '*', '\u00b7': '*', '\u00f7': '/', '\\xa0': ' ', '\\ufeff': ' '})"
+    },
+    "Optimization/simconfig/equation_text.py::_Parser": {
+      "decorators": [],
+      "doc": "Recursive descent, one method per level of precedence, loosest first.  Nodes are built\nwith the `Expr` operators, so a parsed tree IS the tree the same Python would build.",
+      "kind": "class",
+      "signature": ""
+    },
+    "Optimization/simconfig/equation_text.py::_Parser.__init__": {
+      "decorators": [],
+      "doc": null,
+      "is_async": false,
+      "kind": "function",
+      "signature": "(self, text: str, toks: list, functions: Mapping[str, Callable], tex: Mapping[str, str])"
+    },
+    "Optimization/simconfig/equation_text.py::_Parser.at": {
+      "decorators": [],
+      "doc": null,
+      "is_async": false,
+      "kind": "function",
+      "signature": "(self, *texts: str) -> bool"
+    },
+    "Optimization/simconfig/equation_text.py::_Parser.atom": {
+      "decorators": [],
+      "doc": null,
+      "is_async": false,
+      "kind": "function",
+      "signature": "(self) -> Expr"
+    },
+    "Optimization/simconfig/equation_text.py::_Parser.call": {
+      "decorators": [],
+      "doc": null,
+      "is_async": false,
+      "kind": "function",
+      "signature": "(self, t: _Tok) -> Expr"
+    },
+    "Optimization/simconfig/equation_text.py::_Parser.cases": {
+      "decorators": [],
+      "doc": null,
+      "is_async": false,
+      "kind": "function",
+      "signature": "(self) -> Expr"
+    },
+    "Optimization/simconfig/equation_text.py::_Parser.condition": {
+      "decorators": [],
+      "doc": null,
+      "is_async": false,
+      "kind": "function",
+      "signature": "(self) -> Expr"
+    },
+    "Optimization/simconfig/equation_text.py::_Parser.fail": {
+      "decorators": [],
+      "doc": null,
+      "is_async": false,
+      "kind": "function",
+      "signature": "(self, message: str, tok: _Tok | None=None)"
+    },
+    "Optimization/simconfig/equation_text.py::_Parser.need": {
+      "decorators": [],
+      "doc": null,
+      "is_async": false,
+      "kind": "function",
+      "signature": "(self, text: str, where: str)"
+    },
+    "Optimization/simconfig/equation_text.py::_Parser.number": {
+      "decorators": [],
+      "doc": null,
+      "is_async": false,
+      "kind": "function",
+      "signature": "(self, t: _Tok)"
+    },
+    "Optimization/simconfig/equation_text.py::_Parser.plain_name": {
+      "decorators": [],
+      "doc": null,
+      "is_async": false,
+      "kind": "function",
+      "signature": "(self, what: str) -> str"
+    },
+    "Optimization/simconfig/equation_text.py::_Parser.power": {
+      "decorators": [],
+      "doc": null,
+      "is_async": false,
+      "kind": "function",
+      "signature": "(self) -> Expr"
+    },
+    "Optimization/simconfig/equation_text.py::_Parser.product": {
+      "decorators": [],
+      "doc": null,
+      "is_async": false,
+      "kind": "function",
+      "signature": "(self) -> Expr"
+    },
+    "Optimization/simconfig/equation_text.py::_Parser.shown": {
+      "decorators": [],
+      "doc": null,
+      "is_async": false,
+      "kind": "function",
+      "signature": "(self) -> str"
+    },
+    "Optimization/simconfig/equation_text.py::_Parser.sum_": {
+      "decorators": [],
+      "doc": null,
+      "is_async": false,
+      "kind": "function",
+      "signature": "(self) -> Expr"
+    },
+    "Optimization/simconfig/equation_text.py::_Parser.sum_over": {
+      "decorators": [],
+      "doc": null,
+      "is_async": false,
+      "kind": "function",
+      "signature": "(self) -> Expr"
+    },
+    "Optimization/simconfig/equation_text.py::_Parser.take": {
+      "decorators": [],
+      "doc": null,
+      "is_async": false,
+      "kind": "function",
+      "signature": "(self, *texts: str) -> bool"
+    },
+    "Optimization/simconfig/equation_text.py::_Parser.tok": {
+      "decorators": [
+        "property"
+      ],
+      "doc": null,
+      "is_async": false,
+      "kind": "function",
+      "signature": "(self) -> _Tok"
+    },
+    "Optimization/simconfig/equation_text.py::_Parser.too_deep": {
+      "decorators": [],
+      "doc": null,
+      "is_async": false,
+      "kind": "function",
+      "signature": "(self, tok: _Tok | None=None)"
+    },
+    "Optimization/simconfig/equation_text.py::_Parser.unary": {
+      "decorators": [],
+      "doc": null,
+      "is_async": false,
+      "kind": "function",
+      "signature": "(self) -> Expr"
+    },
+    "Optimization/simconfig/equation_text.py::_Parser.whole": {
+      "decorators": [],
+      "doc": null,
+      "is_async": false,
+      "kind": "function",
+      "signature": "(self) -> Expr"
+    },
+    "Optimization/simconfig/equation_text.py::_TOKEN": {
+      "decorators": [],
+      "doc": null,
+      "kind": "const",
+      "signature": null,
+      "value_preview": "re.compile('\\n (?P<space>[ \\\\t\\\\r]+)\\n | (?P<newline>\\\\n)\\n | (?P<comment>\\\\#[^\\\\n]*)\\n | (?P<number>(?:[0-9]+\\\\.[0-9]*|\\\\.[0-9]+|[0-9]+)(?:[eE][+-]?[0-9]+)?)\\n | (?P<name>[A-Za-z_][A-Za-z0-9_]*)\\n..."
+    },
+    "Optimization/simconfig/equation_text.py::_Tok": {
+      "decorators": [],
+      "doc": null,
+      "kind": "class",
+      "signature": "(NamedTuple)"
+    },
+    "Optimization/simconfig/equation_text.py::_check_functions": {
+      "decorators": [],
+      "doc": null,
+      "is_async": false,
+      "kind": "function",
+      "signature": "(functions: Mapping[str, Callable] | None) -> Mapping[str, Callable]"
+    },
+    "Optimization/simconfig/equation_text.py::_condition": {
+      "decorators": [],
+      "doc": null,
+      "is_async": false,
+      "kind": "function",
+      "signature": "(c: Expr) -> str"
+    },
+    "Optimization/simconfig/equation_text.py::_depth": {
+      "decorators": [],
+      "doc": "Nodes on the longest path down, without recursion: the thing being guarded against.",
+      "is_async": false,
+      "kind": "function",
+      "signature": "(expr: Expr) -> int"
+    },
+    "Optimization/simconfig/equation_text.py::_in": {
+      "decorators": [],
+      "doc": null,
+      "is_async": false,
+      "kind": "function",
+      "signature": "(expr: Expr, least: int) -> str"
+    },
+    "Optimization/simconfig/equation_text.py::_plain": {
+      "decorators": [],
+      "doc": "`text` with pasted characters in their plain form, the same length.",
+      "is_async": false,
+      "kind": "function",
+      "signature": "(text: str) -> str"
+    },
+    "Optimization/simconfig/equation_text.py::_statement_end": {
+      "decorators": [],
+      "doc": "Where the statement starting at `pos` ends: the first newline outside a parenthesis and\noutside a comment, or the end of the text.",
+      "is_async": false,
+      "kind": "function",
+      "signature": "(text: str, pos: int) -> int"
+    },
+    "Optimization/simconfig/equation_text.py::_tokens": {
+      "decorators": [],
+      "doc": "`(tokens, comments)` of `text[start:stop]`; positions stay those of the whole text.",
+      "is_async": false,
+      "kind": "function",
+      "signature": "(text: str, plain: str, start: int, stop: int) -> tuple"
+    },
+    "Optimization/simconfig/equation_text.py::_word": {
+      "decorators": [],
+      "doc": null,
+      "is_async": false,
+      "kind": "function",
+      "signature": "(name: str) -> str"
+    },
+    "Optimization/simconfig/equation_text.py::_write": {
+      "decorators": [],
+      "doc": "`(text, how tightly it binds)`.",
+      "is_async": false,
+      "kind": "function",
+      "signature": "(e: Expr) -> tuple"
+    },
+    "Optimization/simconfig/equation_text.py::equation_text": {
+      "decorators": [],
+      "doc": "`name [unit] = expression  # doc`, on one line.",
+      "is_async": false,
+      "kind": "function",
+      "signature": "(eq: Equation) -> str"
+    },
+    "Optimization/simconfig/equation_text.py::model_text": {
+      "decorators": [],
+      "doc": "Every equation of `model`, in the order it declares them.",
+      "is_async": false,
+      "kind": "function",
+      "signature": "(model: Model) -> str"
+    },
+    "Optimization/simconfig/equation_text.py::parse_equation": {
+      "decorators": [],
+      "doc": "The one equation in `text`; several, or none, is refused.",
+      "is_async": false,
+      "kind": "function",
+      "signature": "(text: str, *, functions: Mapping[str, Callable] | None=None, tex: Mapping[str, str] | None=None) -> Equation"
+    },
+    "Optimization/simconfig/equation_text.py::parse_equations": {
+      "decorators": [],
+      "doc": "Every `name [unit] = expression  # doc` in `text`, in the order written.",
+      "is_async": false,
+      "kind": "function",
+      "signature": "(text: str, *, functions: Mapping[str, Callable] | None=None, tex: Mapping[str, str] | None=None) -> tuple"
+    },
+    "Optimization/simconfig/equation_text.py::parse_expr": {
+      "decorators": [],
+      "doc": "The tree `text` states.  `functions` are the opaque callables it may name; `tex` gives\nsymbols their LaTeX.",
+      "is_async": false,
+      "kind": "function",
+      "signature": "(text: str, *, functions: Mapping[str, Callable] | None=None, tex: Mapping[str, str] | None=None) -> Expr"
+    },
+    "Optimization/simconfig/equation_text.py::parse_model": {
+      "decorators": [],
+      "doc": "`parse_equations` composed into a `Model`, which refuses a cycle.",
+      "is_async": false,
+      "kind": "function",
+      "signature": "(name: str, text: str, *, doc: str='', functions: Mapping[str, Callable] | None=None, tex: Mapping[str, str] | None=None) -> Model"
+    },
+    "Optimization/simconfig/equation_text.py::to_text": {
+      "decorators": [],
+      "doc": "`expr` in the language above, such that `parse_expr` rebuilds it node for node.  A tree\nthe language cannot say (a comparison outside `cases`, a quantity named `else`) is refused.",
+      "is_async": false,
+      "kind": "function",
+      "signature": "(expr: Expr) -> str"
+    },
     "Optimization/simconfig/equilibrium.py": {
       "decorators": [],
       "doc": "equilibrium.py \u2014 the calibrated era's pre-registered EQUILIBRIUM CHECK, as a pure module.\n\n\"Declare the equilibrium bands\" (.scratch/department-calibration, decision 4) turned \"the crews\nhave something to do, within bounds\" into one function of (db, day_lo, day_hi) returning a\nverdict with reasons: five clauses over a window of working days.  \"Split the missed-share\nclause into supply and labour\" (2026-09-09, ADR-0004's instrument) replaced two of the\noriginal five -- the strict `drained` and the level-free `missed_share` -- with the two\nclauses the old pair was silently conflating:\n\n    labour         the picking crew's queue is in equilibrium.  THREE terms, all judged on the\n                   `carryover` FLOWS over FRESH demand (`demand_flows`, below): the realized\n                   cut share (`unpicked_daycut` units over fresh units, a ratio of sums over\n                   the window) sits within a band of the STAMPED expected cut share (ADR-0004,\n                   `guarantee.crew.cut_share`; the band is `CUT_SHARE_Z` sampling sds of the\n                   declared day law, `staffing.cut_share_sd`); the standing labour carry at\n                   any day's close stays under ONE day's capacity in units (crew x S / s_pick);\n                   and the per-day cut share does not trend (half-window means within\n                   `CUT_SHARE_Z` sds of their difference under the same law -- the typed\n                   `TREND_TOL` is half a day's spread and failed a healthy window a third of\n                   the time).  A day the ledger never closed still fails it.  \"Every day\n                   drained\" is GONE as a verdict: the day's line count is a Gaussian draw with a\n                   declared cv (a third on the store), so 14 of 40 days exceed a full shift at\n                   ANY headroom and a strict drained count was never a property of equilibrium\n                   (\"Fit the store's window to its own steady state\", decision 9).  `drained`\n                   survives as a READING inside this clause -- days drained, days capped, the\n                   overtime and early days, the supply carry standing -- read off the ledger's\n                   own verdict (`is_drained`, below, still the ONE definition the runner's\n                   close-out calls).\n    released_late  = 0 behind every drained day.  A self-consistency assertion, not a clause\n                   that can fail: release waits on the picker clock and the cut is a\n                   between-bins START gate, so a day that drained leaves exactly 0 lag on the\n                   NEXT release, and lag there -- or on the first day of the run -- is an\n                   INSTRUMENT BUG.  It RAISES `InstrumentError` rather than failing.\n                   Lag behind a CAPPED day is that day's overrun and is recorded.\n    utilization    realized utilization (worked \u00f7 granted, a RATIO OF SUMS over the window,\n                   never a mean of per-day ratios) inside `band_tol` of the EXPECTED value the\n                   derivation recorded per department per leaf -- never of \u03c1, which integer\n                   site crews and single-channel leaves undercut by construction.  Under\n                   ADR-0004 the picking expectation comes from the DERIVED crew.\n    supply         the shelf's first-pass service.  The two SUPPLY reasons only\n                   (`unpicked_unstocked`: no bin held the SKU; `unpicked_unavailable`: the bin\n                   held less), each unit counted ONCE -- on the first batch its SKU's supply\n                   failure rose -- over FRESH demand; LEVEL (a ratio of sums) within\n                   `SUPPLY_LEVEL_TOL` of the record's `1 - fill_rate` (the solved floor's\n                   expected first-pass missed share), TREND as before (half-window means of the\n                   per-batch share within `TREND_TOL`; memories `knees-hide-from-r-squared`,\n                   `per-batch-series-are-autocorrelated`).\n    rework         THREE EVENTS JUDGED AT EXACTLY ZERO, the depth REPORTED PER BUCKET (\"Band\n                   the own-bin share and the free-index depth\", 2026-09-10).  A TIER SPILL\n                   (`put_spills`: the candidate chain moved up a size tier because the unit's\n                   own bucket was dry), a TOP-UP into an occupied bin (`put_topups`: the whole\n                   tier chain was dry), and a REPACK (the own bins were full too, judged\n                   against the record's stamped `f_repack = 0`) are the same finding at three\n                   rungs -- the warehouse's SIZING, never a cost to absorb into a band -- and\n                   each fails the clause with the bucket(s) that read dry.  The zero for the\n                   spill and the top-up is ADR-0003's own claim, hard-coded, NO KNOB\n                   (decision 4): nothing on the record prices either differently from a\n                   placement, so a tolerance would have no number to derive from.  The\n                   free-index DEPTH is read per bucket off the `free_index` table (the leaf's\n                   own section by construction; `batch_stats.free_bins` is the whole\n                   geometry) against the setup `free` the record stamps per bucket, and is\n                   reported -- minimum, mean and drawdown over the window -- never judged:\n                   a typed level floor certifies nothing on a store whose slide outlives the\n                   window (decision 6), and the trajectory band waits for the stationary\n                   fragmentation closed form (34).\n\nWHY THE SPLIT.  The old `missed_share` read `(items_demanded - total_items) / items_demanded`\nper batch.  Under the era that difference is the day cut PLUS the stockout, and\n`items_demanded` is the EFFECTIVE batch -- the sampled demand plus everything the previous\nbatch rolled forward -- so a re-offered unit was counted again in both terms (cumulative\n312,302 demanded against 255,817 fresh on the store leaf of `comparison_20260908_094846`).\nThe clause read a labour overflow (0.037 -> 0.159 across the halves) while the supply share it\nclaimed to judge was flat at 0.070 against an expected 0.078.  Now every share here is a FLOW\nover FRESH demand, and the two causes are two clauses with two expectations.\n\nONE PURE FUNCTION, and the sim never judges itself (decision 6).  It was designed with two\ncallers; the reference-run driver that used it as a PRECONDITION is retired (\"Derive the\nexpected-travel closed form\": there are no calibration simulations), so the callers left are\nthe throughput audit (`Performance_Evaluations/throughput/audit.py`), which calls it on every\nrun and REPORTS -- on a campaign arm a picking utilization below the band is the arm's travel\nsaving, the effect being measured, and a capped day is \"declared throughput not delivered\";\nneither fails the run (decision 7) -- and `Diagnostics/equilibrium_report.py`, which prints\nthe same verdict per leaf off a finished run tree.\n\nThe arithmetic lives in `check_rows` over already-loaded rows so a test can prove every\nclause CAN fail without a database; `check` is the thin loader in front of it.  What the\ncheck reads, and where each number comes from:\n\n    the ledger      `load_shift_days`   day, drained, cap_end, end_s, last_finish, and the\n                                        close-out LEVELS (reported, cross-checked, never judged)\n    picking         `load_batch_stats`  task_makespan (\u03a3 task time = the crew's worked\n                                        seconds), work_day, released_late, items_demanded,\n                                        total_items\n    the flows       `load_carryover`    (batch_id, reason, sku, qty): the pick side's four\n                                        FLOWS, from which `demand_flows` recovers fresh demand\n                                        and the two cause families per batch\n    put / receiving `load_work_hours`   seconds per (batch, role), joined to the day\n                                        through `batch_stats.work_day`\n    the free index  `load_free_index`   (batch_id, handling, category, size, unit, free):\n                                        the depth PER BUCKET, joined to the day through\n                                        the batch; `[]` on a vintage before the table,\n                                        which the rework clause reports as unrecorded\n\nLEVELS VERSUS FLOWS.  The ledger's `standing_carry_labour` / `standing_carry_supply` are\nLEVELS at close-out: what the day's LAST batch rolled forward.  They equal the day's flows only\nunder one batch per day (which the era completes `--releases-per-day` to), and they can never\nsay which units are re-attempts.  The two clauses therefore read the `carryover` flows and\nreport the ledger's levels beside them as a cross-check.\n\nThe GRANT is the whole declared day for every crew (crew \u00d7 S per day): a day that drained\nearly still granted S, and utilization is against the grant, not the shift end.\n\nNo CONFIG, no settings, no run tree -- the same discipline `staffing.py` keeps.  The expected\nvalues arrive in an `expectations` dict built by `expectations_for` from the staffing record\n(the run spec's, or the copy stamped onto `sim_result` -- 03's sixth seam), so every caller\nreads the same numbers through the same function.",
@@ -25564,7 +25905,7 @@
       "decorators": [
         "dataclass(eq=False)"
       ],
-      "doc": "\u03a3 over the items of a collection.  `env[over]` is a sequence of dicts, each binding the\nper-item symbols named in `binds`; `body` is evaluated once per item with those bindings\nlaid over the environment.  `index` is the LaTeX index letter.",
+      "doc": "\u03a3 over the items of a collection.  `env[over]` is a sequence of dicts, each binding the\nper-item symbols named in `binds`; `body` is evaluated once per item with THOSE bindings,\nand no others, laid over the environment: a key the equation does not name cannot replace\nan outer symbol, and a named one that an item lacks is an error.  `index` is the LaTeX\nindex letter.",
       "kind": "class",
       "signature": "(Expr)"
     },

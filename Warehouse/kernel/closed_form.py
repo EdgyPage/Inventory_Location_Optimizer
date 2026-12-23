@@ -170,10 +170,11 @@ class Add(Expr):
     prec = _P_ADD
 
     def __init__(self, *terms):
-        flat = []
-        for t in terms:                      # flatten nested sums so a + b + c renders flat
-            flat.extend(t.terms if isinstance(t, Add) else (t,))
-        self.terms = tuple(flat)
+        # Only the LEFT sum is flattened, which is how Python associates `a + b + c`.  A sum on
+        # the right was bracketed by its author -- `a + (b - c)` -- and stays one term: folding
+        # it in would evaluate `(a + b) - c`, which is 0 rather than 1 at a=1, b=c=1e20.
+        first, rest = terms[0], terms[1:]
+        self.terms = (*(first.terms if isinstance(first, Add) else (first,)), *rest)
 
     def evaluate(self, env):
         # Left to right, one term at a time: the association the simulator's own Python
@@ -189,7 +190,7 @@ class Add(Expr):
             if isinstance(t, Neg):
                 out += ' - ' + _paren(t.x.latex(env), t.x.prec, _P_MUL)
             else:
-                s = _paren(t.latex(env), t.prec, _P_ADD)
+                s = _paren(t.latex(env), t.prec, _P_MUL if i else _P_ADD)
                 out += s if i == 0 else ' + ' + s
         return out
 
@@ -203,10 +204,8 @@ class Mul(Expr):
     prec = _P_MUL
 
     def __init__(self, *factors):
-        flat = []
-        for f in factors:
-            flat.extend(f.factors if isinstance(f, Mul) else (f,))
-        self.factors = tuple(flat)
+        first, rest = factors[0], factors[1:]            # the left product only: see `Add`
+        self.factors = (*(first.factors if isinstance(first, Mul) else (first,)), *rest)
 
     def evaluate(self, env):
         acc = self.factors[0].evaluate(env)
@@ -380,8 +379,10 @@ class Piecewise(Expr):
 @dataclass(eq=False)
 class Sum(Expr):
     """Σ over the items of a collection.  `env[over]` is a sequence of dicts, each binding the
-    per-item symbols named in `binds`; `body` is evaluated once per item with those bindings
-    laid over the environment.  `index` is the LaTeX index letter."""
+    per-item symbols named in `binds`; `body` is evaluated once per item with THOSE bindings,
+    and no others, laid over the environment: a key the equation does not name cannot replace
+    an outer symbol, and a named one that an item lacks is an error.  `index` is the LaTeX
+    index letter."""
     body: Expr
     over: str
     binds: tuple
@@ -391,8 +392,12 @@ class Sum(Expr):
     def evaluate(self, env):
         items = env[self.over]
         acc = 0.0
-        for item in items:
-            acc = acc + self.body.evaluate({**env, **item})
+        for i, item in enumerate(items):
+            try:
+                row = {b: item[b] for b in self.binds}
+            except KeyError as missing:
+                raise KeyError(f'item {i} of {self.over!r} has no {missing.args[0]!r}') from None
+            acc = acc + self.body.evaluate({**env, **row})
         return acc
 
     def latex(self, env=None):

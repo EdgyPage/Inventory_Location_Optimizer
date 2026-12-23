@@ -13,13 +13,15 @@
 <nav class="crumbs"><a href="../layers.html">wh_kernel</a> <span class="sep">›</span> <a href="../files/nWarehouse_kernel_closed_form_py.html"><code>Warehouse/kernel/closed_form.py</code></a> <span class="sep">›</span> <span class="here"><code>Sum</code></span></nav>
 <h1><span class="kind kind-class">class</span> <code>Sum</code></h1>
 <p class="meta">layer <span class="chip">wh_kernel</span> · file <a href="../files/nWarehouse_kernel_closed_form_py.html"><code>Warehouse/kernel/closed_form.py</code></a></p>
-
+<div class="badges"><span class="badge crosslayer">cross-layer</span></div>
 <pre class="sig"><code>@dataclass(eq=False)
 class Sum(Expr)</code></pre>
 <section class="doc">Σ over the items of a collection.  `env[over]` is a sequence of dicts, each binding the
-per-item symbols named in `binds`; `body` is evaluated once per item with those bindings
-laid over the environment.  `index` is the LaTeX index letter.</section>
-<section class="rel"><h2>Callees <span class="count">(0)</span></h2></section><section class="rel"><h2>Callers <span class="count">(0)</span></h2></section>
+per-item symbols named in `binds`; `body` is evaluated once per item with THOSE bindings,
+and no others, laid over the environment: a key the equation does not name cannot replace
+an outer symbol, and a named one that an item lacks is an error.  `index` is the LaTeX
+index letter.</section>
+<section class="rel"><h2>Callees <span class="count">(0)</span></h2></section><section class="rel"><h2>Callers <span class="count">(1)</span></h2><ul><li><a href="nOptimization_simconfig_equation_text_py___Parser_sum_over.html"><code>sum_over</code></a> <span class="dim">Optimization/simconfig/equation_text.py</span></li></ul></section>
 <p class="actions"><a class="btn" href="../explorer.html?focus=nWarehouse_kernel_closed_form_py__Sum">Open in explorer ▸</a><a class="btn" rel="external" href="https://github.com/EdgyPage/Inventory_Location_Optimizer/blob/main/Warehouse/kernel/closed_form.py#:~:text=class%20Sum">Source ↗</a></p>
 </article>
 </main>

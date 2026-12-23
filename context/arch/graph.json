@@ -13186,6 +13186,496 @@
       "src": "Optimization/simconfig/coverage.py::transit_day_law"
     },
     {
+      "dst": "Warehouse/kernel/closed_form.py",
+      "kind": "imports",
+      "src": "Optimization/simconfig/equation_text.py"
+    },
+    {
+      "dst": "Optimization/simconfig/equation_text.py::_Parser.call",
+      "kind": "calls",
+      "src": "Optimization/simconfig/equation_text.py::_Parser.atom"
+    },
+    {
+      "dst": "Optimization/simconfig/equation_text.py::_Parser.fail",
+      "kind": "calls",
+      "src": "Optimization/simconfig/equation_text.py::_Parser.atom"
+    },
+    {
+      "dst": "Optimization/simconfig/equation_text.py::_Parser.need",
+      "kind": "calls",
+      "src": "Optimization/simconfig/equation_text.py::_Parser.atom"
+    },
+    {
+      "dst": "Optimization/simconfig/equation_text.py::_Parser.number",
+      "kind": "calls",
+      "src": "Optimization/simconfig/equation_text.py::_Parser.atom"
+    },
+    {
+      "dst": "Optimization/simconfig/equation_text.py::_Parser.shown",
+      "kind": "calls",
+      "src": "Optimization/simconfig/equation_text.py::_Parser.atom"
+    },
+    {
+      "dst": "Optimization/simconfig/equation_text.py::_Parser.sum_",
+      "kind": "calls",
+      "src": "Optimization/simconfig/equation_text.py::_Parser.atom"
+    },
+    {
+      "dst": "Optimization/simconfig/equation_text.py::_Parser.take",
+      "kind": "calls",
+      "src": "Optimization/simconfig/equation_text.py::_Parser.atom"
+    },
+    {
+      "dst": "Warehouse/kernel/closed_form.py::Const",
+      "kind": "calls",
+      "src": "Optimization/simconfig/equation_text.py::_Parser.atom"
+    },
+    {
+      "dst": "Warehouse/kernel/closed_form.py::Sym",
+      "kind": "calls",
+      "src": "Optimization/simconfig/equation_text.py::_Parser.atom"
+    },
+    {
+      "dst": "Optimization/simconfig/equation_text.py::_Parser.at",
+      "kind": "calls",
+      "src": "Optimization/simconfig/equation_text.py::_Parser.call"
+    },
+    {
+      "dst": "Optimization/simconfig/equation_text.py::_Parser.cases",
+      "kind": "calls",
+      "src": "Optimization/simconfig/equation_text.py::_Parser.call"
+    },
+    {
+      "dst": "Optimization/simconfig/equation_text.py::_Parser.fail",
+      "kind": "calls",
+      "src": "Optimization/simconfig/equation_text.py::_Parser.call"
+    },
+    {
+      "dst": "Optimization/simconfig/equation_text.py::_Parser.need",
+      "kind": "calls",
+      "src": "Optimization/simconfig/equation_text.py::_Parser.call"
+    },
+    {
+      "dst": "Optimization/simconfig/equation_text.py::_Parser.sum_",
+      "kind": "calls",
+      "src": "Optimization/simconfig/equation_text.py::_Parser.call"
+    },
+    {
+      "dst": "Optimization/simconfig/equation_text.py::_Parser.sum_over",
+      "kind": "calls",
+      "src": "Optimization/simconfig/equation_text.py::_Parser.call"
+    },
+    {
+      "dst": "Optimization/simconfig/equation_text.py::_Parser.take",
+      "kind": "calls",
+      "src": "Optimization/simconfig/equation_text.py::_Parser.call"
+    },
+    {
+      "dst": "Warehouse/kernel/closed_form.py::Call",
+      "kind": "calls",
+      "src": "Optimization/simconfig/equation_text.py::_Parser.call"
+    },
+    {
+      "dst": "Warehouse/kernel/closed_form.py::Fn",
+      "kind": "calls",
+      "src": "Optimization/simconfig/equation_text.py::_Parser.call"
+    },
+    {
+      "dst": "Optimization/simconfig/equation_text.py::_Parser.condition",
+      "kind": "calls",
+      "src": "Optimization/simconfig/equation_text.py::_Parser.cases"
+    },
+    {
+      "dst": "Optimization/simconfig/equation_text.py::_Parser.fail",
+      "kind": "calls",
+      "src": "Optimization/simconfig/equation_text.py::_Parser.cases"
+    },
+    {
+      "dst": "Optimization/simconfig/equation_text.py::_Parser.need",
+      "kind": "calls",
+      "src": "Optimization/simconfig/equation_text.py::_Parser.cases"
+    },
+    {
+      "dst": "Optimization/simconfig/equation_text.py::_Parser.sum_",
+      "kind": "calls",
+      "src": "Optimization/simconfig/equation_text.py::_Parser.cases"
+    },
+    {
+      "dst": "Optimization/simconfig/equation_text.py::_Parser.take",
+      "kind": "calls",
+      "src": "Optimization/simconfig/equation_text.py::_Parser.cases"
+    },
+    {
+      "dst": "Warehouse/kernel/closed_form.py::Piecewise",
+      "kind": "calls",
+      "src": "Optimization/simconfig/equation_text.py::_Parser.cases"
+    },
+    {
+      "dst": "Optimization/simconfig/equation_text.py::_Parser.at",
+      "kind": "calls",
+      "src": "Optimization/simconfig/equation_text.py::_Parser.condition"
+    },
+    {
+      "dst": "Optimization/simconfig/equation_text.py::_Parser.fail",
+      "kind": "calls",
+      "src": "Optimization/simconfig/equation_text.py::_Parser.condition"
+    },
+    {
+      "dst": "Optimization/simconfig/equation_text.py::_Parser.shown",
+      "kind": "calls",
+      "src": "Optimization/simconfig/equation_text.py::_Parser.condition"
+    },
+    {
+      "dst": "Optimization/simconfig/equation_text.py::_Parser.sum_",
+      "kind": "calls",
+      "src": "Optimization/simconfig/equation_text.py::_Parser.condition"
+    },
+    {
+      "dst": "Optimization/simconfig/equation_text.py::_Parser.take",
+      "kind": "calls",
+      "src": "Optimization/simconfig/equation_text.py::_Parser.condition"
+    },
+    {
+      "dst": "Warehouse/kernel/closed_form.py::Cmp",
+      "kind": "calls",
+      "src": "Optimization/simconfig/equation_text.py::_Parser.condition"
+    },
+    {
+      "dst": "Optimization/simconfig/equation_text.py::EquationSyntaxError",
+      "kind": "calls",
+      "src": "Optimization/simconfig/equation_text.py::_Parser.fail"
+    },
+    {
+      "dst": "Optimization/simconfig/equation_text.py::_Parser.at",
+      "kind": "calls",
+      "src": "Optimization/simconfig/equation_text.py::_Parser.need"
+    },
+    {
+      "dst": "Optimization/simconfig/equation_text.py::_Parser.fail",
+      "kind": "calls",
+      "src": "Optimization/simconfig/equation_text.py::_Parser.need"
+    },
+    {
+      "dst": "Optimization/simconfig/equation_text.py::_Parser.shown",
+      "kind": "calls",
+      "src": "Optimization/simconfig/equation_text.py::_Parser.need"
+    },
+    {
+      "dst": "Optimization/simconfig/equation_text.py::_Parser.take",
+      "kind": "calls",
+      "src": "Optimization/simconfig/equation_text.py::_Parser.need"
+    },
+    {
+      "dst": "Optimization/simconfig/equation_text.py::_Parser.fail",
+      "kind": "calls",
+      "src": "Optimization/simconfig/equation_text.py::_Parser.number"
+    },
+    {
+      "dst": "Optimization/simconfig/equation_text.py::_Parser.fail",
+      "kind": "calls",
+      "src": "Optimization/simconfig/equation_text.py::_Parser.plain_name"
+    },
+    {
+      "dst": "Optimization/simconfig/equation_text.py::_Parser.shown",
+      "kind": "calls",
+      "src": "Optimization/simconfig/equation_text.py::_Parser.plain_name"
+    },
+    {
+      "dst": "Optimization/simconfig/equation_text.py::_Parser.atom",
+      "kind": "calls",
+      "src": "Optimization/simconfig/equation_text.py::_Parser.power"
+    },
+    {
+      "dst": "Optimization/simconfig/equation_text.py::_Parser.take",
+      "kind": "calls",
+      "src": "Optimization/simconfig/equation_text.py::_Parser.power"
+    },
+    {
+      "dst": "Optimization/simconfig/equation_text.py::_Parser.unary",
+      "kind": "calls",
+      "src": "Optimization/simconfig/equation_text.py::_Parser.power"
+    },
+    {
+      "dst": "Optimization/simconfig/equation_text.py::_Parser.at",
+      "kind": "calls",
+      "src": "Optimization/simconfig/equation_text.py::_Parser.product"
+    },
+    {
+      "dst": "Optimization/simconfig/equation_text.py::_Parser.take",
+      "kind": "calls",
+      "src": "Optimization/simconfig/equation_text.py::_Parser.product"
+    },
+    {
+      "dst": "Optimization/simconfig/equation_text.py::_Parser.unary",
+      "kind": "calls",
+      "src": "Optimization/simconfig/equation_text.py::_Parser.product"
+    },
+    {
+      "dst": "Warehouse/kernel/closed_form.py::Mul",
+      "kind": "calls",
+      "src": "Optimization/simconfig/equation_text.py::_Parser.product"
+    },
+    {
+      "dst": "Optimization/simconfig/equation_text.py::_Parser.at",
+      "kind": "calls",
+      "src": "Optimization/simconfig/equation_text.py::_Parser.sum_"
+    },
+    {
+      "dst": "Optimization/simconfig/equation_text.py::_Parser.product",
+      "kind": "calls",
+      "src": "Optimization/simconfig/equation_text.py::_Parser.sum_"
+    },
+    {
+      "dst": "Optimization/simconfig/equation_text.py::_Parser.take",
+      "kind": "calls",
+      "src": "Optimization/simconfig/equation_text.py::_Parser.sum_"
+    },
+    {
+      "dst": "Warehouse/kernel/closed_form.py::Add",
+      "kind": "calls",
+      "src": "Optimization/simconfig/equation_text.py::_Parser.sum_"
+    },
+    {
+      "dst": "Optimization/simconfig/equation_text.py::_Parser.fail",
+      "kind": "calls",
+      "src": "Optimization/simconfig/equation_text.py::_Parser.sum_over"
+    },
+    {
+      "dst": "Optimization/simconfig/equation_text.py::_Parser.need",
+      "kind": "calls",
+      "src": "Optimization/simconfig/equation_text.py::_Parser.sum_over"
+    },
+    {
+      "dst": "Optimization/simconfig/equation_text.py::_Parser.plain_name",
+      "kind": "calls",
+      "src": "Optimization/simconfig/equation_text.py::_Parser.sum_over"
+    },
+    {
+      "dst": "Optimization/simconfig/equation_text.py::_Parser.sum_",
+      "kind": "calls",
+      "src": "Optimization/simconfig/equation_text.py::_Parser.sum_over"
+    },
+    {
+      "dst": "Optimization/simconfig/equation_text.py::_Parser.take",
+      "kind": "calls",
+      "src": "Optimization/simconfig/equation_text.py::_Parser.sum_over"
+    },
+    {
+      "dst": "Warehouse/kernel/closed_form.py::Sum",
+      "kind": "calls",
+      "src": "Optimization/simconfig/equation_text.py::_Parser.sum_over"
+    },
+    {
+      "dst": "Optimization/simconfig/equation_text.py::_Parser.at",
+      "kind": "calls",
+      "src": "Optimization/simconfig/equation_text.py::_Parser.take"
+    },
+    {
+      "dst": "Optimization/simconfig/equation_text.py::_Parser.fail",
+      "kind": "calls",
+      "src": "Optimization/simconfig/equation_text.py::_Parser.too_deep"
+    },
+    {
+      "dst": "Optimization/simconfig/equation_text.py::_Parser.at",
+      "kind": "calls",
+      "src": "Optimization/simconfig/equation_text.py::_Parser.unary"
+    },
+    {
+      "dst": "Optimization/simconfig/equation_text.py::_Parser.atom",
+      "kind": "calls",
+      "src": "Optimization/simconfig/equation_text.py::_Parser.unary"
+    },
+    {
+      "dst": "Optimization/simconfig/equation_text.py::_Parser.power",
+      "kind": "calls",
+      "src": "Optimization/simconfig/equation_text.py::_Parser.unary"
+    },
+    {
+      "dst": "Optimization/simconfig/equation_text.py::_Parser.take",
+      "kind": "calls",
+      "src": "Optimization/simconfig/equation_text.py::_Parser.unary"
+    },
+    {
+      "dst": "Optimization/simconfig/equation_text.py::_Parser.too_deep",
+      "kind": "calls",
+      "src": "Optimization/simconfig/equation_text.py::_Parser.unary"
+    },
+    {
+      "dst": "Warehouse/kernel/closed_form.py::Const",
+      "kind": "calls",
+      "src": "Optimization/simconfig/equation_text.py::_Parser.unary"
+    },
+    {
+      "dst": "Optimization/simconfig/equation_text.py::_Parser.at",
+      "kind": "calls",
+      "src": "Optimization/simconfig/equation_text.py::_Parser.whole"
+    },
+    {
+      "dst": "Optimization/simconfig/equation_text.py::_Parser.fail",
+      "kind": "calls",
+      "src": "Optimization/simconfig/equation_text.py::_Parser.whole"
+    },
+    {
+      "dst": "Optimization/simconfig/equation_text.py::_Parser.sum_",
+      "kind": "calls",
+      "src": "Optimization/simconfig/equation_text.py::_Parser.whole"
+    },
+    {
+      "dst": "Optimization/simconfig/equation_text.py::_Parser.too_deep",
+      "kind": "calls",
+      "src": "Optimization/simconfig/equation_text.py::_Parser.whole"
+    },
+    {
+      "dst": "Optimization/simconfig/equation_text.py::_depth",
+      "kind": "calls",
+      "src": "Optimization/simconfig/equation_text.py::_Parser.whole"
+    },
+    {
+      "dst": "Optimization/simconfig/equation_text.py::to_text",
+      "kind": "calls",
+      "src": "Optimization/simconfig/equation_text.py::_condition"
+    },
+    {
+      "dst": "Warehouse/kernel/closed_form.py::_children",
+      "kind": "calls",
+      "src": "Optimization/simconfig/equation_text.py::_depth"
+    },
+    {
+      "dst": "Optimization/simconfig/equation_text.py::_write",
+      "kind": "calls",
+      "src": "Optimization/simconfig/equation_text.py::_in"
+    },
+    {
+      "dst": "Optimization/simconfig/equation_text.py::EquationSyntaxError",
+      "kind": "calls",
+      "src": "Optimization/simconfig/equation_text.py::_plain"
+    },
+    {
+      "dst": "Optimization/simconfig/equation_text.py::EquationSyntaxError",
+      "kind": "calls",
+      "src": "Optimization/simconfig/equation_text.py::_tokens"
+    },
+    {
+      "dst": "Optimization/simconfig/equation_text.py::_Tok",
+      "kind": "calls",
+      "src": "Optimization/simconfig/equation_text.py::_tokens"
+    },
+    {
+      "dst": "Optimization/simconfig/equation_text.py::_condition",
+      "kind": "calls",
+      "src": "Optimization/simconfig/equation_text.py::_write"
+    },
+    {
+      "dst": "Optimization/simconfig/equation_text.py::_in",
+      "kind": "calls",
+      "src": "Optimization/simconfig/equation_text.py::_write"
+    },
+    {
+      "dst": "Optimization/simconfig/equation_text.py::_word",
+      "kind": "calls",
+      "src": "Optimization/simconfig/equation_text.py::_write"
+    },
+    {
+      "dst": "Optimization/simconfig/equation_text.py::to_text",
+      "kind": "calls",
+      "src": "Optimization/simconfig/equation_text.py::_write"
+    },
+    {
+      "dst": "Optimization/simconfig/equation_text.py::_word",
+      "kind": "calls",
+      "src": "Optimization/simconfig/equation_text.py::equation_text"
+    },
+    {
+      "dst": "Optimization/simconfig/equation_text.py::to_text",
+      "kind": "calls",
+      "src": "Optimization/simconfig/equation_text.py::equation_text"
+    },
+    {
+      "dst": "Optimization/simconfig/equation_text.py::equation_text",
+      "kind": "calls",
+      "src": "Optimization/simconfig/equation_text.py::model_text"
+    },
+    {
+      "dst": "Optimization/simconfig/equation_text.py::parse_equations",
+      "kind": "calls",
+      "src": "Optimization/simconfig/equation_text.py::parse_equation"
+    },
+    {
+      "dst": "Optimization/simconfig/equation_text.py::EquationSyntaxError",
+      "kind": "calls",
+      "src": "Optimization/simconfig/equation_text.py::parse_equations"
+    },
+    {
+      "dst": "Optimization/simconfig/equation_text.py::_Parser",
+      "kind": "calls",
+      "src": "Optimization/simconfig/equation_text.py::parse_equations"
+    },
+    {
+      "dst": "Optimization/simconfig/equation_text.py::_check_functions",
+      "kind": "calls",
+      "src": "Optimization/simconfig/equation_text.py::parse_equations"
+    },
+    {
+      "dst": "Optimization/simconfig/equation_text.py::_plain",
+      "kind": "calls",
+      "src": "Optimization/simconfig/equation_text.py::parse_equations"
+    },
+    {
+      "dst": "Optimization/simconfig/equation_text.py::_statement_end",
+      "kind": "calls",
+      "src": "Optimization/simconfig/equation_text.py::parse_equations"
+    },
+    {
+      "dst": "Optimization/simconfig/equation_text.py::_tokens",
+      "kind": "calls",
+      "src": "Optimization/simconfig/equation_text.py::parse_equations"
+    },
+    {
+      "dst": "Warehouse/kernel/closed_form.py::Equation",
+      "kind": "calls",
+      "src": "Optimization/simconfig/equation_text.py::parse_equations"
+    },
+    {
+      "dst": "Optimization/simconfig/equation_text.py::_Parser",
+      "kind": "calls",
+      "src": "Optimization/simconfig/equation_text.py::parse_expr"
+    },
+    {
+      "dst": "Optimization/simconfig/equation_text.py::_check_functions",
+      "kind": "calls",
+      "src": "Optimization/simconfig/equation_text.py::parse_expr"
+    },
+    {
+      "dst": "Optimization/simconfig/equation_text.py::_plain",
+      "kind": "calls",
+      "src": "Optimization/simconfig/equation_text.py::parse_expr"
+    },
+    {
+      "dst": "Optimization/simconfig/equation_text.py::_tokens",
+      "kind": "calls",
+      "src": "Optimization/simconfig/equation_text.py::parse_expr"
+    },
+    {
+      "dst": "Optimization/simconfig/equation_text.py::parse_equations",
+      "kind": "calls",
+      "src": "Optimization/simconfig/equation_text.py::parse_model"
+    },
+    {
+      "dst": "Warehouse/kernel/closed_form.py::Model",
+      "kind": "calls",
+      "src": "Optimization/simconfig/equation_text.py::parse_model"
+    },
+    {
+      "dst": "Optimization/simconfig/equation_text.py::_depth",
+      "kind": "calls",
+      "src": "Optimization/simconfig/equation_text.py::to_text"
+    },
+    {
+      "dst": "Optimization/simconfig/equation_text.py::_write",
+      "kind": "calls",
+      "src": "Optimization/simconfig/equation_text.py::to_text"
+    },
+    {
       "dst": "Optimization/persistence/Picking_Data.py",
       "kind": "imports",
       "src": "Optimization/simconfig/equilibrium.py"
@@ -41384,6 +41874,398 @@
       "kind": "function",
       "module": "Optimization/simconfig/coverage.py",
       "name": "transit_day_law",
+      "public": true
+    },
+    {
+      "file": "Optimization/simconfig/equation_text.py",
+      "id": "Optimization/simconfig/equation_text.py",
+      "kind": "module",
+      "module": "Optimization/simconfig/equation_text.py",
+      "name": "Optimization.simconfig.equation_text",
+      "public": true
+    },
+    {
+      "file": "Optimization/simconfig/equation_text.py",
+      "id": "Optimization/simconfig/equation_text.py::EquationSyntaxError",
+      "kind": "class",
+      "module": "Optimization/simconfig/equation_text.py",
+      "name": "EquationSyntaxError",
+      "public": true
+    },
+    {
+      "file": "Optimization/simconfig/equation_text.py",
+      "id": "Optimization/simconfig/equation_text.py::EquationSyntaxError.__init__",
+      "kind": "function",
+      "module": "Optimization/simconfig/equation_text.py",
+      "name": "__init__",
+      "public": false
+    },
+    {
+      "file": "Optimization/simconfig/equation_text.py",
+      "id": "Optimization/simconfig/equation_text.py::MAX_DEPTH",
+      "kind": "const",
+      "module": "Optimization/simconfig/equation_text.py",
+      "name": "MAX_DEPTH",
+      "public": true
+    },
+    {
+      "file": "Optimization/simconfig/equation_text.py",
+      "id": "Optimization/simconfig/equation_text.py::RESERVED",
+      "kind": "const",
+      "module": "Optimization/simconfig/equation_text.py",
+      "name": "RESERVED",
+      "public": true
+    },
+    {
+      "file": "Optimization/simconfig/equation_text.py",
+      "id": "Optimization/simconfig/equation_text.py::_HEAD",
+      "kind": "const",
+      "module": "Optimization/simconfig/equation_text.py",
+      "name": "_HEAD",
+      "public": false
+    },
+    {
+      "file": "Optimization/simconfig/equation_text.py",
+      "id": "Optimization/simconfig/equation_text.py::_NAME",
+      "kind": "const",
+      "module": "Optimization/simconfig/equation_text.py",
+      "name": "_NAME",
+      "public": false
+    },
+    {
+      "file": "Optimization/simconfig/equation_text.py",
+      "id": "Optimization/simconfig/equation_text.py::_ODD_LINE_END",
+      "kind": "const",
+      "module": "Optimization/simconfig/equation_text.py",
+      "name": "_ODD_LINE_END",
+      "public": false
+    },
+    {
+      "file": "Optimization/simconfig/equation_text.py",
+      "id": "Optimization/simconfig/equation_text.py::_PASTED",
+      "kind": "const",
+      "module": "Optimization/simconfig/equation_text.py",
+      "name": "_PASTED",
+      "public": false
+    },
+    {
+      "file": "Optimization/simconfig/equation_text.py",
+      "id": "Optimization/simconfig/equation_text.py::_PASTED_CHARS",
+      "kind": "const",
+      "module": "Optimization/simconfig/equation_text.py",
+      "name": "_PASTED_CHARS",
+      "public": false
+    },
+    {
+      "file": "Optimization/simconfig/equation_text.py",
+      "id": "Optimization/simconfig/equation_text.py::_Parser",
+      "kind": "class",
+      "module": "Optimization/simconfig/equation_text.py",
+      "name": "_Parser",
+      "public": false
+    },
+    {
+      "file": "Optimization/simconfig/equation_text.py",
+      "id": "Optimization/simconfig/equation_text.py::_Parser.__init__",
+      "kind": "function",
+      "module": "Optimization/simconfig/equation_text.py",
+      "name": "__init__",
+      "public": false
+    },
+    {
+      "file": "Optimization/simconfig/equation_text.py",
+      "id": "Optimization/simconfig/equation_text.py::_Parser.at",
+      "kind": "function",
+      "module": "Optimization/simconfig/equation_text.py",
+      "name": "at",
+      "public": true
+    },
+    {
+      "file": "Optimization/simconfig/equation_text.py",
+      "id": "Optimization/simconfig/equation_text.py::_Parser.atom",
+      "kind": "function",
+      "module": "Optimization/simconfig/equation_text.py",
+      "name": "atom",
+      "public": true
+    },
+    {
+      "file": "Optimization/simconfig/equation_text.py",
+      "id": "Optimization/simconfig/equation_text.py::_Parser.call",
+      "kind": "function",
+      "module": "Optimization/simconfig/equation_text.py",
+      "name": "call",
+      "public": true
+    },
+    {
+      "file": "Optimization/simconfig/equation_text.py",
+      "id": "Optimization/simconfig/equation_text.py::_Parser.cases",
+      "kind": "function",
+      "module": "Optimization/simconfig/equation_text.py",
+      "name": "cases",
+      "public": true
+    },
+    {
+      "file": "Optimization/simconfig/equation_text.py",
+      "id": "Optimization/simconfig/equation_text.py::_Parser.condition",
+      "kind": "function",
+      "module": "Optimization/simconfig/equation_text.py",
+      "name": "condition",
+      "public": true
+    },
+    {
+      "file": "Optimization/simconfig/equation_text.py",
+      "id": "Optimization/simconfig/equation_text.py::_Parser.fail",
+      "kind": "function",
+      "module": "Optimization/simconfig/equation_text.py",
+      "name": "fail",
+      "public": true
+    },
+    {
+      "file": "Optimization/simconfig/equation_text.py",
+      "id": "Optimization/simconfig/equation_text.py::_Parser.need",
+      "kind": "function",
+      "module": "Optimization/simconfig/equation_text.py",
+      "name": "need",
+      "public": true
+    },
+    {
+      "file": "Optimization/simconfig/equation_text.py",
+      "id": "Optimization/simconfig/equation_text.py::_Parser.number",
+      "kind": "function",
+      "module": "Optimization/simconfig/equation_text.py",
+      "name": "number",
+      "public": true
+    },
+    {
+      "file": "Optimization/simconfig/equation_text.py",
+      "id": "Optimization/simconfig/equation_text.py::_Parser.plain_name",
+      "kind": "function",
+      "module": "Optimization/simconfig/equation_text.py",
+      "name": "plain_name",
+      "public": true
+    },
+    {
+      "file": "Optimization/simconfig/equation_text.py",
+      "id": "Optimization/simconfig/equation_text.py::_Parser.power",
+      "kind": "function",
+      "module": "Optimization/simconfig/equation_text.py",
+      "name": "power",
+      "public": true
+    },
+    {
+      "file": "Optimization/simconfig/equation_text.py",
+      "id": "Optimization/simconfig/equation_text.py::_Parser.product",
+      "kind": "function",
+      "module": "Optimization/simconfig/equation_text.py",
+      "name": "product",
+      "public": true
+    },
+    {
+      "file": "Optimization/simconfig/equation_text.py",
+      "id": "Optimization/simconfig/equation_text.py::_Parser.shown",
+      "kind": "function",
+      "module": "Optimization/simconfig/equation_text.py",
+      "name": "shown",
+      "public": true
+    },
+    {
+      "file": "Optimization/simconfig/equation_text.py",
+      "id": "Optimization/simconfig/equation_text.py::_Parser.sum_",
+      "kind": "function",
+      "module": "Optimization/simconfig/equation_text.py",
+      "name": "sum_",
+      "public": true
+    },
+    {
+      "file": "Optimization/simconfig/equation_text.py",
+      "id": "Optimization/simconfig/equation_text.py::_Parser.sum_over",
+      "kind": "function",
+      "module": "Optimization/simconfig/equation_text.py",
+      "name": "sum_over",
+      "public": true
+    },
+    {
+      "file": "Optimization/simconfig/equation_text.py",
+      "id": "Optimization/simconfig/equation_text.py::_Parser.take",
+      "kind": "function",
+      "module": "Optimization/simconfig/equation_text.py",
+      "name": "take",
+      "public": true
+    },
+    {
+      "file": "Optimization/simconfig/equation_text.py",
+      "id": "Optimization/simconfig/equation_text.py::_Parser.tok",
+      "kind": "function",
+      "module": "Optimization/simconfig/equation_text.py",
+      "name": "tok",
+      "public": true
+    },
+    {
+      "file": "Optimization/simconfig/equation_text.py",
+      "id": "Optimization/simconfig/equation_text.py::_Parser.too_deep",
+      "kind": "function",
+      "module": "Optimization/simconfig/equation_text.py",
+      "name": "too_deep",
+      "public": true
+    },
+    {
+      "file": "Optimization/simconfig/equation_text.py",
+      "id": "Optimization/simconfig/equation_text.py::_Parser.unary",
+      "kind": "function",
+      "module": "Optimization/simconfig/equation_text.py",
+      "name": "unary",
+      "public": true
+    },
+    {
+      "file": "Optimization/simconfig/equation_text.py",
+      "id": "Optimization/simconfig/equation_text.py::_Parser.whole",
+      "kind": "function",
+      "module": "Optimization/simconfig/equation_text.py",
+      "name": "whole",
+      "public": true
+    },
+    {
+      "file": "Optimization/simconfig/equation_text.py",
+      "id": "Optimization/simconfig/equation_text.py::_TOKEN",
+      "kind": "const",
+      "module": "Optimization/simconfig/equation_text.py",
+      "name": "_TOKEN",
+      "public": false
+    },
+    {
+      "file": "Optimization/simconfig/equation_text.py",
+      "id": "Optimization/simconfig/equation_text.py::_Tok",
+      "kind": "class",
+      "module": "Optimization/simconfig/equation_text.py",
+      "name": "_Tok",
+      "public": false
+    },
+    {
+      "file": "Optimization/simconfig/equation_text.py",
+      "id": "Optimization/simconfig/equation_text.py::_check_functions",
+      "kind": "function",
+      "module": "Optimization/simconfig/equation_text.py",
+      "name": "_check_functions",
+      "public": false
+    },
+    {
+      "file": "Optimization/simconfig/equation_text.py",
+      "id": "Optimization/simconfig/equation_text.py::_condition",
+      "kind": "function",
+      "module": "Optimization/simconfig/equation_text.py",
+      "name": "_condition",
+      "public": false
+    },
+    {
+      "file": "Optimization/simconfig/equation_text.py",
+      "id": "Optimization/simconfig/equation_text.py::_depth",
+      "kind": "function",
+      "module": "Optimization/simconfig/equation_text.py",
+      "name": "_depth",
+      "public": false
+    },
+    {
+      "file": "Optimization/simconfig/equation_text.py",
+      "id": "Optimization/simconfig/equation_text.py::_in",
+      "kind": "function",
+      "module": "Optimization/simconfig/equation_text.py",
+      "name": "_in",
+      "public": false
+    },
+    {
+      "file": "Optimization/simconfig/equation_text.py",
+      "id": "Optimization/simconfig/equation_text.py::_plain",
+      "kind": "function",
+      "module": "Optimization/simconfig/equation_text.py",
+      "name": "_plain",
+      "public": false
+    },
+    {
+      "file": "Optimization/simconfig/equation_text.py",
+      "id": "Optimization/simconfig/equation_text.py::_statement_end",
+      "kind": "function",
+      "module": "Optimization/simconfig/equation_text.py",
+      "name": "_statement_end",
+      "public": false
+    },
+    {
+      "file": "Optimization/simconfig/equation_text.py",
+      "id": "Optimization/simconfig/equation_text.py::_tokens",
+      "kind": "function",
+      "module": "Optimization/simconfig/equation_text.py",
+      "name": "_tokens",
+      "public": false
+    },
+    {
+      "file": "Optimization/simconfig/equation_text.py",
+      "id": "Optimization/simconfig/equation_text.py::_word",
+      "kind": "function",
+      "module": "Optimization/simconfig/equation_text.py",
+      "name": "_word",
+      "public": false
+    },
+    {
+      "file": "Optimization/simconfig/equation_text.py",
+      "id": "Optimization/simconfig/equation_text.py::_write",
+      "kind": "function",
+      "module": "Optimization/simconfig/equation_text.py",
+      "name": "_write",
+      "public": false
+    },
+    {
+      "file": "Optimization/simconfig/equation_text.py",
+      "id": "Optimization/simconfig/equation_text.py::equation_text",
+      "kind": "function",
+      "module": "Optimization/simconfig/equation_text.py",
+      "name": "equation_text",
+      "public": true
+    },
+    {
+      "file": "Optimization/simconfig/equation_text.py",
+      "id": "Optimization/simconfig/equation_text.py::model_text",
+      "kind": "function",
+      "module": "Optimization/simconfig/equation_text.py",
+      "name": "model_text",
+      "public": true
+    },
+    {
+      "file": "Optimization/simconfig/equation_text.py",
+      "id": "Optimization/simconfig/equation_text.py::parse_equation",
+      "kind": "function",
+      "module": "Optimization/simconfig/equation_text.py",
+      "name": "parse_equation",
+      "public": true
+    },
+    {
+      "file": "Optimization/simconfig/equation_text.py",
+      "id": "Optimization/simconfig/equation_text.py::parse_equations",
+      "kind": "function",
+      "module": "Optimization/simconfig/equation_text.py",
+      "name": "parse_equations",
+      "public": true
+    },
+    {
+      "file": "Optimization/simconfig/equation_text.py",
+      "id": "Optimization/simconfig/equation_text.py::parse_expr",
+      "kind": "function",
+      "module": "Optimization/simconfig/equation_text.py",
+      "name": "parse_expr",
+      "public": true
+    },
+    {
+      "file": "Optimization/simconfig/equation_text.py",
+      "id": "Optimization/simconfig/equation_text.py::parse_model",
+      "kind": "function",
+      "module": "Optimization/simconfig/equation_text.py",
+      "name": "parse_model",
+      "public": true
+    },
+    {
+      "file": "Optimization/simconfig/equation_text.py",
+      "id": "Optimization/simconfig/equation_text.py::to_text",
+      "kind": "function",
+      "module": "Optimization/simconfig/equation_text.py",
+      "name": "to_text",
       "public": true
     },
     {
