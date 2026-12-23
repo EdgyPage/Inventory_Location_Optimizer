@@ -1039,6 +1039,41 @@ files:
       - {name: "repack_rows", file: "Optimization/metrics/work_events.py", kind: "function"}
       - {name: "merged", file: "Optimization/metrics/work_events.py", kind: "function"}
     notes: ""
+  "Optimization/operation/day.py":
+    purpose: "One site run day by day in a fixed order: trailers, unloading, packing, choosing bins, put-away, picking, reorders, with every second charged from simconfig/tasks.py and every unit accounted for daily."
+    layer: "optimization"
+    key_symbols:
+      - {name: "SWAP_GROUP", file: "Optimization/operation/day.py", kind: "const"}
+      - {name: "AISLE_SPACING_FT", file: "Optimization/operation/day.py", kind: "const"}
+      - {name: "Channel", file: "Optimization/operation/day.py", kind: "class"}
+      - {name: "Day", file: "Optimization/operation/day.py", kind: "class"}
+      - {name: "Site", file: "Optimization/operation/day.py", kind: "class"}
+    notes: ""
+  "Optimization/operation/shelves.py":
+    purpose: "One channel's bins for the day-by-day path: free, held for a load, or holding stock that can be picked from the day after it is put away."
+    layer: "optimization"
+    key_symbols:
+      - {name: "Shelves", file: "Optimization/operation/shelves.py", kind: "class"}
+    notes: ""
+  "Optimization/operation/small.py":
+    purpose: "Cuts a small warehouse from a generated catalogue and compares assignment functions on the same orders, trailers and naive opening layout (CLI)."
+    layer: "optimization"
+    key_symbols:
+      - {name: "RULES", file: "Optimization/operation/small.py", kind: "const"}
+      - {name: "DEFAULTS", file: "Optimization/operation/small.py", kind: "const"}
+      - {name: "LEAD_DAYS", file: "Optimization/operation/small.py", kind: "const"}
+      - {name: "HISTORY_DAYS", file: "Optimization/operation/small.py", kind: "const"}
+      - {name: "cut_catalogue", file: "Optimization/operation/small.py", kind: "function"}
+      - {name: "order_days", file: "Optimization/operation/small.py", kind: "function"}
+      - {name: "usual_rates", file: "Optimization/operation/small.py", kind: "function"}
+      - {name: "build_aisles", file: "Optimization/operation/small.py", kind: "function"}
+      - {name: "chooser", file: "Optimization/operation/small.py", kind: "function"}
+      - {name: "build", file: "Optimization/operation/small.py", kind: "function"}
+      - {name: "run", file: "Optimization/operation/small.py", kind: "function"}
+      - {name: "summary", file: "Optimization/operation/small.py", kind: "function"}
+      - {name: "table", file: "Optimization/operation/small.py", kind: "function"}
+      - {name: "main", file: "Optimization/operation/small.py", kind: "function"}
+    notes: ""
   "Optimization/persistence/Picking_Data.py":
     purpose: "CSV + SQLite persistence for a run's picks, batch/task stats, keyframes, and scores."
     layer: "opt_persistence"
@@ -1608,6 +1643,7 @@ files:
       - {name: "LOCATION", file: "Optimization/simconfig/models/pick.py", kind: "const"}
       - {name: "overshoot_travel", file: "Optimization/simconfig/models/pick.py", kind: "function"}
       - {name: "location_value", file: "Optimization/simconfig/models/pick.py", kind: "function"}
+      - {name: "fair_share", file: "Optimization/simconfig/models/pick.py", kind: "function"}
       - {name: "PackPicking", file: "Optimization/simconfig/models/pick.py", kind: "class"}
       - {name: "alone_chance", file: "Optimization/simconfig/models/pick.py", kind: "function"}
       - {name: "pack_picking", file: "Optimization/simconfig/models/pick.py", kind: "function"}
@@ -1619,6 +1655,7 @@ files:
       - {name: "Stop", file: "Optimization/simconfig/models/put.py", kind: "class"}
       - {name: "Trip", file: "Optimization/simconfig/models/put.py", kind: "class"}
       - {name: "stops_of", file: "Optimization/simconfig/models/put.py", kind: "function"}
+      - {name: "trip_events", file: "Optimization/simconfig/models/put.py", kind: "function"}
       - {name: "cart_trip", file: "Optimization/simconfig/models/put.py", kind: "function"}
     notes: ""
   "Optimization/simconfig/models/reorders.py":
@@ -5488,11 +5525,13 @@ files:
       - {name: "DEMAND", file: "Tests/unit/test_least_labour.py", kind: "const"}
       - {name: "test_the_chance_of_opening_an_aisle_alone", file: "Tests/unit/test_least_labour.py", kind: "function"}
       - {name: "test_the_walk_past_the_farthest_other_stop", file: "Tests/unit/test_least_labour.py", kind: "function"}
+      - {name: "test_fair_shares_add_up_to_the_aisles_opened", file: "Tests/unit/test_least_labour.py", kind: "function"}
       - {name: "test_an_item_kept_in_two_places_counts_once_at_the_farther_one", file: "Tests/unit/test_least_labour.py", kind: "function"}
       - {name: "test_a_pallet_takes_a_farther_bin_when_the_picker_gains_more", file: "Tests/unit/test_least_labour.py", kind: "function"}
       - {name: "test_a_pallet_choice_is_the_least_there_is", file: "Tests/unit/test_least_labour.py", kind: "function"}
       - {name: "test_goods_ordered_together_draw_a_pack_to_their_aisle_when_it_pays", file: "Tests/unit/test_least_labour.py", kind: "function"}
       - {name: "test_a_second_aisle_is_walked_only_when_the_picking_saved_covers_it", file: "Tests/unit/test_least_labour.py", kind: "function"}
+      - {name: "test_the_step_by_step_cost_is_the_cost_of_the_whole_trip", file: "Tests/unit/test_least_labour.py", kind: "function"}
       - {name: "test_a_cart_plan_lies_between_the_best_possible_and_the_naive_put", file: "Tests/unit/test_least_labour.py", kind: "function"}
       - {name: "test_the_same_load_always_gets_the_same_plan", file: "Tests/unit/test_least_labour.py", kind: "function"}
       - {name: "test_a_larger_bin_is_used_when_the_smaller_ones_run_out_and_not_before", file: "Tests/unit/test_least_labour.py", kind: "function"}
@@ -5669,6 +5708,7 @@ files:
     key_symbols:
       - {name: "FF", file: "Tests/unit/test_naive_put.py", kind: "const"}
       - {name: "STORE", file: "Tests/unit/test_naive_put.py", kind: "const"}
+      - {name: "by_aisle", file: "Tests/unit/test_naive_put.py", kind: "function"}
       - {name: "Bins", file: "Tests/unit/test_naive_put.py", kind: "class"}
       - {name: "test_a_fulfillment_cart_fills_a_bay_before_the_next", file: "Tests/unit/test_naive_put.py", kind: "function"}
       - {name: "test_a_store_pallet_goes_along_the_floor_before_going_up", file: "Tests/unit/test_naive_put.py", kind: "function"}
@@ -5680,6 +5720,27 @@ files:
       - {name: "test_a_bin_ahead_is_used_before_a_nearer_one_behind_only_when_the_aisle_is_one_way", file: "Tests/unit/test_naive_put.py", kind: "function"}
       - {name: "test_a_larger_bin_is_used_only_when_the_smaller_ones_are_full", file: "Tests/unit/test_naive_put.py", kind: "function"}
       - {name: "test_goods_with_nowhere_to_go_are_returned_and_not_priced", file: "Tests/unit/test_naive_put.py", kind: "function"}
+    notes: ""
+  "Tests/unit/test_operation_day.py":
+    purpose: "The day-by-day path: days worked by hand, the dock limit, last-in-first-out trailers, put-away that carries over, debts missed once, and the same inputs for every rule."
+    layer: "tests"
+    key_symbols:
+      - {name: "STORE", file: "Tests/unit/test_operation_day.py", kind: "const"}
+      - {name: "FF", file: "Tests/unit/test_operation_day.py", kind: "const"}
+      - {name: "DAY", file: "Tests/unit/test_operation_day.py", kind: "const"}
+      - {name: "test_one_pallet_item_through_four_days", file: "Tests/unit/test_operation_day.py", kind: "function"}
+      - {name: "test_small_goods_wait_for_a_full_cart", file: "Tests/unit/test_operation_day.py", kind: "function"}
+      - {name: "test_picks_share_an_aisle_and_the_way_out", file: "Tests/unit/test_operation_day.py", kind: "function"}
+      - {name: "test_a_trailer_empties_last_in_first_out_within_the_dock_limit", file: "Tests/unit/test_operation_day.py", kind: "function"}
+      - {name: "test_part_of_a_pallet_of_dock_time_carries_but_a_quiet_dock_does_not_save_up", file: "Tests/unit/test_operation_day.py", kind: "function"}
+      - {name: "test_put_away_not_started_today_waits_and_can_cause_a_miss", file: "Tests/unit/test_operation_day.py", kind: "function"}
+      - {name: "test_debts_are_paid_before_new_orders_and_missed_once", file: "Tests/unit/test_operation_day.py", kind: "function"}
+      - {name: "test_a_bad_site_is_refused", file: "Tests/unit/test_operation_day.py", kind: "function"}
+      - {name: "SETTINGS", file: "Tests/unit/test_operation_day.py", kind: "const"}
+      - {name: "test_every_rule_starts_from_the_same_building_unless_told_otherwise", file: "Tests/unit/test_operation_day.py", kind: "function"}
+      - {name: "test_goods_without_a_bin_are_placed_before_newer_goods", file: "Tests/unit/test_operation_day.py", kind: "function"}
+      - {name: "test_both_rules_meet_the_same_goods_and_the_same_run_repeats", file: "Tests/unit/test_operation_day.py", kind: "function"}
+      - {name: "test_the_rates_a_rule_knows_are_not_the_days_it_is_run_on", file: "Tests/unit/test_operation_day.py", kind: "function"}
     notes: ""
   "Tests/unit/test_operations_actors.py":
     purpose: "who does the work, and the two id spaces."
@@ -8119,6 +8180,7 @@ files:
       - {name: "WAYS", file: "Warehouse/placement/naive.py", kind: "const"}
       - {name: "Put", file: "Warehouse/placement/naive.py", kind: "class"}
       - {name: "with_room", file: "Warehouse/placement/naive.py", kind: "function"}
+      - {name: "nearest_by_level", file: "Warehouse/placement/naive.py", kind: "function"}
       - {name: "naive_put", file: "Warehouse/placement/naive.py", kind: "function"}
     notes: ""
   "Warehouse/placement/policy.py":

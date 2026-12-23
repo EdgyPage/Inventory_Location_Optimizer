@@ -10171,6 +10171,382 @@
       "kind": "function",
       "signature": "(records, batch_id, batch_start, crew, *, shift_seconds: float=DEFAULT_SHIFT_SECONDS, first_seq: int=0, crew_start=None)"
     },
+    "Optimization/operation/__init__.py": {
+      "decorators": [],
+      "doc": "operation -- the whole warehouse run day by day, every second charged from `simconfig.tasks`.\n\n  shelves   the bins, what is in them, and which are free\n  day       one site's days: arrivals, unloading, packing, choosing bins, put-away, picking, reorders\n  small     a small warehouse to run it on, and the comparison of assignment functions (a CLI)\n\nThis is the first working path of `.scratch/whole-operation/`.  It uses the engine's own catalogue,\norder sampler, packing rules, trailers and bins, and none of its clocks, crews or cost functions.",
+      "kind": "module",
+      "signature": null
+    },
+    "Optimization/operation/day.py": {
+      "decorators": [],
+      "doc": "day.py -- one site run day by day.\n\nTHE ORDER OF A DAY, fixed, each step seeing only what the ones before it left:\n\n    1  yesterday's put-aways become pickable; trailers due today join the yard\n    2  unload: first trailer in first, each emptied last in first out, up to the dock's pallets a day\n    3  pack each pallet's goods.  A pallet for the shelves is a load at once; small goods wait until a\n       cart of their type is full\n    4  a load that is ready has its bins chosen and held (the assignment function), then joins the\n       put-away queue in that order\n    5  put away: the putter free soonest takes the next load; none is started after the day's end, and\n       what is not started waits for tomorrow\n    6  pick the day's orders and what is owed, from what was on the shelf when the day began; what is\n       short is owed\n    7  reorder every item whose stock, orders and debts together have fallen to its reorder point\n\nEvery second is charged to one `tasks.Hours` when the work is done.  Nothing here is a cost: the\nnumber of putters says only what gets done today.  Unloading is not modelled and has no hours.\n\nNOT HERE YET: items both channels sell (each item belongs to one channel), so no channel choice at\npacking and no moves between channels; a packer who can fall behind; a picker's finish time beyond\nthe busiest aisle.",
+      "kind": "module",
+      "signature": null
+    },
+    "Optimization/operation/day.py::AISLE_SPACING_FT": {
+      "decorators": [],
+      "doc": null,
+      "kind": "const",
+      "signature": null,
+      "value_preview": "{'store': 15.0, 'fulfillment': 8.0}"
+    },
+    "Optimization/operation/day.py::Channel": {
+      "decorators": [
+        "dataclass"
+      ],
+      "doc": "One channel's goods and work.  `choose(load, channel)` returns the load's `Put`s.",
+      "kind": "class",
+      "signature": ""
+    },
+    "Optimization/operation/day.py::Channel.__post_init__": {
+      "decorators": [],
+      "doc": null,
+      "is_async": false,
+      "kind": "function",
+      "signature": "(self)"
+    },
+    "Optimization/operation/day.py::Channel.waiting": {
+      "decorators": [],
+      "doc": "`{sku: units}` packed but with no bin held.",
+      "is_async": false,
+      "kind": "function",
+      "signature": "(self) -> dict"
+    },
+    "Optimization/operation/day.py::Day": {
+      "decorators": [
+        "dataclass"
+      ],
+      "doc": "What one day came to.  Counts are units unless they say otherwise.",
+      "kind": "class",
+      "signature": ""
+    },
+    "Optimization/operation/day.py::SWAP_GROUP": {
+      "decorators": [],
+      "doc": null,
+      "kind": "const",
+      "signature": null,
+      "value_preview": "10"
+    },
+    "Optimization/operation/day.py::Site": {
+      "decorators": [],
+      "doc": "`lead_days(n)` is the transit of the n-th trailer sent, at least one day.",
+      "kind": "class",
+      "signature": ""
+    },
+    "Optimization/operation/day.py::Site.__init__": {
+      "decorators": [],
+      "doc": null,
+      "is_async": false,
+      "kind": "function",
+      "signature": "(self, channels: Sequence[Channel], *, dock_pallets: float, day_seconds: float, lead_days: Callable[[int], int])"
+    },
+    "Optimization/operation/day.py::Site._check_balance": {
+      "decorators": [],
+      "doc": "Every unit ever bought is on the way, waiting, on a shelf or sold.",
+      "is_async": false,
+      "kind": "function",
+      "signature": "(self) -> None"
+    },
+    "Optimization/operation/day.py::Site._choose": {
+      "decorators": [],
+      "doc": null,
+      "is_async": false,
+      "kind": "function",
+      "signature": "(self, c: Channel, load: list) -> None"
+    },
+    "Optimization/operation/day.py::Site._pack": {
+      "decorators": [],
+      "doc": null,
+      "is_async": false,
+      "kind": "function",
+      "signature": "(self, c: Channel, sku, units: int, out: Day) -> None"
+    },
+    "Optimization/operation/day.py::Site._pick": {
+      "decorators": [],
+      "doc": null,
+      "is_async": false,
+      "kind": "function",
+      "signature": "(self, c: Channel, lines: dict, out: Day) -> None"
+    },
+    "Optimization/operation/day.py::Site._put_away": {
+      "decorators": [],
+      "doc": null,
+      "is_async": false,
+      "kind": "function",
+      "signature": "(self, c: Channel, out: Day) -> None"
+    },
+    "Optimization/operation/day.py::Site._ready": {
+      "decorators": [],
+      "doc": "A pallet is a load at once; a small pack may complete the cart of its type.",
+      "is_async": false,
+      "kind": "function",
+      "signature": "(self, c: Channel, unit) -> None"
+    },
+    "Optimization/operation/day.py::Site._reorder": {
+      "decorators": [],
+      "doc": null,
+      "is_async": false,
+      "kind": "function",
+      "signature": "(self) -> None"
+    },
+    "Optimization/operation/day.py::Site._retry": {
+      "decorators": [],
+      "doc": null,
+      "is_async": false,
+      "kind": "function",
+      "signature": "(self, c: Channel) -> None"
+    },
+    "Optimization/operation/day.py::Site._send": {
+      "decorators": [],
+      "doc": null,
+      "is_async": false,
+      "kind": "function",
+      "signature": "(self) -> Trailer"
+    },
+    "Optimization/operation/day.py::Site._unload": {
+      "decorators": [],
+      "doc": null,
+      "is_async": false,
+      "kind": "function",
+      "signature": "(self, out: Day) -> None"
+    },
+    "Optimization/operation/day.py::Site.run_day": {
+      "decorators": [],
+      "doc": "`demand[channel name] = {sku: units}`, the day's order lines.",
+      "is_async": false,
+      "kind": "function",
+      "signature": "(self, demand: dict) -> Day"
+    },
+    "Optimization/operation/day.py::Site.stock_up": {
+      "decorators": [],
+      "doc": "Fill the shelves to every item's level, in a random order and at no charge, through\n`choose` (by default each channel's own assignment function).",
+      "is_async": false,
+      "kind": "function",
+      "signature": "(self, rng, choose: Callable | None=None) -> None"
+    },
+    "Optimization/operation/shelves.py": {
+      "decorators": [],
+      "doc": "shelves.py -- one channel's bins: what is in them, and which are free.\n\nA bin is FREE, HELD (chosen for a load still on its way) or FULL OF ONE ITEM.  Units in a bin can be\npicked from the day after they are put there: `put_away` stores them, `open_day` makes them pickable.\nA bin emptied by a pick is free again at once.",
+      "kind": "module",
+      "signature": null
+    },
+    "Optimization/operation/shelves.py::Shelves": {
+      "decorators": [],
+      "doc": null,
+      "kind": "class",
+      "signature": ""
+    },
+    "Optimization/operation/shelves.py::Shelves.__init__": {
+      "decorators": [],
+      "doc": null,
+      "is_async": false,
+      "kind": "function",
+      "signature": "(self, aisles: Iterable, book: AisleBook)"
+    },
+    "Optimization/operation/shelves.py::Shelves._add_free": {
+      "decorators": [],
+      "doc": null,
+      "is_async": false,
+      "kind": "function",
+      "signature": "(self, b) -> None"
+    },
+    "Optimization/operation/shelves.py::Shelves.free": {
+      "decorators": [],
+      "doc": "The free bins that suit `unit` as `{aisle: bins}`, one a size, smallest size first.",
+      "is_async": false,
+      "kind": "function",
+      "signature": "(self, unit) -> list"
+    },
+    "Optimization/operation/shelves.py::Shelves.free.by_aisle": {
+      "decorators": [],
+      "doc": null,
+      "is_async": false,
+      "kind": "function",
+      "signature": "(size)"
+    },
+    "Optimization/operation/shelves.py::Shelves.hold": {
+      "decorators": [],
+      "doc": null,
+      "is_async": false,
+      "kind": "function",
+      "signature": "(self, unit, bin_) -> None"
+    },
+    "Optimization/operation/shelves.py::Shelves.n_free": {
+      "decorators": [
+        "property"
+      ],
+      "doc": null,
+      "is_async": false,
+      "kind": "function",
+      "signature": "(self) -> int"
+    },
+    "Optimization/operation/shelves.py::Shelves.open_day": {
+      "decorators": [],
+      "doc": "What was put away yesterday can be picked.",
+      "is_async": false,
+      "kind": "function",
+      "signature": "(self) -> None"
+    },
+    "Optimization/operation/shelves.py::Shelves.pick": {
+      "decorators": [],
+      "doc": null,
+      "is_async": false,
+      "kind": "function",
+      "signature": "(self, bin_, units: int) -> None"
+    },
+    "Optimization/operation/shelves.py::Shelves.put_away": {
+      "decorators": [],
+      "doc": null,
+      "is_async": false,
+      "kind": "function",
+      "signature": "(self, unit, bin_) -> None"
+    },
+    "Optimization/operation/shelves.py::Shelves.take": {
+      "decorators": [],
+      "doc": "`([(bin, units), ...], short)`: smallest quantity first, as the simulator drains.",
+      "is_async": false,
+      "kind": "function",
+      "signature": "(self, sku, units: int) -> tuple"
+    },
+    "Optimization/operation/shelves.py::Shelves.units": {
+      "decorators": [],
+      "doc": "`{sku: units}` stored or held, pickable or not.",
+      "is_async": false,
+      "kind": "function",
+      "signature": "(self) -> dict"
+    },
+    "Optimization/operation/small.py": {
+      "decorators": [],
+      "doc": "small.py -- a small warehouse to run the whole operation on, and the comparison it is for.\n\n    python -m Optimization.operation.small --profile <folder with inventory/ and affinity/>\n\nOne goods type of the store (so carts fill, as they do at full size) and a set of fulfillment items\nthat are often ordered together are cut from a generated catalogue.  Every item keeps its own size,\nweight, line quantity and share of demand; lines a day an item are declared.\n\nEACH RUN GETS THE SAME orders, trailers, lead times and opening stock packs, in the same order.  Only\nthe assignment function differs.  THE OPENING STOCK IS PLACED BY THE NAIVE PUT IN EVERY RUN, because\nfilling the building costs nothing here: a run that opened with its own layout would be paid for\nwork nobody did (`--opening own` does that, to see it).  A layout changes only as goods turn over, so\nthe report says how much was still picked from the opening stock.  The first days are left out.\n\nWhat an assignment function knows of demand is each item's usual rate, counted over earlier days that\nare not the ones it is run on, and which items are ordered together.",
+      "kind": "module",
+      "signature": null
+    },
+    "Optimization/operation/small.py::DEFAULTS": {
+      "decorators": [],
+      "doc": null,
+      "kind": "const",
+      "signature": null,
+      "value_preview": "dict(store_items=300, ful_items=300, store_lines=0.02, ful_lines=0.126, days=40, warm=10, seed=1, lines_cv=0.1, coverage_days=10.0, safety_days=2.0, floor_lines=2.0, headroom=1.25, day_hours=10.0, ..."
+    },
+    "Optimization/operation/small.py::HISTORY_DAYS": {
+      "decorators": [],
+      "doc": null,
+      "kind": "const",
+      "signature": null,
+      "value_preview": "400"
+    },
+    "Optimization/operation/small.py::LEAD_DAYS": {
+      "decorators": [],
+      "doc": null,
+      "kind": "const",
+      "signature": null,
+      "value_preview": "(1, 1, 2)"
+    },
+    "Optimization/operation/small.py::RULES": {
+      "decorators": [],
+      "doc": null,
+      "kind": "const",
+      "signature": null,
+      "value_preview": "('naive', 'least', 'share')"
+    },
+    "Optimization/operation/small.py::_linked": {
+      "decorators": [],
+      "doc": "`wanted` items reached from one another by their links, so a small cut keeps them.",
+      "is_async": false,
+      "kind": "function",
+      "signature": "(items: dict, affinity, wanted: int) -> list"
+    },
+    "Optimization/operation/small.py::build": {
+      "decorators": [],
+      "doc": "`(site, [demand of each day])` for one assignment function.",
+      "is_async": false,
+      "kind": "function",
+      "signature": "(cut: dict, rule: str, s: dict) -> tuple"
+    },
+    "Optimization/operation/small.py::build.lead_days": {
+      "decorators": [],
+      "doc": null,
+      "is_async": false,
+      "kind": "function",
+      "signature": "(n)"
+    },
+    "Optimization/operation/small.py::build_aisles": {
+      "decorators": [],
+      "doc": "Aisles for these packs, a whole number for every bin size, `headroom` times what they fill.",
+      "is_async": false,
+      "kind": "function",
+      "signature": "(packs: list, headroom: float) -> list"
+    },
+    "Optimization/operation/small.py::build_aisles.aisle": {
+      "decorators": [],
+      "doc": null,
+      "is_async": false,
+      "kind": "function",
+      "signature": "()"
+    },
+    "Optimization/operation/small.py::chooser": {
+      "decorators": [],
+      "doc": "`choose(load, channel)` for `Channel`.",
+      "is_async": false,
+      "kind": "function",
+      "signature": "(rule: str)"
+    },
+    "Optimization/operation/small.py::chooser.choose": {
+      "decorators": [],
+      "doc": null,
+      "is_async": false,
+      "kind": "function",
+      "signature": "(load, c)"
+    },
+    "Optimization/operation/small.py::cut_catalogue": {
+      "decorators": [],
+      "doc": "`{'orders': {channel: [Order]}, 'lift': {channel: {(sku, sku): lift}}}`, plain and picklable.",
+      "is_async": false,
+      "kind": "function",
+      "signature": "(profile: str, store_items: int, ful_items: int) -> dict"
+    },
+    "Optimization/operation/small.py::main": {
+      "decorators": [],
+      "doc": null,
+      "is_async": false,
+      "kind": "function",
+      "signature": "(argv=None) -> int"
+    },
+    "Optimization/operation/small.py::order_days": {
+      "decorators": [],
+      "doc": "`[{sku: units}]`, drawn by the simulator's own sampler, each day from its own stream.",
+      "is_async": false,
+      "kind": "function",
+      "signature": "(orders, lift, lines: float, cv: float, seed: int, days: int) -> list"
+    },
+    "Optimization/operation/small.py::run": {
+      "decorators": [],
+      "doc": "One assignment function through every day; plain numbers, one row a day.",
+      "is_async": false,
+      "kind": "function",
+      "signature": "(cut: dict, rule: str, s: dict) -> dict"
+    },
+    "Optimization/operation/small.py::summary": {
+      "decorators": [],
+      "doc": "`{(channel, dept): hours a day}` after the warm days, with misses as a share of units.",
+      "is_async": false,
+      "kind": "function",
+      "signature": "(result: dict) -> dict"
+    },
+    "Optimization/operation/small.py::table": {
+      "decorators": [],
+      "doc": null,
+      "is_async": false,
+      "kind": "function",
+      "signature": "(results: list) -> str"
+    },
+    "Optimization/operation/small.py::usual_rates": {
+      "decorators": [],
+      "doc": null,
+      "is_async": false,
+      "kind": "function",
+      "signature": "(orders, history: list) -> dict"
+    },
     "Optimization/persistence/Picking_Data.py": {
       "decorators": [],
       "doc": null,
@@ -16088,7 +16464,7 @@
     },
     "Optimization/simconfig/models/load.py": {
       "decorators": [],
-      "doc": "load.py -- what the assignment functions need to price one load in seconds.\n\n`Warehouse/placement` may not import the task times, so its rules take three functions, and `Prices`\nis all three for one channel:\n\n    reach     the putter's seconds from where they stand to one bin          (`tasks.PUT`, `PUT_PALLET`)\n    trip      the putter's seconds for a whole load, digging and exits too   (`models.put.cart_trip`)\n    picking   the picker's seconds a pack causes until its bin is empty      (`models.pick.pack_picking`)\n\nTHE CHANCE THAT AN AISLE IS ALREADY OPEN.  A pick pays for opening an aisle only when nothing else\nopens it that day.  `AisleBook` holds what is on each aisle's shelves with each item's expected order\nlines a day.  On a day item s is ordered, item i is ordered `lift(s, i)` times as often as usual, so\nthe other lines expected in the aisle are\n\n    sum over the other items i there of  rate_i x lift(s, i)\n\nand the aisle is empty of them with chance exp(-that).  This is where goods ordered together earn a\nshared aisle: treating every line as independent (lift 1) gets the sign of that wrong\n(`models.pick`, S07).  On a two-way aisle the same sum over the items beyond a point gives the extra\nwalk past the farthest other stop.\n\nASSUMED: an item has at most one order line a day, as the batch sampler draws them; lines are\notherwise independent; an item's lines count in every aisle that\nholds it, though a line often draws from one, which makes aisles look busier than they are; packs\nof the load being placed do not count for each other until they are in the book; and a visit pays the full height of its bin even when the picker is already up.",
+      "doc": "load.py -- what the assignment functions need to price one load in seconds.\n\n`Warehouse/placement` may not import the task times, so its rules take four functions, and `Prices`\nis all four for one channel:\n\n    reach     the putter's seconds from where they stand to one bin          (`tasks.PUT`, `PUT_PALLET`)\n    trip      the putter's seconds for a whole load, digging and exits too   (`models.put.cart_trip`)\n    digging   the putter's seconds to find a pack, for each cubic inch of other goods on the cart\n    picking   the picker's seconds a pack causes until its bin is empty      (`models.pick.pack_picking`)\n\nTHE CHANCE THAT AN AISLE IS ALREADY OPEN.  A pick pays for opening an aisle only when nothing else\nopens it that day.  `AisleBook` holds what is on each aisle's shelves with each item's expected order\nlines a day.  On a day item s is ordered, item i is ordered `lift(s, i)` times as often as usual, so\nthe other lines expected in the aisle are\n\n    sum over the other items i there of  rate_i x lift(s, i)\n\nand the aisle is empty of them with chance exp(-that).  WHO PAYS for opening an aisle is a choice:\n\n    'alone'   the pack that nothing else would have opened it for: what this one pack adds today.  In\n              a busy aisle that is nobody, so a rule sees no reason to keep goods together.\n    'share'   every line in it, evenly (`models.pick.fair_share`), which adds up to the aisles really\n              opened.\n\nGoods ordered together earn a shared aisle\nthrough the same sum: treating every line as independent (lift 1) gets the sign of that wrong\n(`models.pick`, S07).  On a two-way aisle the same sum over the items beyond a point gives the extra\nwalk past the farthest other stop.\n\nASSUMED: an item has at most one order line a day, as the batch sampler draws them; lines are\notherwise independent; an item's lines count in every aisle that\nholds it, though a line often draws from one, which makes aisles look busier than they are; packs\nof the load being placed do not count for each other until they are in the book; and a visit pays the full height of its bin even when the picker is already up.",
       "kind": "module",
       "signature": null
     },
@@ -16135,10 +16511,10 @@
     },
     "Optimization/simconfig/models/load.py::AisleBook.visit": {
       "decorators": [],
-      "doc": "`(alone, reach)` for a visit to `x`: the chance nothing else opens the aisle, and\notherwise the inches walked past the farthest other stop.",
+      "doc": "`(alone, reach)` for a visit to `x`: the chance nothing else opens the aisle, and\notherwise the inches walked past the farthest other stop.  With `pays=fair_share`, the part\nof the aisle, and of each stretch of a two-way one, that the visit pays for.",
       "is_async": false,
       "kind": "function",
-      "signature": "(self, sku, aisle: int, x: float) -> tuple"
+      "signature": "(self, sku, aisle: int, x: float, pays: Callable[[float], float]=alone_chance) -> tuple"
     },
     "Optimization/simconfig/models/load.py::Demand": {
       "decorators": [],
@@ -16157,7 +16533,7 @@
       "doc": null,
       "is_async": false,
       "kind": "function",
-      "signature": "(self, values: Values, book: AisleBook)"
+      "signature": "(self, values: Values, book: AisleBook, opening: str='alone')"
     },
     "Optimization/simconfig/models/load.py::Prices._pallet": {
       "decorators": [
@@ -16167,6 +16543,13 @@
       "is_async": false,
       "kind": "function",
       "signature": "(unit) -> bool"
+    },
+    "Optimization/simconfig/models/load.py::Prices.digging": {
+      "decorators": [],
+      "doc": "Seconds to find `unit` for each cubic inch of other goods on the cart with it.",
+      "is_async": false,
+      "kind": "function",
+      "signature": "(self, unit, bin_) -> float"
     },
     "Optimization/simconfig/models/load.py::Prices.picking": {
       "decorators": [],
@@ -16250,6 +16633,13 @@
       "kind": "function",
       "signature": "(sku, new_aisle, days, where: dict) -> float"
     },
+    "Optimization/simconfig/models/pick.py::fair_share": {
+      "decorators": [],
+      "doc": "The part of an aisle's opening that one line pays when all the lines in it that day split it\nevenly: the mean of 1 / (1 + N) for N other lines, Poisson with this average.\n\nAdded over every line it comes to exactly the aisles opened, `1 - exp(-all lines)`, which the\nchance of being alone does not: in a busy aisle nobody is alone and yet somebody walks it.",
+      "is_async": false,
+      "kind": "function",
+      "signature": "(other_lines: float) -> float"
+    },
     "Optimization/simconfig/models/pick.py::location_value": {
       "decorators": [],
       "doc": "g_b for putting `sku`'s lines at (aisle, x_b), script-conditional throughout:\n`where[sku] = aisle`, `where_x[sku] = x`; `t_new` the task-opening cost at that bin.",
@@ -16266,7 +16656,7 @@
     },
     "Optimization/simconfig/models/pick.py::pack_picking": {
       "decorators": [],
-      "doc": "The picking a pack causes from the bin at `(x, y)` inches until it is empty.\n\nEvery unit put in a bin is picked from it, by lines of `line` units on average that may begin in\nthe bin before or run on into the next.  So the pack is visited `1 + (units - 1) / line` times:\nonce for its first unit, and again wherever a later unit starts a new line.  Each visit is a\n`tasks.PICK`.  With chance `alone` nothing else opens the aisle that day and the visit pays for\nthe whole of it: a one-way aisle end to end with the platform up and down, a two-way one out to\nthe bin.  Otherwise it adds only `reach` inches past the farthest other stop (0 on a one-way\naisle) and `climb` inches of height; `climb` defaults to the full height, which\nusually errs high.\nCart swaps are not included: they follow volume, not the bin.",
+      "doc": "The picking a pack causes from the bin at `(x, y)` inches until it is empty.\n\nEvery unit put in a bin is picked from it, by lines of `line` units on average that may begin in\nthe bin before or run on into the next.  So the pack is visited `1 + (units - 1) / line` times:\nonce for its first unit, and again wherever a later unit starts a new line.  Each visit is a\n`tasks.PICK`.  With chance `alone` nothing else opens the aisle that day and the visit pays for\nthe whole of it: a one-way aisle end to end with the platform up and down, a two-way one out to\nthe bin.  Otherwise it adds only `reach` inches past the farthest other stop (0 on a one-way\naisle) and `climb` inches of height; `climb` defaults to the full height, which\nusually errs high.\nGiven `fair_share` instead of a chance, `alone` is the part of the opening the visit pays.\nCart swaps are not included: they follow volume, not the bin.",
       "is_async": false,
       "kind": "function",
       "signature": "(values: Values, *, x: float, y: float, units: float, line: float, weight: float, volume: float, alone: float, reach: float=0.0, climb: float | None=None) -> PackPicking"
@@ -16326,17 +16716,10 @@
     },
     "Optimization/simconfig/models/put.py::cart_trip": {
       "decorators": [],
-      "doc": "What one cart costs, its stops worked in the order given.\n\nA stop behind the putter in a one-way aisle means coming round: the aisle is walked out and\nentered again.  Refused: a load larger than the cart, and a stop past the end of the aisle.",
+      "doc": "What one cart costs (`trip_events`, added up).",
       "is_async": false,
       "kind": "function",
       "signature": "(stops: Iterable[Stop], values: Values) -> Trip"
-    },
-    "Optimization/simconfig/models/put.py::cart_trip.way_out": {
-      "decorators": [],
-      "doc": null,
-      "is_async": false,
-      "kind": "function",
-      "signature": "() -> float"
     },
     "Optimization/simconfig/models/put.py::stops_of": {
       "decorators": [],
@@ -16344,6 +16727,20 @@
       "is_async": false,
       "kind": "function",
       "signature": "(puts: Iterable) -> list"
+    },
+    "Optimization/simconfig/models/put.py::trip_events": {
+      "decorators": [],
+      "doc": "One cart as `(task, event)` pairs, its stops worked in the order given: what\n`tasks.Hours.charge` takes.\n\nA stop behind the putter in a one-way aisle means coming round: the aisle is walked out and\nentered again.  Refused: a load larger than the cart, and a stop past the end of the aisle.",
+      "is_async": false,
+      "kind": "function",
+      "signature": "(stops: Iterable[Stop], values: Values) -> list"
+    },
+    "Optimization/simconfig/models/put.py::trip_events.way_out": {
+      "decorators": [],
+      "doc": null,
+      "is_async": false,
+      "kind": "function",
+      "signature": "() -> None"
     },
     "Optimization/simconfig/models/reorders.py": {
       "decorators": [],
@@ -16734,7 +17131,7 @@
     },
     "Optimization/simconfig/tasks.py": {
       "decorators": [],
-      "doc": "tasks.py -- every warehouse task, composed from a few shared actions.\n\nAn ACTION is one thing a worker does, with one equation for its seconds.  A TASK says which actions\nit takes and how many times.  Nothing else states a time, so changing how long a walk takes changes it\nin every task that walks:\n\n    pick a line      walk + lift + M (stop + q label + q hands)\n    put a pack       the same, with a shorter stop and label, and the stop slowed by digging\n    put a pallet     walk + lift + one equipment move\n    way out          walk + lift, once per one-way aisle\n    pack an item     its own time, longer for awkward goods\n    swap a cart      walk + lift + drop + collect\n    unload           NOT MODELLED: asking for its time is refused, so it can never read as 0\n\n`M` is the height factor at the bin.  Actions and tasks are written in the equation text of\n`equation_text.py`; `Task.model` composes them into one of the kernel's `Model`s.\n\nVALUES are one channel's numbers.  Each `Input` carries its unit and where it came from.  Nothing is\nfilled in quietly: a missing input, an unknown one, and a time that is negative or not finite are all\nrefused.  `channel_values` takes the numbers from the channel's `PickConfig`, so a pick time is not\ntyped twice; the values only this module needs are declared once in `SHARED`.\n\nTRACE.  `Values.record` is one charge as plain data: the equations, every input with its source, the\nevent, and the seconds by action.  `replay` recomputes it from that data alone.\n\n`Hours` is the one place labour is added up: seconds a time, times how often, by department.  Worker\ncounts do not appear in it.\n\nNOT YET WIRED: the simulator still charges from its own cost functions.  The tests hold the pick and\nthe put-away here equal to those.  The times are DESIGNED, not measured, except where marked assumed.",
+      "doc": "tasks.py -- every warehouse task, composed from a few shared actions.\n\nAn ACTION is one thing a worker does, with one equation for its seconds.  A TASK says which actions\nit takes and how many times.  Nothing else states a time, so changing how long a walk takes changes it\nin every task that walks:\n\n    pick a line      walk + lift + M (stop + q label + q hands)\n    put a pack       the same, with a shorter stop and label, and digging for a buried item\n    put a pallet     walk + lift + one equipment move\n    way out          walk + lift, once per one-way aisle\n    pack an item     its own time, longer for awkward goods\n    swap a cart      walk + lift + drop + collect\n    unload           NOT MODELLED: asking for its time is refused, so it can never read as 0\n\n`M` is the height factor at the bin.  Actions and tasks are written in the equation text of\n`equation_text.py`; `Task.model` composes them into one of the kernel's `Model`s.\n\nVALUES are one channel's numbers.  Each `Input` carries its unit and where it came from.  Nothing is\nfilled in quietly: a missing input, an unknown one, and a time that is negative or not finite are all\nrefused.  `channel_values` takes the numbers from the channel's `PickConfig`, so a pick time is not\ntyped twice; the values only this module needs are declared once in `SHARED`.\n\nTRACE.  `Values.record` is one charge as plain data: the equations, every input with its source, the\nevent, and the seconds by action.  `replay` recomputes it from that data alone.\n\n`Hours` is the one place labour is added up: seconds a time, times how often, by department.  Worker\ncounts do not appear in it.\n\nNOT YET WIRED: the simulator still charges from its own cost functions.  The tests hold the pick and\nthe put-away here equal to those.  The times are DESIGNED, not measured, except where marked assumed.",
       "kind": "module",
       "signature": null
     },
@@ -16799,7 +17196,7 @@
       "doc": null,
       "kind": "const",
       "signature": null,
-      "value_preview": "Task('put', 'One pack put away off a cart.', (Part('walk'), Part('lift'), Part('stop', 'put_stop * (1 + dug)', height=True), Part('label', 'put_label * q', height=True), Part('hands', 'q', height=T..."
+      "value_preview": "Task('put', 'One pack put away off a cart.', (Part('walk'), Part('lift'), Part('stop', 'put_stop', height=True), Part('digging', 'put_stop * dug', height=True), Part('label', 'put_label * q', heigh..."
     },
     "Optimization/simconfig/tasks.py::PUT_PALLET": {
       "decorators": [],
@@ -29989,7 +30386,7 @@
     },
     "Warehouse/placement/least_labour.py": {
       "decorators": [],
-      "doc": "least_labour.py -- put a load where the putter's and the picker's seconds add up to the least.\n\n`rank_minlabor` looks for the least PICKING work and never sees the putter.  This rule adds the\nputter's trip, and is measured against the naive put it starts from:\n\n    seconds of a plan  =  the trip that puts the whole load away  +  the picking each pack will cause\n\nA PALLET is alone, so every free bin is tried and the choice is the least there is.\n\nA CART is chosen as a whole, because packs in one aisle share the walk.  The naive plan is the\nstart; then the single best change is made, again and again, until none helps:\n\n    a pack     to another bin, in an aisle already on the trip or one of its best few others\n    two packs  exchange bins\n    an aisle   everything going to one aisle sent to another instead\n\nA change counts only when the whole plan, trip and picking, is recalculated and comes out lower.  So a\ncart plan is never worse than the naive one on these estimates, but it is A RULE, NOT THE BEST\nPOSSIBLE: it looks only so far (`LOOK`), and misses a better plan that needs two changes at once.\n\nA larger bin is used only by a pack that the naive put would also have had to give one, because every\nsmaller size ran out.\n\nWhat it does not weigh: goods still to come that will want the same bin.",
+      "doc": "least_labour.py -- put a load where the putter's and the picker's seconds add up to the least.\n\n`rank_minlabor` looks for the least PICKING work and never sees the putter.  This rule adds the\nputter's trip, and is measured against the naive put it starts from:\n\n    seconds of a plan  =  the trip that puts the whole load away  +  the picking each pack will cause\n\nA PALLET is alone, so every free bin is tried and the choice is the least there is.\n\nA CART is chosen as a whole, because packs in one aisle share the walk.  The naive plan is the\nstart; then changes are tried, the most helpful first, over and over until none helps:\n\n    a pack     to another bin, in an aisle already on the trip or one of its best few others\n    two packs  exchange bins\n    an aisle   everything going to one aisle sent to another instead\n\nA change is kept only when the whole plan, trip and picking, is recalculated and comes out lower.  So a\ncart plan is never worse than the naive one on these estimates, but it is A RULE, NOT THE BEST\nPOSSIBLE: it looks only so far (`LOOK`), and misses a better plan that needs two changes at once.\n\nA larger bin is used only by a pack that the naive put would also have had to give one, because every\nsmaller size ran out.\n\nWhat it does not weigh: goods still to come that will want the same bin.",
       "kind": "module",
       "signature": null
     },
@@ -30013,33 +30410,124 @@
       "signature": null,
       "value_preview": "1e-06"
     },
+    "Warehouse/placement/least_labour.py::_Cost": {
+      "decorators": [],
+      "doc": "What a whole plan costs, stop by stop, each step priced once and remembered.",
+      "kind": "class",
+      "signature": ""
+    },
+    "Warehouse/placement/least_labour.py::_Cost.__call__": {
+      "decorators": [],
+      "doc": null,
+      "is_async": false,
+      "kind": "function",
+      "signature": "(self, where: dict) -> float"
+    },
+    "Warehouse/placement/least_labour.py::_Cost.__init__": {
+      "decorators": [],
+      "doc": null,
+      "is_async": false,
+      "kind": "function",
+      "signature": "(self, load, reach: Reach, pick, trip, digging)"
+    },
+    "Warehouse/placement/least_labour.py::_Cost._end": {
+      "decorators": [],
+      "doc": "Leaving the aisle after this stop: all of a one-stop trip that `reach` does not see.",
+      "is_async": false,
+      "kind": "function",
+      "signature": "(self, u, b) -> float"
+    },
+    "Warehouse/placement/least_labour.py::_Cost._leg": {
+      "decorators": [],
+      "doc": "`(seconds from the stop before to this one and its picking, digging per cubic inch)`;\n`before` None is the aisle mouth.",
+      "is_async": false,
+      "kind": "function",
+      "signature": "(self, u, b, before) -> tuple"
+    },
+    "Warehouse/placement/least_labour.py::_Ranked": {
+      "decorators": [],
+      "doc": "One pack's bins in one aisle, cheapest first, priced only as far as they are asked for.\n\nOn one level a farther bin never costs less, so each level is a sorted list already and the next\ncheapest bin is the front of one of them.",
+      "kind": "class",
+      "signature": ""
+    },
+    "Warehouse/placement/least_labour.py::_Ranked.__init__": {
+      "decorators": [],
+      "doc": null,
+      "is_async": false,
+      "kind": "function",
+      "signature": "(self, bins, price: Callable[[Any], float])"
+    },
+    "Warehouse/placement/least_labour.py::_Ranked.__iter__": {
+      "decorators": [],
+      "doc": "`(seconds, location, bin)`, cheapest first.",
+      "is_async": false,
+      "kind": "function",
+      "signature": "(self)"
+    },
+    "Warehouse/placement/least_labour.py::_Ranked._push": {
+      "decorators": [],
+      "doc": null,
+      "is_async": false,
+      "kind": "function",
+      "signature": "(self, level: list) -> None"
+    },
+    "Warehouse/placement/least_labour.py::_Ranked.least": {
+      "decorators": [
+        "property"
+      ],
+      "doc": null,
+      "is_async": false,
+      "kind": "function",
+      "signature": "(self) -> float"
+    },
     "Warehouse/placement/least_labour.py::_improve": {
       "decorators": [],
       "doc": null,
       "is_async": false,
       "kind": "function",
-      "signature": "(best: list, cost: float, load: Sequence, offered: dict, reach: Reach, pick, total, look: int) -> tuple"
+      "signature": "(where: dict, load: Sequence, offered: dict, price: Callable[[Any, Any], float], cost_of: _Cost, look: int) -> dict"
     },
-    "Warehouse/placement/least_labour.py::_improve.exchanges": {
+    "Warehouse/placement/least_labour.py::_improve.exchange": {
       "decorators": [],
       "doc": null,
       "is_async": false,
       "kind": "function",
-      "signature": "()"
+      "signature": "(u, v)"
+    },
+    "Warehouse/placement/least_labour.py::_improve.exchange.change": {
+      "decorators": [],
+      "doc": null,
+      "is_async": false,
+      "kind": "function",
+      "signature": "(now)"
     },
     "Warehouse/placement/least_labour.py::_improve.move": {
       "decorators": [],
-      "doc": "`where` with `group` moved to its best open bins in `aisle`, or None if they do not fit.",
+      "doc": null,
+      "is_async": false,
+      "kind": "function",
+      "signature": "(u, bin_)"
+    },
+    "Warehouse/placement/least_labour.py::_improve.move.change": {
+      "decorators": [],
+      "doc": null,
+      "is_async": false,
+      "kind": "function",
+      "signature": "(now)"
+    },
+    "Warehouse/placement/least_labour.py::_improve.send": {
+      "decorators": [],
+      "doc": "Everything in `group` to its best open bins in `aisle`, if they fit.",
       "is_async": false,
       "kind": "function",
       "signature": "(group, aisle)"
     },
-    "Warehouse/placement/least_labour.py::_improve.moves": {
+    "Warehouse/placement/least_labour.py::_improve.send.change": {
       "decorators": [],
-      "doc": "`where` with one pack moved to each of its best few open bins in `aisle`.",
+      "doc": null,
       "is_async": false,
       "kind": "function",
-      "signature": "(u, aisle)"
+      "signature": "(now)"
     },
     "Warehouse/placement/least_labour.py::_improve.targets": {
       "decorators": [],
@@ -30047,6 +30535,13 @@
       "is_async": false,
       "kind": "function",
       "signature": "(group, trip_aisles)"
+    },
+    "Warehouse/placement/least_labour.py::_improve.tried": {
+      "decorators": [],
+      "doc": null,
+      "is_async": false,
+      "kind": "function",
+      "signature": "(change)"
     },
     "Warehouse/placement/least_labour.py::_sequence": {
       "decorators": [],
@@ -30057,10 +30552,10 @@
     },
     "Warehouse/placement/least_labour.py::least_labour": {
       "decorators": [],
-      "doc": "The plan for one load, its bins held.\n\n`free`, `hold` and `reach` are the naive put's.  `picking(unit, bin)` is the picker's seconds a\npack will cause from a bin until it is empty; `trip(puts)` the putter's seconds for a sequence.",
+      "doc": "The plan for one load, its bins held.\n\n`free`, `hold` and `reach` are the naive put's.  `picking(unit, bin)` is the picker's seconds a\npack will cause from a bin until it is empty; on one level it may only grow with the distance; `trip(puts)` the putter's seconds for a sequence, which\nmust be `reach` from stop to stop and a way out of each aisle, plus, for the packs marked\n`needed`, `digging(unit, bin)` seconds for each cubic inch of other goods then on the cart.",
       "is_async": false,
       "kind": "function",
-      "signature": "(load: Sequence, free: Free, hold: Callable[[Any, Any], None], reach: Reach, picking: Callable[[Any, Any], float], trip: Callable[[Sequence], float], *, one_way: bool=False, look: int=LOOK) -> Plan"
+      "signature": "(load: Sequence, free: Free, hold: Callable[[Any, Any], None], reach: Reach, picking: Callable[[Any, Any], float], trip: Callable[[Sequence], float], digging: Callable[[Any, Any], float], *, one_way: bool=False, look: int=LOOK) -> Plan"
     },
     "Warehouse/placement/least_labour.py::least_labour.pick": {
       "decorators": [],
@@ -30068,6 +30563,13 @@
       "is_async": false,
       "kind": "function",
       "signature": "(unit, bin_) -> float"
+    },
+    "Warehouse/placement/least_labour.py::least_labour.take": {
+      "decorators": [],
+      "doc": null,
+      "is_async": false,
+      "kind": "function",
+      "signature": "(_unit, bin_) -> None"
     },
     "Warehouse/placement/least_labour.py::least_labour.total": {
       "decorators": [],
@@ -30087,7 +30589,7 @@
       "doc": null,
       "kind": "const",
       "signature": null,
-      "value_preview": "Callable[[Any], Sequence[Sequence]]"
+      "value_preview": "Callable[[Any], Sequence[Mapping[int, Iterable]]]"
     },
     "Warehouse/placement/naive.py::Put": {
       "decorators": [],
@@ -30137,12 +30639,19 @@
       "kind": "function",
       "signature": "(unit, bins, x, y)"
     },
+    "Warehouse/placement/naive.py::nearest_by_level": {
+      "decorators": [],
+      "doc": "The bin nearest to `x` on each level: the only ones that can be the quickest.",
+      "is_async": false,
+      "kind": "function",
+      "signature": "(bins: Iterable, x: float) -> list"
+    },
     "Warehouse/placement/naive.py::with_room": {
       "decorators": [],
       "doc": "The smallest size that has a free bin, or nothing.",
       "is_async": false,
       "kind": "function",
-      "signature": "(sizes: Sequence[Sequence]) -> Sequence"
+      "signature": "(sizes: Sequence[Mapping]) -> Mapping"
     },
     "Warehouse/placement/policy.py": {
       "decorators": [],

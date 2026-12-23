@@ -12,9 +12,10 @@ import pytest
 from Optimization.config.channels import fulfillment_pick_config
 from Optimization.simconfig import tasks
 from Optimization.simconfig.configs.store import store
+from Optimization.simconfig.models import pick
 from Optimization.simconfig.models.load import AisleBook, Demand, Prices
 from Warehouse.picking.Pick import PickConfig
-from Warehouse.placement.least_labour import least_labour
+from Warehouse.placement.least_labour import _Cost, _sequence, least_labour
 from Warehouse.placement.naive import Put
 
 FF = tasks.channel_values(fulfillment_pick_config(), 'fulfillment', lane=2400.0)
@@ -31,11 +32,18 @@ def _unit(sku, category='fulfillment', *, size='a', weight=5.0, volume=500.0, qu
                            order=SimpleNamespace(sku=sku, weight=weight, volume=lambda: volume))
 
 
+def _by_aisle(bins):
+    out = {}
+    for b in bins:
+        out.setdefault(b.location[0], []).append(b)
+    return out
+
+
 def _plan(load, bins, prices, **kw):
     """`bins`: size -> its free bins; a unit's `size` lists the sizes that fit it, smallest first.  Returns the plan and what it held."""
     held = []
-    p = least_labour(load, lambda u: [bins[s] for s in u.size], lambda u, b: held.append((u, b)), prices.reach,
-                     prices.picking, prices.trip, one_way=bool(prices.values.lane), **kw)
+    p = least_labour(load, lambda u: [_by_aisle(bins[s]) for s in u.size], lambda u, b: held.append((u, b)), prices.reach,
+                     prices.picking, prices.trip, prices.digging, one_way=bool(prices.values.lane), **kw)
     assert [(id(u), id(b)) for u, b in held] == [(id(q.unit), id(q.bin)) for q in p.puts if q.bin]
     return p
 
@@ -71,6 +79,28 @@ def test_the_walk_past_the_farthest_other_stop():
     assert alone == pytest.approx(math.exp(-1.2))
     assert reach * (1 - alone) == pytest.approx(30 * slow + 60 * (1 - slow) * busy)
     assert book.visit('s', 1, 30.0)[1] == pytest.approx(0.0)            # nearer than either
+
+
+def test_fair_shares_add_up_to_the_aisles_opened():
+    # three items, 0.5 + 1 + 0.2 lines a day: each line's share of the opening, times the lines
+    lines = {'a': 0.5, 'b': 1.0, 'c': 0.2}
+    book = AisleBook({k: Demand(v, 1.0) for k, v in lines.items()})
+    for k, x in (('a', 10.0), ('b', 50.0), ('c', 90.0)):
+        book.add(k, 1, x)
+    rng, days = random.Random(8), 60_000
+    paid = opened = 0.0
+    for _ in range(days):
+        out = [k for k, v in lines.items() if rng.random() < v / 10]       # rare enough to be Poisson
+        opened += bool(out)
+    small_book = AisleBook({k: Demand(v / 10, 1.0) for k, v in lines.items()})
+    for k, x in (('a', 10.0), ('b', 50.0), ('c', 90.0)):
+        small_book.add(k, 1, x)
+        paid += lines[k] / 10 * small_book.visit(k, 1, x, pick.fair_share)[0]
+    assert paid == pytest.approx(opened / days, rel=0.03)
+    # and in a busy aisle a pack still pays, where the chance of being alone is next to nothing
+    book.demand['b'] = Demand(20.0, 1.0)
+    book._others.clear()
+    assert book.visit('a', 1, 10.0)[0] < 1e-6 < 0.04 < book.visit('a', 1, 10.0, pick.fair_share)[0]
 
 
 def test_an_item_kept_in_two_places_counts_once_at_the_farther_one():
@@ -150,6 +180,21 @@ def test_a_second_aisle_is_walked_only_when_the_picking_saved_covers_it():
         bins = {'a': [_bin(1, 1, 1)], 'b': [_bin(1, 2, 1), _bin(2, 1, 1)]}
         p = _plan(load, bins, Prices(FF, book))
         assert {q.bin.location[0] for q in p.puts} == aisles
+
+
+def test_the_step_by_step_cost_is_the_cost_of_the_whole_trip():
+    """The search prices a plan from remembered steps; `trip` prices it from the start."""
+    rng = random.Random(12)
+    for values, category in ((FF, 'fulfillment'), (STORE, 'singleton')):
+        prices = Prices(values, AisleBook({i: Demand(0.3, 2.0) for i in range(12)}))
+        for _ in range(60):
+            load = [_unit(i, category, quantity=rng.randint(1, 5), weight=rng.uniform(1, 30)) for i in range(12)]
+            spots = rng.sample([(a, b, lv) for a in range(1, 4) for b in range(1, 140) for lv in range(1, 6)], 11)
+            where = {id(u): _bin(*at, (16, 12 if values.lane else 48)) for u, at in zip(load, spots)}
+            puts = _sequence(where, load)                       # the last pack has no bin
+            whole = prices.trip(puts) + sum(prices.picking(p.unit, p.bin) for p in puts)
+            assert _Cost(load, prices.reach, prices.picking, prices.trip, prices.digging)(
+                where) == pytest.approx(whole, rel=1e-9)
 
 
 def _every_plan(load, bins, prices):

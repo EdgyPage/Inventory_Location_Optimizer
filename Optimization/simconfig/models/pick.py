@@ -162,10 +162,19 @@ def location_value(sku, aisle, x_b: float, h_b: float, days, where: dict, where_
 
 # ── what one pack will cost to pick ──────────────────────────────────────────────────────────
 
+def fair_share(other_lines: float) -> float:
+    """The part of an aisle's opening that one line pays when all the lines in it that day split it
+    evenly: the mean of 1 / (1 + N) for N other lines, Poisson with this average.
+
+    Added over every line it comes to exactly the aisles opened, `1 - exp(-all lines)`, which the
+    chance of being alone does not: in a busy aisle nobody is alone and yet somebody walks it."""
+    return -math.expm1(-other_lines) / other_lines if other_lines > 1e-12 else 1.0
+
+
 class PackPicking(NamedTuple):
     seconds: float          # over the pack's whole time in the bin
     visits: float           # times a picker comes to it
-    aisles: float           # aisles opened for nothing else
+    aisles: float           # aisle openings it is charged with
 
 
 def alone_chance(other_lines: float) -> float:
@@ -187,6 +196,7 @@ def pack_picking(values: Values, *, x: float, y: float, units: float, line: floa
     the bin.  Otherwise it adds only `reach` inches past the farthest other stop (0 on a one-way
     aisle) and `climb` inches of height; `climb` defaults to the full height, which
     usually errs high.
+    Given `fair_share` instead of a chance, `alone` is the part of the opening the visit pays.
     Cart swaps are not included: they follow volume, not the bin.
     """
     if not 0.0 <= alone <= 1.0:

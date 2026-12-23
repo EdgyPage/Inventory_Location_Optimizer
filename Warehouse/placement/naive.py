@@ -24,7 +24,7 @@ backwards: a bin behind the putter means coming round again.
 """
 from __future__ import annotations
 
-from typing import Any, Callable, NamedTuple, Sequence
+from typing import Any, Callable, Iterable, Mapping, NamedTuple, Sequence
 
 WAYS = ('aisle', 'top')
 
@@ -37,15 +37,27 @@ class Put(NamedTuple):
 
 #: `reach(unit, bin, x, y)` -> the putter's seconds to go from `(x, y)` inches in the bin's aisle and
 #: put the unit there.  Supplied by the caller, because this package may not import the task times.
+#: On one level it may only grow with the distance walked.
 Reach = Callable[[Any, Any, float, float], float]
 
-#: `free(unit)` -> its free bins, one list for each size that fits, smallest size first.
-Free = Callable[[Any], Sequence[Sequence]]
+#: `free(unit)` -> its free bins as `{aisle: bins}`, one for each size that fits, smallest size first.
+#: An aisle with no free bin is left out.
+Free = Callable[[Any], Sequence[Mapping[int, Iterable]]]
 
 
-def with_room(sizes: Sequence[Sequence]) -> Sequence:
+def with_room(sizes: Sequence[Mapping]) -> Mapping:
     """The smallest size that has a free bin, or nothing."""
-    return next((bins for bins in sizes if bins), ())
+    return next((aisles for aisles in sizes if aisles), {})
+
+
+def nearest_by_level(bins: Iterable, x: float) -> list:
+    """The bin nearest to `x` on each level: the only ones that can be the quickest."""
+    best: dict = {}
+    for b in bins:
+        at, level = abs(b.x_phys - x), b.location[2]
+        if level not in best or (at, b.location) < best[level][:2]:
+            best[level] = at, b.location, b
+    return [b for _at, _location, b in best.values()]
 
 
 def naive_put(load: Sequence, free: Free, hold: Callable[[Any, Any], None],
@@ -61,16 +73,16 @@ def naive_put(load: Sequence, free: Free, hold: Callable[[Any, Any], None],
     aisle, x, y = None, 0.0, 0.0
 
     def quickest(unit, bins, x, y):
-        return min(bins, key=lambda b: (reach(unit, b, x, y), b.location), default=None)
+        return min(nearest_by_level(bins, x), key=lambda b: (reach(unit, b, x, y), b.location),
+                   default=None)
 
     def here(unit):
-        return quickest(unit, [b for b in with_room(free(unit)) if b.location[0] == aisle
-                               and (not one_way or b.x_phys >= x)], x, y)
+        return quickest(unit, (b for b in with_room(free(unit)).get(aisle, ())
+                               if not one_way or b.x_phys >= x), x, y)
 
     def next_aisle(unit):
-        bins = with_room(free(unit))
-        nearest = min((b.location[0] for b in bins), default=None)
-        return quickest(unit, [b for b in bins if b.location[0] == nearest], 0.0, 0.0)
+        aisles = with_room(free(unit))
+        return quickest(unit, aisles[min(aisles)], 0.0, 0.0) if aisles else None
 
     while cart:
         at, bin_ = 0, None

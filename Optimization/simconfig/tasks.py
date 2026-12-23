@@ -5,7 +5,7 @@ it takes and how many times.  Nothing else states a time, so changing how long a
 in every task that walks:
 
     pick a line      walk + lift + M (stop + q label + q hands)
-    put a pack       the same, with a shorter stop and label, and the stop slowed by digging
+    put a pack       the same, with a shorter stop and label, and digging for a buried item
     put a pallet     walk + lift + one equipment move
     way out          walk + lift, once per one-way aisle
     pack an item     its own time, longer for awkward goods
@@ -57,6 +57,7 @@ ACTIONS: dict = {
     'walk':      'walked / (12 * vx)',
     'lift':      'lifted / (12 * vy)',
     'stop':      'stop_s',
+    'digging':   'stop_s',            # searching the cart, measured in stops
     'label':     'label_s',
     'hands':     None,
     'equipment': 'load_s + load_s_per_ft * y / 12',
@@ -116,8 +117,8 @@ PICK = Task('pick', 'One order line picked at one bin.', (
     Part('hands', 'q', height=True)))
 
 PUT = Task('put', 'One pack put away off a cart.', (
-    Part('walk'), Part('lift'), Part('stop', 'put_stop * (1 + dug)', height=True),
-    Part('label', 'put_label * q', height=True), Part('hands', 'q', height=True)),
+    Part('walk'), Part('lift'), Part('stop', 'put_stop', height=True),
+    Part('digging', 'put_stop * dug', height=True), Part('label', 'put_label * q', height=True), Part('hands', 'q', height=True)),
     where='dug = cases(dig * others / cart if needed > 0, else 0)'
           '   # others: cu in of other goods still on the cart')
 

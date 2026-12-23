@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>trip_events · ILO code map</title>
+<link rel="stylesheet" href="../assets/arch.css">
+</head><body>
+<header class="topbar">
+  <a class="title" href="../index.html">ILO code map</a>
+  <nav><a href="../explorer.html">Explorer</a> · <a href="../layers.html">Layers</a> · <a href="../catalog.html">Files</a> · <a href="../inefficiency.html">Inefficiency</a></nav>
+</header>
+<main>
+<article class="node" id="nOptimization_simconfig_models_put_py__trip_events" data-id="Optimization/simconfig/models/put.py::trip_events">
+<nav class="crumbs"><a href="../layers.html">optimization</a> <span class="sep">›</span> <a href="../files/nOptimization_simconfig_models_put_py.html"><code>Optimization/simconfig/models/put.py</code></a> <span class="sep">›</span> <span class="here"><code>trip_events</code></span></nav>
+<h1><span class="kind kind-function">function</span> <code>trip_events</code></h1>
+<p class="meta">layer <span class="chip">optimization</span> · file <a href="../files/nOptimization_simconfig_models_put_py.html"><code>Optimization/simconfig/models/put.py</code></a></p>
+
+<pre class="sig"><code>def trip_events(stops: Iterable[Stop], values: Values) -&gt; list</code></pre>
+<section class="doc">One cart as `(task, event)` pairs, its stops worked in the order given: what
+`tasks.Hours.charge` takes.
+
+A stop behind the putter in a one-way aisle means coming round: the aisle is walked out and
+entered again.  Refused: a load larger than the cart, and a stop past the end of the aisle.</section>
+<section class="rel"><h2>Callees <span class="count">(0)</span></h2></section><section class="rel"><h2>Callers <span class="count">(2)</span></h2><ul><li><a href="nOptimization_operation_day_py__Site__put_away.html"><code>_put_away</code></a> <span class="dim">Optimization/operation/day.py</span></li><li><a href="nOptimization_simconfig_models_put_py__cart_trip.html"><code>cart_trip</code></a> <span class="dim">Optimization/simconfig/models/put.py</span></li></ul></section>
+<p class="actions"><a class="btn" href="../explorer.html?focus=nOptimization_simconfig_models_put_py__trip_events">Open in explorer ▸</a><a class="btn" rel="external" href="https://github.com/EdgyPage/Inventory_Location_Optimizer/blob/main/Optimization/simconfig/models/put.py#:~:text=def%20trip_events">Source ↗</a></p>
+</article>
+</main>
+</body></html>

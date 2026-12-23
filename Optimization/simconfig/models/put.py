@@ -50,8 +50,9 @@ def stops_of(puts: Iterable) -> list:
     return out
 
 
-def cart_trip(stops: Iterable[Stop], values: Values) -> Trip:
-    """What one cart costs, its stops worked in the order given.
+def trip_events(stops: Iterable[Stop], values: Values) -> list:
+    """One cart as `(task, event)` pairs, its stops worked in the order given: what
+    `tasks.Hours.charge` takes.
 
     A stop behind the putter in a one-way aisle means coming round: the aisle is walked out and
     entered again.  Refused: a load larger than the cart, and a stop past the end of the aisle.
@@ -60,24 +61,36 @@ def cart_trip(stops: Iterable[Stop], values: Values) -> Trip:
     left = sum(s.volume * s.units for s in stops)
     if left > values['cart'] * (1 + 1e-9):
         raise ValueError(f'{left:g} cu in does not fit a cart of {values["cart"]:g}')
-    seconds = travel = digging = 0.0
-    aisles, here, x, y = 0, None, 0.0, 0.0
+    events: list = []
+    here, x, y = None, 0.0, 0.0
 
-    def way_out() -> float:
-        return values.seconds(WAY_OUT, walked=lane - x, lifted=y) if lane and aisles else 0.0
+    def way_out() -> None:
+        if lane and here is not None:
+            events.append((WAY_OUT, dict(walked=lane - x, lifted=y)))
 
     for s in stops:
         if s.aisle != here or (lane and s.x < x):       # a new aisle, or round again in this one
-            out = way_out()
-            seconds, travel = seconds + out, travel + out
-            aisles, here, x, y = aisles + 1, s.aisle, 0.0, 0.0
+            way_out()
+            here, x, y = s.aisle, 0.0, 0.0
         if lane and s.x > lane:
             raise ValueError(f'aisle {s.aisle} is {lane:g} in long; there is no bin at {s.x:g}')
         left = max(0.0, left - s.volume * s.units)
-        r = values.result(PUT, walked=abs(s.x - x), lifted=abs(s.y - y), y=s.y, w=s.weight,
-                          vol=s.volume, q=s.units, others=left, needed=int(s.needed))
-        seconds, travel = seconds + r['seconds'], travel + r['walk'] + r['lift']
-        digging += r['stop'] * r['dug'] / (1 + r['dug'])
+        events.append((PUT, dict(walked=abs(s.x - x), lifted=abs(s.y - y), y=s.y, w=s.weight,
+                                 vol=s.volume, q=s.units, others=left, needed=int(s.needed))))
         x, y = s.x, s.y
-    out = way_out()
-    return Trip(seconds + out, travel + out, digging, aisles)
+    way_out()
+    return events
+
+
+def cart_trip(stops: Iterable[Stop], values: Values) -> Trip:
+    """What one cart costs (`trip_events`, added up)."""
+    stops = list(stops)
+    seconds = travel = digging = 0.0
+    for task, event in trip_events(stops, values):
+        r = values.result(task, **event)
+        seconds, travel = seconds + r['seconds'], travel + r['walk'] + r['lift']
+        if task is PUT:
+            digging += r['digging']
+    aisles = sum(1 for a, b in zip([None, *stops], stops)
+                 if a is None or a.aisle != b.aisle or (values.lane and b.x < a.x))
+    return Trip(seconds, travel, digging, aisles)

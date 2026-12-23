@@ -75,3 +75,36 @@ worker counts out of the hours while letting them set when work finishes. Which 
 **Carry-over, 2026-12-23:** put-away not finished today carries into tomorrow; goods shelved today are picked from
 tomorrow's round; picking has no cutoff. The slice declares the number of putters and the length of their day. Still
 to settle in the build: whether packing can fall behind the same way. Until then it finishes the day it starts.
+
+## Progress
+
+**2026-12-23: the first working path runs,** `Optimization/operation/`. A small site day by day: trailers, unloading (last in,
+first out, pallets a day), packing, bins chosen for each full cart or pallet, put-away that can carry over, picking,
+reorders that count debts. It uses the engine's catalogue, order sampler, packer, trailers and bins, and charges every
+second from the task module. Every unit is accounted for every day. An independent reviewer recounted the hours from
+raw events and matched them.
+
+**First comparison** (300 items a channel, 120 days with the last 40 counted, every function starting from the same
+naive layout):
+
+| orders | naive put | lowest total | saving |
+|---|---|---|---|
+| history 1 | 4.73 h/day | 4.66 h/day | 1.45% |
+| history 2 | 5.08 h/day | 5.02 h/day | 1.23% |
+
+- **Missed units are identical.** The saving is about 5% of fulfillment put-away and 2% of store picking.
+- **An earlier figure of 2 to 3% was wrong as a claim about put-away.** Each function had filled the building its own
+  way first, for free, and most of the gain came from that.
+- **It says nothing about grouping.** This building has one to three aisles for each bin size and nearly all are opened
+  every day, so there is no aisle to leave closed. Pricing an aisle by the pack that would be alone in it, or by an even
+  share for every line, gave the same hours here.
+- **It is a roomy building** (43 to 51% of fulfillment bins free, over 60% in the store), because aisles come whole.
+  Asking for a tighter one changed only one aisle, and not the hours.
+- **About a third of store picks still came from the opening stock,** so the store part may still grow.
+
+**Not in it yet:** items both channels sell, a packer who can fall behind, and the check of formulas against the run
+that this ticket asks for.
+
+**2026-12-23: no more comparisons until the architecture can run them.** User: "why are we testing this now if the entire
+point of the work in the future is to build the architeture to test exactly that?" The comparison above stays as proof
+that the path runs, not as a finding. Whether grouping pays is an experiment for step 3 of the map.

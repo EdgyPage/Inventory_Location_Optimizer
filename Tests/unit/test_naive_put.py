@@ -20,6 +20,13 @@ FF = tasks.channel_values(fulfillment_pick_config(), 'fulfillment', lane=2400.0)
 STORE = tasks.channel_values(PickConfig(**{k: v for k, v in store().items() if k != 'name'}), 'store')
 
 
+def by_aisle(bins):
+    out = {}
+    for b in bins:
+        out.setdefault(b.location[0], []).append(b)
+    return out
+
+
 class Bins:
     """Free bins by size, each given as `(aisle, bay, level)`."""
 
@@ -29,7 +36,7 @@ class Bins:
                          for loc in locs] for s, locs in sizes.items()}
 
     def __call__(self, unit):
-        return [self.free[unit.size]]
+        return [by_aisle(self.free[unit.size])]
 
     def hold(self, unit, bin_):
         self.free[unit.size].remove(bin_)
@@ -108,7 +115,7 @@ def test_a_bin_ahead_is_used_before_a_nearer_one_behind_only_when_the_aisle_is_o
 
 def test_a_larger_bin_is_used_only_when_the_smaller_ones_are_full():
     bins = Bins(small=[(1, 1, 1)], large=[(1, 2, 1), (2, 1, 1)])
-    puts = naive_put([_unit(i, 'small') for i in range(3)], lambda u: [bins.free['small'], bins.free['large']],
+    puts = naive_put([_unit(i, 'small') for i in range(3)], lambda u: [by_aisle(bins.free['small']), by_aisle(bins.free['large'])],
                      lambda u, b: [f.remove(b) for f in bins.free.values() if b in f],
                      Prices(FF, AisleBook({})).reach, one_way=True)
     assert [p.bin.location for p in puts] == [(1, 1, 1), (1, 2, 1), (2, 1, 1)]

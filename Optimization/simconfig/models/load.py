@@ -1,10 +1,11 @@
 """load.py -- what the assignment functions need to price one load in seconds.
 
-`Warehouse/placement` may not import the task times, so its rules take three functions, and `Prices`
-is all three for one channel:
+`Warehouse/placement` may not import the task times, so its rules take four functions, and `Prices`
+is all four for one channel:
 
     reach     the putter's seconds from where they stand to one bin          (`tasks.PUT`, `PUT_PALLET`)
     trip      the putter's seconds for a whole load, digging and exits too   (`models.put.cart_trip`)
+    digging   the putter's seconds to find a pack, for each cubic inch of other goods on the cart
     picking   the picker's seconds a pack causes until its bin is empty      (`models.pick.pack_picking`)
 
 THE CHANCE THAT AN AISLE IS ALREADY OPEN.  A pick pays for opening an aisle only when nothing else
@@ -14,8 +15,15 @@ the other lines expected in the aisle are
 
     sum over the other items i there of  rate_i x lift(s, i)
 
-and the aisle is empty of them with chance exp(-that).  This is where goods ordered together earn a
-shared aisle: treating every line as independent (lift 1) gets the sign of that wrong
+and the aisle is empty of them with chance exp(-that).  WHO PAYS for opening an aisle is a choice:
+
+    'alone'   the pack that nothing else would have opened it for: what this one pack adds today.  In
+              a busy aisle that is nobody, so a rule sees no reason to keep goods together.
+    'share'   every line in it, evenly (`models.pick.fair_share`), which adds up to the aisles really
+              opened.
+
+Goods ordered together earn a shared aisle
+through the same sum: treating every line as independent (lift 1) gets the sign of that wrong
 (`models.pick`, S07).  On a two-way aisle the same sum over the items beyond a point gives the extra
 walk past the farthest other stop.
 
@@ -28,7 +36,7 @@ from __future__ import annotations
 
 from typing import Callable, Mapping, NamedTuple, Sequence
 
-from Optimization.simconfig.models.pick import alone_chance, pack_picking
+from Optimization.simconfig.models.pick import alone_chance, fair_share, pack_picking
 from Optimization.simconfig.models.put import cart_trip, stops_of
 from Optimization.simconfig.tasks import PUT, PUT_PALLET, Values
 
@@ -73,18 +81,19 @@ class AisleBook:
             ((x, self.demand[i].lines * self._lift(sku, i)) for i, x in far.items()), reverse=True)
         return rows
 
-    def visit(self, sku, aisle: int, x: float) -> tuple:
+    def visit(self, sku, aisle: int, x: float, pays: Callable[[float], float] = alone_chance) -> tuple:
         """`(alone, reach)` for a visit to `x`: the chance nothing else opens the aisle, and
-        otherwise the inches walked past the farthest other stop."""
+        otherwise the inches walked past the farthest other stop.  With `pays=fair_share`, the part
+        of the aisle, and of each stretch of a two-way one, that the visit pays for."""
         # The expected walk past the others is the integral over u in (0, x) of the chance that none
         # of them lies beyond u; `beyond` grows as u comes in past each item.
         walked, beyond, at = 0.0, 0.0, x
         for place, lines in self.others(sku, aisle):
             if place < at:
-                walked += (at - place) * alone_chance(beyond)
+                walked += (at - place) * pays(beyond)
                 at = place
             beyond += lines
-        alone = alone_chance(beyond)
+        alone = pays(beyond)
         walked += at * alone
         return alone, (max(0.0, walked - alone * x) / (1.0 - alone) if alone < 1.0 else 0.0)
 
@@ -92,8 +101,12 @@ class AisleBook:
 class Prices:
     """`reach`, `trip` and `picking` for one channel's loads."""
 
-    def __init__(self, values: Values, book: AisleBook):
-        self.values, self.book = values, book
+    PAYS = {'alone': alone_chance, 'share': fair_share}
+
+    def __init__(self, values: Values, book: AisleBook, opening: str = 'alone'):
+        if opening not in self.PAYS:
+            raise ValueError(f'opening must be one of {sorted(self.PAYS)}, got {opening!r}')
+        self.values, self.book, self._pays = values, book, self.PAYS[opening]
 
     @staticmethod
     def _pallet(unit) -> bool:
@@ -109,6 +122,12 @@ class Prices:
         return self.values.seconds(PUT, walked=walked, lifted=lifted, y=bin_.y_phys, w=o.weight,
                                    vol=o.volume(), q=unit.quantity, others=0.0, needed=0)
 
+    def digging(self, unit, bin_) -> float:
+        """Seconds to find `unit` for each cubic inch of other goods on the cart with it."""
+        o = unit.order
+        return self.values.result(PUT, walked=0.0, lifted=0.0, y=bin_.y_phys, w=o.weight, vol=o.volume(),
+                                  q=unit.quantity, others=1.0, needed=1)['digging']
+
     def trip(self, puts: Sequence) -> float:
         if any(self._pallet(p.unit) for p in puts):
             if len(puts) != 1:
@@ -120,7 +139,7 @@ class Prices:
 
     def picking(self, unit, bin_) -> float:
         o, aisle = unit.order, bin_.location[0]
-        alone, reach = self.book.visit(o.sku, aisle, bin_.x_phys)
+        alone, reach = self.book.visit(o.sku, aisle, bin_.x_phys, self._pays)
         return pack_picking(self.values, x=bin_.x_phys, y=bin_.y_phys, units=unit.quantity,
                             line=self.book.demand[o.sku].units, weight=o.weight, volume=o.volume(), alone=alone,
                             reach=0.0 if self.values.lane else reach).seconds

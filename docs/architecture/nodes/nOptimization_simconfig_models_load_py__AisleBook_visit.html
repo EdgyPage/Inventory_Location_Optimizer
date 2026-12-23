@@ -14,10 +14,11 @@
 <h1><span class="kind kind-function">function</span> <code>visit</code></h1>
 <p class="meta">layer <span class="chip">optimization</span> · file <a href="../files/nOptimization_simconfig_models_load_py.html"><code>Optimization/simconfig/models/load.py</code></a></p>
 <div class="badges"><span class="badge orphan">orphan</span></div>
-<pre class="sig"><code>def visit(self, sku, aisle: int, x: float) -&gt; tuple</code></pre>
+<pre class="sig"><code>def visit(self, sku, aisle: int, x: float, pays: Callable[[float], float]=alone_chance) -&gt; tuple</code></pre>
 <section class="doc">`(alone, reach)` for a visit to `x`: the chance nothing else opens the aisle, and
-otherwise the inches walked past the farthest other stop.</section>
-<section class="rel"><h2>Callees <span class="count">(2)</span></h2><ul><li><a href="nOptimization_simconfig_models_load_py__AisleBook_others.html"><code>others</code></a> <span class="dim">Optimization/simconfig/models/load.py</span></li><li><a href="nOptimization_simconfig_models_pick_py__alone_chance.html"><code>alone_chance</code></a> <span class="dim">Optimization/simconfig/models/pick.py</span></li></ul></section><section class="rel"><h2>Callers <span class="count">(0)</span></h2></section>
+otherwise the inches walked past the farthest other stop.  With `pays=fair_share`, the part
+of the aisle, and of each stretch of a two-way one, that the visit pays for.</section>
+<section class="rel"><h2>Callees <span class="count">(1)</span></h2><ul><li><a href="nOptimization_simconfig_models_load_py__AisleBook_others.html"><code>others</code></a> <span class="dim">Optimization/simconfig/models/load.py</span></li></ul></section><section class="rel"><h2>Callers <span class="count">(0)</span></h2></section>
 <p class="actions"><a class="btn" href="../explorer.html?focus=nOptimization_simconfig_models_load_py__AisleBook_visit">Open in explorer ▸</a><a class="btn" rel="external" href="https://github.com/EdgyPage/Inventory_Location_Optimizer/blob/main/Optimization/simconfig/models/load.py#:~:text=def%20visit">Source ↗</a></p>
 </article>
 </main>
