@@ -138,3 +138,21 @@ Defaults not objected to: each channel's put-away walks at its own speed; a pall
 
 **How far to trust it:** an independent small warehouse agreed within 0.2% on the total before the cart rule, and carts
 drawn trip by trip agree within 1% on walking after it. No simulator run was made. Moves ran 11% low in the first check.
+
+## Corrected 2026-12-23: the starting point was read wrongly
+
+User, 2026-12-23: "I meant that the carts are deliberately unorganized and unsorted to give the model something to
+pick. When placing non-pallet items, the putter has to dig through a cart to find the item group. this is a new
+feature and will have to be added as a cost (multiplicative cost of finding items in crowded sku cart that converges
+to 0 overhead as cart empties) so the putter just puts things wherever to save putting time. This push and pull
+between naive puts, which extends to palelts, vs optimized location binning is the essence of the project."
+
+- **The starting point is the NAIVE put:** goods go wherever is easiest, pallets included, to save putting time. It is
+  not goods scattered over random bins, as the Answer has it.
+- **So the 379, 1,235 and 2,680 h a day are not a saving waiting to be won.** They are roughly what sending cart goods
+  to scattered chosen bins would ADD to put-away over a putter who keeps a cart together. Read the "saved" row, the
+  1,033 h total and "choosing bins is where the hours are" that way round.
+- **The question is now:** does a chosen location earn back in picking what it costs in put-away?
+- **Missing cost:** digging. Finding a particular item on a crowded cart takes longer, falling to nothing as the cart
+  empties. It is not in any figure here.
+- Packing, picking and cart swaps stand for goods placed at random. Naive puts will change picking too.

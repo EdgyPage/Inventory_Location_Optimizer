@@ -151,13 +151,17 @@ Redrawn from the first destination, which was built to test that claim.
   designed, not measured, and must agree with each other; pallets move as a group, packing depends on shape and
   weight, unloading is not modelled; trailers empty last in, first out, so earlier policy comparisons need redoing.
 - [Derive the hours for every department](issues/06-derive-the-predicted-effect.md): about 1,033 hours a day at today's
-  demand, over half of it put-away; goods ride unsorted carts to blind bins on purpose, so choosing bins is the
-  largest lever, up to about 37% of all hours; [a calculator](assets/hours-calculator.html) shows every department.
+  demand if goods are scattered over random bins, about 650 if a putter keeps each cart together; the starting
+  point is the naive put, so the difference is what choosing bins costs put-away and must earn back in picking;
+  [a calculator](assets/hours-calculator.html) shows every department. Digging through a cart is still to be added.
+- [Choose the solvers](issues/20-choose-the-solvers.md): only bins get a solver, through the assignment functions, which
+  must weigh the putter's walking and digging against the picker's time; bins are chosen when a pallet or full
+  cart is packed; the move to the aisles is a cost set to 0; no function is picked until they are written as equations.
 
 ## Not yet specified
 
 - **What the store channel is for** beyond its own sales. It also stores overflow for fulfillment; whether
-  it is a second regime worth sweeping hangs on 20.
+  it is a second regime worth sweeping hangs on 24.
 - **The rebuild's order and its answer-key protocol** -- hangs on 09.
 - **Later tooling** -- shards, nightly, fingerprinted fixtures, phased builds. Hangs on 09, since
   the suite it would shard may not survive.

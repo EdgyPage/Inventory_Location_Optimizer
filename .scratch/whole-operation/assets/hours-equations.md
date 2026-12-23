@@ -12,6 +12,9 @@ about 98 h if a cartful is taken down each aisle once a day.
 
 ## 0. What holds now: put-away by unsorted cart
 
+> **Corrected 2026-12-23.** The starting point is a naive put, wherever is easiest, not random bins. Read the last row
+> of the table as what scattered bins ADD to put-away, not as a saving. Digging through the cart is missing.
+
 After the write-up below, the user set how goods are put away: a loaded cart, carrying fulfillment items and store
 singletons only, "sorted by type ie furiture, electronics, etc, but no further". Sorting by aisle is ruled out
 because it would mean "'knowing' what bins are free in certain aisles", and knowing that is what the project
