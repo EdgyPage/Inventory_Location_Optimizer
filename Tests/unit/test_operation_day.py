@@ -11,8 +11,9 @@ import pytest
 from Optimization.config.channels import fulfillment_pick_config
 from Optimization.operation import small
 from Optimization.operation.day import Channel, Site
-from Optimization.operation.handoffs import Landed, Load, Restock, Shelved
-from Optimization.operation.packing import Packing
+from Optimization.operation.clock import Crew
+from Optimization.operation.handoffs import Landed, Load, Restock, Shelved, Take, hand_over
+from Optimization.operation.packing import Goods, Packing
 from Optimization.operation.receiving import Receiving
 from Optimization.operation.shelves import Shelves
 from Optimization.simconfig import tasks
@@ -41,7 +42,7 @@ def _tote(sku, side=6):
     return Order.build(sku, FULFILLMENT, FULFILLMENT, side, side, side, 1, 0.5, 1)
 
 
-def _channel(name, orders, levels, *, rule='naive', putters=1, aisles=1, size='ff_small', values=None):
+def _channel(name, orders, levels, *, rule='naive', putters=1, pickers=1, aisles=1, size='ff_small', values=None):
     Aisle.next_aisle_id = 1
     if name == 'store':
         built = [Aisle('extra_large', 'conveyable', 'food', 'pallet', 2400, 480) for _ in range(aisles)]
@@ -52,11 +53,11 @@ def _channel(name, orders, levels, *, rule='naive', putters=1, aisles=1, size='f
         values = values or FF
     book = AisleBook({o.sku: Demand(0.5, 1.0) for o in orders})
     return Channel(name, {o.sku: o for o in orders}, levels, Shelves(built, book), Prices(values, book),
-                   small.chooser(rule), putters)
+                   small.chooser(rule), putters, pickers)
 
 
-def _site(*channels, dock=100.0, lead=1, day=DAY):
-    return Site(channels, Receiving(dock_pallets=dock, lead_days=lambda n: lead), day_seconds=day)
+def _site(*channels, dock=100.0, lead=1, day=DAY, packers=1):
+    return Site(channels, Receiving(dock_pallets=dock, lead_days=lambda n: lead), packers=packers, day_seconds=day)
 
 
 def _stocked(site):
@@ -94,10 +95,11 @@ def test_one_pallet_item_through_four_days():
 def test_small_goods_wait_for_a_full_cart():
     # A 12 in tote is 1,728 cu in and a pack by itself: 14 are 24,192 of a cart's 25,000, and the
     # fifteenth does not fit.  5 s to pack each.
-    packing, hours = Packing({1: _tote(1, 12)}, FF), tasks.Hours()
-    assert packing.pack([(1, 14)], hours) == [] and packing.units() == {1: 14}
-    load, = packing.pack([(1, 1)], hours)
-    assert len(load.units) == 14 and packing.units() == {1: 1}
+    packing, hours = Packing({1: Goods(_tote(1, 12), FF)}, 1), tasks.Hours()
+    assert packing.work([Landed(((1, 14),))], DAY, hours) == ([], 70.0) and packing.units() == {1: 14}
+    (load,), done = packing.work([Landed(((1, 1),), at=100.0)], DAY, hours)
+    assert (load.channel, len(load.units), load.at, done) == ('fulfillment', 14, 105.0, 105.0)
+    assert packing.units() == {1: 1}
     assert hours.by('dept') == pytest.approx({'packing': 15 * 5 / 3600})
 
 
@@ -122,8 +124,8 @@ def test_a_trailer_empties_last_in_first_out_within_the_dock_limit():
     site.run_day({'store': {o.sku: 1 for o in items}})              # five pallets, loaded 1 to 5
     seen, unload = [], site.receiving.unload
 
-    def watched(day):
-        landed = unload(day)
+    def watched(day, day_seconds):
+        landed = unload(day, day_seconds)
         seen.extend(sku for pallet in landed for sku, _units in pallet.lots)
         return landed
     site.receiving.unload = watched
@@ -139,20 +141,21 @@ def test_part_of_a_pallet_of_dock_time_carries_but_a_quiet_dock_does_not_save_up
     for _ in range(5):
         site.run_day({})                                             # nothing to unload
     site.run_day({'store': {i: 1 for i in range(1, 9)}})
-    # 1.5, then 0.5 + 1.5 = 2, 1.5, 0.5 + 1.5 = 2
+    # 1.5, then the half begun and 1.5 = 2, 1.5, 2
     assert [site.run_day({}).pallets_unloaded for _ in range(4)] == [1, 2, 1, 2]
 
 
 def test_put_away_not_started_today_waits_and_can_cause_a_miss():
-    # Each put takes 34.67 s or more.  In a 40 s day the putter starts two; the third waits.
+    # Each put takes 34.67 s or more, and six packers have every pallet ready within 10 s.  In a 40 s
+    # day the putter starts two; the rest wait.
     items = [_cube(i) for i in (1, 2, 3)]
     c = _channel('store', items, {i: (1, 2) for i in (1, 2, 3)})
-    site = _stocked(_site(c, day=40.0))
+    site = _stocked(_site(c, day=40.0, dock=1e6, packers=6))
     site.run_day({'store': {1: 2, 2: 2, 3: 2}})
     d = site.run_day({})
     assert d.loads_put['store'] == 2 and d.loads_left['store'] == 4
-    fast = _channel('store', [_cube(i) for i in (1, 2, 3)], {i: (1, 2) for i in (1, 2, 3)}, putters=3)
-    ample = _stocked(_site(fast, day=40.0))
+    fast = _channel('store', [_cube(i) for i in (1, 2, 3)], {i: (1, 2) for i in (1, 2, 3)}, putters=6)
+    ample = _stocked(_site(fast, day=40.0, dock=1e6, packers=6))
     ample.run_day({'store': {1: 2, 2: 2, 3: 2}})
     ample.run_day({})
     demand = {'store': {1: 2, 2: 2, 3: 2}}
@@ -170,17 +173,187 @@ def test_debts_are_paid_before_new_orders_and_missed_once():
     assert d.missed['store'] == 2 and c.stock.owed[1] == 2                # 5 there, 3 owed, 2 of the 4 new
 
 
+# ── the clock ────────────────────────────────────────────────────────────────────────────────
+
+def test_a_worker_waits_for_goods_and_goods_wait_for_a_worker():
+    crew = Crew(2, until=100.0)
+    assert crew.book(crew.start(10.0), 50.0) == 60.0                # goods ready at 10: starts then
+    assert crew.book(crew.start(0.0), 70.0) == 70.0                 # the other worker is free
+    assert crew.start(20.0) == 60.0                                 # both busy until 60
+    assert crew.book(crew.start(90.0), 40.0) == 130.0               # begun before the end, so finished
+    assert crew.start(0.0) == 70.0 and crew.start(100.0) is None
+    assert crew.finish == 130.0
+
+
+def test_departments_overlap_through_one_day():
+    # Two pallets land halfway through and at the end of a 100 s day's dock (2 a day): 50 and 100 s.
+    # Each is one 48 in cube: 5 s to pack, then 2 ft along or 6 ft (2/3 or 2 s), 2 ft up (1 s) and
+    # 33 s to set down.
+    orders = [_cube(1), _cube(2)]
+    c = _channel('store', orders, {1: (1, 2), 2: (1, 2)})
+    site = _stocked(_site(c, dock=2.0, day=100.0))
+    site.run_day({'store': {1: 1, 2: 1}})
+    d = site.run_day({})
+    # The first is packed by 55 and away by 55 + 34.67 or 36.  The second lands as the day ends, so
+    # no packer begins it: it waits, landed and unpacked, and tomorrow it is ready at 0.
+    assert d.finish_s['packing'] == 55.0
+    assert 89.6 < d.finish_s['store put-away'] < 91.1
+    assert d.pallets_unpacked == 1 and d.loads_put['store'] == 1
+    d = site.run_day({})
+    assert d.finish_s['packing'] == 5.0 and 39.6 < d.finish_s['store put-away'] < 41.1
+
+
+def test_packers_side_by_side_fill_a_cart_in_the_order_they_finish():
+    # Item 1: 10 totes from 0, done at 50.  Item 2: 5 totes landing at 10; alone the packer reaches it
+    # at 50 (done at 75), with a second packer it is done at 35 and lies underneath.
+    goods = {i: Goods(_tote(i, 12), FF) for i in (1, 2)}
+    pallets = [Landed(((1, 10),), 0.0), Landed(((2, 5),), 10.0)]
+    for packers, at, done, on_top in ((1, 75.0, 75.0, 2), (2, 50.0, 50.0, 1)):
+        (load,), finish = Packing(goods, packers).work(pallets, DAY, tasks.Hours())
+        assert (load.at, finish, load.units[0].order.sku) == (at, done, on_top)
+
+
+def test_a_handoff_can_take_time_as_well_as_work():
+    def second_day(**values):
+        c = _channel('store', [_cube(1)], {1: (1, 2)}, values=STORE.but(**values))
+        site = _stocked(_site(c, dock=1.0, day=1000.0))
+        site.run_day({'store': {1: 1}})
+        return site.run_day({})
+    # The pallet lands at 1,000 of 1,000 s with one a day: too late.  So look at the third day.
+    plain, late = (second_day(**v) for v in ({}, {'landed_delay_s': 5.0}))
+    assert plain.pallets_unpacked == late.pallets_unpacked == 1
+    c = _channel('store', [_cube(1)], {1: (1, 2)}, values=STORE.but(landed_delay_s=60.0, ready_delay_s=200.0))
+    site = _stocked(_site(c, dock=10.0, day=1000.0))
+    site.run_day({'store': {1: 1}})
+    d = site.run_day({})                                            # lands at 100
+    assert d.finish_s['packing'] == 165.0
+    assert d.finish_s['store put-away'] == pytest.approx(365.0 + 5 / 3 + 33)
+    assert 'handoffs' not in d.hours.by('dept')                     # a wait is nobody's work
+
+
+def test_worker_counts_change_when_and_never_how_much():
+    """With time enough to finish every day, any number of workers gives the same hours, picks and
+    misses; only the finish times move.  One packer, since more would fill carts in another order."""
+    cut, seen = _cut(), []
+    for putters, pickers in ((1, 1), (3, 7)):
+        r = small.run(cut, 'naive', {**SETTINGS, 'putters': putters, 'pickers': pickers, 'packers': 1,
+                                     'day_hours': 48.0})
+        assert all(not any(d['loads_left'].values()) and not d['pallets_unpacked'] for d in r['days'][:-1])
+        seen.append(r['days'])
+    for one, many in zip(*seen):
+        slow, fast = one.pop('finish_h'), many.pop('finish_h')
+        assert one == many
+        assert all(fast[k] <= slow[k] + 1e-12 for k in slow)
+        assert fast['store picking'] >= max(one['busiest_aisle_h']['store'], 0) - 1e-12
+
+
 def test_a_bad_site_is_refused():
     c = _channel('store', [_cube(1)], {1: (1, 2)})
     with pytest.raises(ValueError, match='one channel'):
         _site(c, c)
-    with pytest.raises(ValueError, match='putter'):
-        _channel('store', [_cube(1)], {1: (1, 2)}, putters=0)
+    for crew in ('putter', 'picker'):
+        with pytest.raises(ValueError, match=crew):
+            _channel('store', [_cube(1)], {1: (1, 2)}, **{f'{crew}s': 0})
+    with pytest.raises(ValueError, match='packer'):
+        _site(c, packers=0)
+    with pytest.raises(ValueError, match='whole site'):
+        _site(c, _channel('fulfillment', [_tote(2)], {2: (0, 1)}, values=FF.but(landed_s=1.0)))
+    with pytest.raises(ValueError, match='before they are sent'):
+        hand_over('ready', [Load('store', ())], STORE.but(ready_delay_s=-1.0), tasks.Hours())
     site = _stocked(_site(c, lead=0))
     with pytest.raises(ValueError, match='at least a day'):
         site.run_day({'store': {1: 1}})
     with pytest.raises(ValueError, match='not held'):
         c.shelves.put_away(object(), c.shelves.aisles[0].bins[5])
+
+
+def test_an_idle_dock_saves_nothing_and_a_pallet_half_off_is_finished():
+    def landings(rate, sent):
+        r = Receiving(dock_pallets=rate, lead_days=lambda n: 1)
+        out = []
+        for day in range(1, 7):
+            out.append([p.at for p in r.unload(day, 100.0)])
+            r.send([Restock('a', sent.get(day, 0), 48 ** 3)] if day in sent else [], day)
+        return out
+    # 0.8 a day, one pallet arriving on day 3: 80 of its 100 parts are off that day, the rest by 25 s.
+    assert landings(0.8, {2: 1}) == [[], [], [], pytest.approx([25.0]), [], []]
+    # 1.5 a day: the yard runs dry on day 2, so day 3 starts from nothing.
+    assert landings(1.5, {1: 1, 2: 2}) == [[], pytest.approx([200 / 3]), pytest.approx([200 / 3]),
+                                          pytest.approx([100 / 3]), [], []]
+    # Ten days at 1.2 with goods always there are exactly 12 pallets, whatever the rounding.
+    r = Receiving(dock_pallets=1.2, lead_days=lambda n: 1)
+    r.send([Restock('a', 20, 48 ** 3)], 0)
+    assert sum(len(r.unload(day, 100.0)) for day in range(1, 11)) == 12
+
+
+def test_a_cart_leaves_when_it_is_full_and_not_when_the_lot_is_done():
+    # 30 totes in one lot, 5 s each: the 15th does not fit the first cart, the 29th the second.
+    loads, done = Packing({1: Goods(_tote(1, 12), FF)}, 1).work([Landed(((1, 30),))], DAY, tasks.Hours())
+    assert [x.at for x in loads] == pytest.approx([75.0, 145.0]) and done == pytest.approx(150.0)
+
+
+def test_pickers_take_an_aisle_each():
+    # Three aisles of 100 s and one stop of 10.5 s each: one picker 331.5 s, two 221 s, three 110.5 s.
+    for pickers, finish in ((1, 331.5), (2, 221.0), (3, 110.5), (9, 110.5)):
+        c = _channel('fulfillment', [_tote(1)], {1: (0, 1)}, aisles=3, pickers=pickers)
+        takes = [Take(c.orders[1], a.bins[0], 1) for a in c.shelves.aisles]
+        lifts = 2 * takes[0].bin.y_phys / 48                        # up and down at 4 ft/s
+        got = c.picking.work(takes, tasks.Hours())
+        assert got.finish_s == pytest.approx(finish + lifts * round(finish / 110.5))
+        assert got.busiest_aisle_s == pytest.approx(110.5 + lifts)
+    late = [t._replace(at=1000.0) for t in takes[:1]] + takes[1:]
+    assert c.picking.work(late, tasks.Hours()).finish_s == pytest.approx(1110.5 + lifts)
+
+
+def test_what_yesterday_left_goes_first_and_is_ready_at_once():
+    # A 30 s day: the putter starts one put, of 34.67 s at bay 1 and 36 s at bay 2.
+    c = _channel('store', [_cube(i) for i in range(1, 5)], {})
+    loads = [Load('store', (viable_storage_units(c.orders[i], 1)[0],), 5.0 * i) for i in range(1, 5)]
+    c.put_away.assign(loads[:3])
+    first, n, finish = c.put_away.work(30.0, tasks.Hours())
+    assert [s.unit.order.sku for s in first] == [1] and n == 1 and first[0].at == finish == pytest.approx(5 + 104 / 3)
+    c.put_away.open_day()
+    c.put_away.assign(loads[3:])
+    second, _n, finish = c.put_away.work(30.0, tasks.Hours())
+    assert [s.unit.order.sku for s in second] == [2] and finish == pytest.approx(36.0)   # from 0, not 10
+    # Packing the same way: two left from yesterday, landed late, come before today's.
+    p = Packing({i: Goods(_cube(i), STORE) for i in (1, 2, 3)}, 1)
+    assert p.work([Landed(((1, 1),), 99.0), Landed(((2, 1),), 100.0)], 50.0, tasks.Hours()) == ([], 0.0)
+    p.open_day()
+    loads, _done = p.work([Landed(((3, 1),), 0.0)], 50.0, tasks.Hours())
+    assert [(x.units[0].order.sku, x.at) for x in loads] == [(1, 5.0), (2, 10.0), (3, 15.0)]
+
+
+def test_the_site_opens_every_department_each_morning():
+    # At 1.02 a day the pallet lands at 98.04 of 100 s and is packed at 103.04: put away tomorrow, from 0.
+    c = _channel('store', [_cube(1)], {1: (1, 2)})
+    site = _stocked(_site(c, dock=1.02, day=100.0))
+    site.run_day({'store': {1: 1}})
+    assert site.run_day({}).loads_put['store'] == 0
+    assert site.run_day({}).finish_s['store put-away'] == pytest.approx(104 / 3)
+
+
+def test_goods_that_had_no_bin_are_ready_at_once_when_they_get_one():
+    c = _channel('store', [_cube(1)], {})
+    c.put_away.no_bin = [Load('store', (viable_storage_units(c.orders[1], 1)[0],), 5_000.0)]
+    c.put_away.open_day()
+    assert c.put_away.no_bin == [] and c.put_away.work(DAY, tasks.Hours())[2] == pytest.approx(104 / 3)
+
+
+def test_a_handoff_is_paid_for_each_thing_passed():
+    hours = tasks.Hours()
+    rows = hand_over('ready', [Load('store', (), at) for at in (1.0, 2.0, 3.0)],
+                     STORE.but(ready_s=10.0, ready_delay_s=4.0), hours)
+    assert [r.at for r in rows] == [5.0, 6.0, 7.0] and hours.total == pytest.approx(30 / 3600)
+
+
+def test_packing_takes_the_same_hours_whoever_does_it():
+    goods = {i: Goods(_tote(i, 12), FF) for i in range(1, 6)}
+    pallets = [Landed(((i, 10 * i),), 7.0 * i) for i in goods]
+    for packers in (1, 2, 5):
+        hours = tasks.Hours()
+        Packing(goods, packers).work(pallets, DAY, hours)
+        assert hours.total == pytest.approx(150 * 5 / 3600)
 
 
 # ── the small warehouse ──────────────────────────────────────────────────────────────────────
@@ -220,15 +393,15 @@ def test_goods_without_a_bin_are_placed_before_newer_goods():
     for b in bins[1:]:
         c.shelves.hold(pallet(1), b)
     fits, waits, newer = pallet(1), pallet(1), pallet(2)
-    c.put_away.assign([Load((fits,)), Load((waits,))])
+    c.put_away.assign([Load('store', (fits,)), Load('store', (waits,))])
     assert [load.units for load in c.put_away.no_bin] == [(waits,)]
     c.put_away.queue.clear()
     c.stock.receive([Shelved(fits, bins[0])])
     c.stock.open_day()
     c.shelves.pick(bins[0], 1)                                      # and now that bin is free
-    c.put_away.retry()
-    c.put_away.assign([Load((newer,))])
-    assert [p.unit for puts in c.put_away.queue for p in puts] == [waits]
+    c.put_away.open_day()
+    c.put_away.assign([Load('store', (newer,))])
+    assert [p.unit for _at, puts in c.put_away.queue for p in puts] == [waits]
     assert [load.units for load in c.put_away.no_bin] == [(newer,)]
 
 
@@ -262,15 +435,15 @@ def test_receiving_works_alone():
     r = Receiving(dock_pallets=1.0, lead_days=lambda n: 2)
     r.send([Restock('a', 1, 48 ** 3), Restock('b', 2, 48 ** 3 // 2)], day=5)
     assert r.units() == {'a': 1, 'b': 2}
-    assert r.unload(6) == []
-    assert r.unload(7) == [Landed((('b', 2),))] and r.pallets_in_yard == 1
-    assert r.unload(8) == [Landed((('a', 1),))] and r.units() == {}
+    assert r.unload(6, DAY) == []
+    assert r.unload(7, DAY) == [Landed((('b', 2),), at=DAY)] and r.pallets_in_yard == 1
+    assert r.unload(8, DAY) == [Landed((('a', 1),), at=DAY)] and r.units() == {}
 
 
 def test_a_purchase_too_big_for_a_trailer_fills_the_next():
     r = Receiving(dock_pallets=100.0, lead_days=lambda n: 1 + n)     # the second a day later
     r.send([Restock('a', 30, 48 ** 3)], day=0)                       # a trailer holds 26 pallets
-    assert [len(r.unload(d)) for d in (1, 2)] == [26, 4]
+    assert [len(r.unload(d, DAY)) for d in (1, 2)] == [26, 4]
 
 
 def test_stock_buys_back_what_it_owes_too():

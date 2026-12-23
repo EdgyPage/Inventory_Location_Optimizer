@@ -117,3 +117,9 @@ unit and count came out exactly as before the split, on six runs that include a 
 **What the architecture still needs before experiments,** in order: strategies as plug-ins for the trailer and for how
 picks are worked, as bins already are; one description of an experiment that always gives the same run; saved results
 with their inputs and equations; reports read only from those.
+
+**2026-12-23: one clock for every department** (user: "Add the shared clock"). `clock.py` gives each department workers side by
+side; each row handed over says when it is ready. Packers can now fall behind, which settles the question left open
+above. Handoffs can take time as well as labour, both 0 for now. Pallets land evenly through the day, assumed because
+unloading time is not modelled. One reviewer rebuilt about 27,700 times and counts from scratch and matched them all;
+their findings at the edges (an idle dock saving up time, a cart leaving only when its whole lot was packed) are fixed.

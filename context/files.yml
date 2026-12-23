@@ -1039,6 +1039,12 @@ files:
       - {name: "repack_rows", file: "Optimization/metrics/work_events.py", kind: "function"}
       - {name: "merged", file: "Optimization/metrics/work_events.py", kind: "function"}
     notes: ""
+  "Optimization/operation/clock.py":
+    purpose: "Workers side by side on the one clock every department shares: a job starts when a worker is free and the goods are ready."
+    layer: "optimization"
+    key_symbols:
+      - {name: "Crew", file: "Optimization/operation/clock.py", kind: "class"}
+    notes: ""
   "Optimization/operation/day.py":
     purpose: "The order of a day: carries each department's list to the next, and checks that every unit is accounted for."
     layer: "optimization"
@@ -1048,7 +1054,7 @@ files:
       - {name: "Site", file: "Optimization/operation/day.py", kind: "class"}
     notes: ""
   "Optimization/operation/handoffs.py":
-    purpose: "The lists departments pass to one another in the day-by-day path, and the labour each handoff costs (0 for now)."
+    purpose: "The lists departments pass to one another, when each row is ready, and what passing one costs in labour and time (0 for now)."
     layer: "optimization"
     key_symbols:
       - {name: "Landed", file: "Optimization/operation/handoffs.py", kind: "class"}
@@ -1059,14 +1065,15 @@ files:
       - {name: "hand_over", file: "Optimization/operation/handoffs.py", kind: "function"}
     notes: ""
   "Optimization/operation/packing.py":
-    purpose: "One channel's lots made into packs, and packs into pallet or full-cart loads."
+    purpose: "Pallets packed by one site crew that can fall behind, and packs filled into pallet or full-cart loads as each is done."
     layer: "optimization"
     key_symbols:
+      - {name: "Goods", file: "Optimization/operation/packing.py", kind: "class"}
       - {name: "Packing", file: "Optimization/operation/packing.py", kind: "class"}
       - {name: "packs_of", file: "Optimization/operation/packing.py", kind: "function"}
     notes: ""
   "Optimization/operation/picking.py":
-    purpose: "One channel's picks worked aisle by aisle with one running cart."
+    purpose: "One channel's picks worked aisle by aisle by several pickers, with one running cart and a finish time."
     layer: "optimization"
     key_symbols:
       - {name: "SWAP_GROUP", file: "Optimization/operation/picking.py", kind: "const"}
@@ -5779,7 +5786,20 @@ files:
       - {name: "test_part_of_a_pallet_of_dock_time_carries_but_a_quiet_dock_does_not_save_up", file: "Tests/unit/test_operation_day.py", kind: "function"}
       - {name: "test_put_away_not_started_today_waits_and_can_cause_a_miss", file: "Tests/unit/test_operation_day.py", kind: "function"}
       - {name: "test_debts_are_paid_before_new_orders_and_missed_once", file: "Tests/unit/test_operation_day.py", kind: "function"}
+      - {name: "test_a_worker_waits_for_goods_and_goods_wait_for_a_worker", file: "Tests/unit/test_operation_day.py", kind: "function"}
+      - {name: "test_departments_overlap_through_one_day", file: "Tests/unit/test_operation_day.py", kind: "function"}
+      - {name: "test_packers_side_by_side_fill_a_cart_in_the_order_they_finish", file: "Tests/unit/test_operation_day.py", kind: "function"}
+      - {name: "test_a_handoff_can_take_time_as_well_as_work", file: "Tests/unit/test_operation_day.py", kind: "function"}
+      - {name: "test_worker_counts_change_when_and_never_how_much", file: "Tests/unit/test_operation_day.py", kind: "function"}
       - {name: "test_a_bad_site_is_refused", file: "Tests/unit/test_operation_day.py", kind: "function"}
+      - {name: "test_an_idle_dock_saves_nothing_and_a_pallet_half_off_is_finished", file: "Tests/unit/test_operation_day.py", kind: "function"}
+      - {name: "test_a_cart_leaves_when_it_is_full_and_not_when_the_lot_is_done", file: "Tests/unit/test_operation_day.py", kind: "function"}
+      - {name: "test_pickers_take_an_aisle_each", file: "Tests/unit/test_operation_day.py", kind: "function"}
+      - {name: "test_what_yesterday_left_goes_first_and_is_ready_at_once", file: "Tests/unit/test_operation_day.py", kind: "function"}
+      - {name: "test_the_site_opens_every_department_each_morning", file: "Tests/unit/test_operation_day.py", kind: "function"}
+      - {name: "test_goods_that_had_no_bin_are_ready_at_once_when_they_get_one", file: "Tests/unit/test_operation_day.py", kind: "function"}
+      - {name: "test_a_handoff_is_paid_for_each_thing_passed", file: "Tests/unit/test_operation_day.py", kind: "function"}
+      - {name: "test_packing_takes_the_same_hours_whoever_does_it", file: "Tests/unit/test_operation_day.py", kind: "function"}
       - {name: "SETTINGS", file: "Tests/unit/test_operation_day.py", kind: "const"}
       - {name: "test_every_rule_starts_from_the_same_building_unless_told_otherwise", file: "Tests/unit/test_operation_day.py", kind: "function"}
       - {name: "test_goods_without_a_bin_are_placed_before_newer_goods", file: "Tests/unit/test_operation_day.py", kind: "function"}

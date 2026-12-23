@@ -2,7 +2,8 @@
 
 A bin is FREE, HELD (chosen for a load still on its way) or FULL OF ONE ITEM.  Units in a bin can be
 picked from the day after they are put there: `put_away` stores them, `open_day` makes them pickable.
-A bin emptied by a pick is free again at once.
+A bin emptied by a pick can be chosen again from the next day: the day's loads have their bins before its
+picks are worked out.
 """
 from __future__ import annotations
 

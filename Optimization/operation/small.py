@@ -58,7 +58,8 @@ opening an aisle: the pack that would be alone in it, or every line in it evenly
 #: Every number here is assumed or settled in `.scratch/whole-operation`, and can be set by a flag.
 DEFAULTS = dict(store_items=300, ful_items=300, store_lines=0.02, ful_lines=0.126, days=40,
                 warm=10, seed=1, lines_cv=0.1, coverage_days=10.0, safety_days=2.0, floor_lines=2.0,
-                headroom=1.25, day_hours=10.0, putters=2, dock_load=0.75, opening='naive')
+                headroom=1.25, day_hours=10.0, packers=2, putters=2, pickers=3,
+                dock_load=0.75, opening='naive')
 #: Transit of a trailer in whole days; its mean, with the day to reach the shelf, is near today's 1.77.
 LEAD_DAYS = (1, 1, 2)
 HISTORY_DAYS = 400
@@ -185,7 +186,7 @@ def build(cut: dict, rule: str, s: dict) -> tuple:
         book = AisleBook(demand, lambda a, b, both=both: both.get((a, b), 1.0))
         channels.append(Channel(name, {o.sku: o for o in orders}, levels, Shelves(aisles, book),
                                 Prices(values, book, 'share' if rule == 'share' else 'alone'),
-                                chooser(rule), s['putters']))
+                                chooser(rule), s['putters'], s['pickers']))
     leads = random.Random(f'{s["seed"]}/leads')
     drawn: list = []
 
@@ -196,7 +197,7 @@ def build(cut: dict, rule: str, s: dict) -> tuple:
     from Inbound.trailer import POSITION_VOLUME
     pallets = volume / POSITION_VOLUME + 0.5            # a day's goods, and the last pallet part full
     site = Site(channels, Receiving(dock_pallets=pallets / s['dock_load'], lead_days=lead_days),
-                day_seconds=s['day_hours'] * 3600.0)
+                packers=s['packers'], day_seconds=s['day_hours'] * 3600.0)
     return site, [script[d] for d in range(s['days'])]
 
 
@@ -219,7 +220,9 @@ def run(cut: dict, rule: str, s: dict) -> dict:
                      'loads_left': d.loads_left, 'aisles_picked': dict(d.aisles_picked),
                      'busiest_aisle_h': {k: v / 3600 for k, v in d.busiest_aisle_s.items()},
                      'free_share': d.free_share, 'no_bin': d.no_bin,
-                     'pallets_unloaded': d.pallets_unloaded, 'pallets_in_yard': d.pallets_in_yard})
+                     'finish_h': {k: v / 3600 for k, v in d.finish_s.items()},
+                     'pallets_unpacked': d.pallets_unpacked, 'pallets_unloaded': d.pallets_unloaded,
+                     'pallets_in_yard': d.pallets_in_yard})
     return {'rule': rule, 'settings': s, 'days': rows, 'fill_seconds': filled,
             'aisles': {c.name: len(c.shelves.aisles) for c in site.channels},
             'bins': {c.name: c.shelves.n_bins for c in site.channels},
@@ -247,11 +250,16 @@ def table(results: list) -> str:
     rules = [r['rule'] for r in results]
     lines = [f'{"":28}' + ''.join(f'{r:>10}' for r in rules)]
     for c in ('store', 'fulfillment'):
-        for what in ('packing', 'put-away', 'picking', 'cart swaps'):
+        for what in ('packing', 'put-away', 'picking', 'cart swaps', 'handoffs'):
+            if what == 'handoffs' and not any(sums[r].get((c, what)) for r in rules):
+                continue
             lines.append(f'{c + " " + what + " h/day":28}' + ''.join(
                 f'{sums[r].get((c, what), 0.0):10.2f}' for r in rules))
         for what in ('aisles picked', 'missed %', '% from opening'):
             lines.append(f'{c + " " + what:28}' + ''.join(f'{sums[r][c, what]:10.2f}' for r in rules))
+    if any(sums[r].get(('site', 'handoffs')) for r in rules):
+        lines.append(f'{"site handoffs h/day":28}' + ''.join(
+            f'{sums[r].get(("site", "handoffs"), 0.0):10.2f}' for r in rules))
     lines.append(f'{"total h/day":28}' + ''.join(
         f'{sum(h for (_c, d), h in sums[r].items() if d not in ("missed %", "aisles picked", "% from opening")):10.2f}'
         for r in rules))

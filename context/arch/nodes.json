@@ -10173,19 +10173,52 @@
     },
     "Optimization/operation/__init__.py": {
       "decorators": [],
-      "doc": "operation -- the whole warehouse run day by day, every second charged from `simconfig.tasks`.\n\n  day       the order of a day: carries each department's list to the next\n  handoffs  those lists, and what passing one costs\n  receiving, packing, putaway, stock, picking    the departments, none of which knows another\n  shelves   the bins, what is in them, and which are free\n  small     a small warehouse to run it on, and the comparison of assignment functions (a CLI)\n\nThis is the first working path of `.scratch/whole-operation/`.  It uses the engine's own catalogue,\norder sampler, packing rules, trailers and bins, and none of its clocks, crews or cost functions.",
+      "doc": "operation -- the whole warehouse run day by day, every second charged from `simconfig.tasks`.\n\n  day       the order of a day: carries each department's list to the next\n  handoffs  those lists, each row with the time it is ready, and what passing one costs\n  clock     workers side by side on the one clock every department shares\n  receiving, packing, putaway, stock, picking    the departments, none of which knows another\n  shelves   the bins, what is in them, and which are free\n  small     a small warehouse to run it on, and the comparison of assignment functions (a CLI)\n\nThis is the first working path of `.scratch/whole-operation/`.  It uses the engine's own catalogue,\norder sampler, packing rules, trailers and bins, and none of its clocks, crews or cost functions.",
       "kind": "module",
       "signature": null
     },
+    "Optimization/operation/clock.py": {
+      "decorators": [],
+      "doc": "clock.py -- workers side by side, on the one clock every department shares.\n\nA day runs from 0 to its length in seconds, for everyone.  A job starts when a worker is free AND the\ngoods are there, whichever is later, so departments overlap: packers open the morning's pallets while\nmore come off the dock, and a putter leaves with the first cart that is full.\n\nWORKERS SET WHEN, NEVER HOW MUCH.  A job takes the same seconds whoever does it and however many\nwork beside them; those seconds are its labour.  Waiting for goods is not labour.  (Packers side by side\ndo change which goods share a cart, and so which trips there are: see `packing`.)",
+      "kind": "module",
+      "signature": null
+    },
+    "Optimization/operation/clock.py::Crew": {
+      "decorators": [],
+      "doc": "One department's workers for one day.",
+      "kind": "class",
+      "signature": ""
+    },
+    "Optimization/operation/clock.py::Crew.__init__": {
+      "decorators": [],
+      "doc": null,
+      "is_async": false,
+      "kind": "function",
+      "signature": "(self, workers: int, until: float=float('inf'))"
+    },
+    "Optimization/operation/clock.py::Crew.book": {
+      "decorators": [],
+      "doc": "Give that worker the job; returns when it ends.  A job begun is finished.",
+      "is_async": false,
+      "kind": "function",
+      "signature": "(self, start: float, seconds: float) -> float"
+    },
+    "Optimization/operation/clock.py::Crew.start": {
+      "decorators": [],
+      "doc": "When the worker free soonest could begin a job that is ready at `ready`, or None if that\nis not before the day's end.",
+      "is_async": false,
+      "kind": "function",
+      "signature": "(self, ready: float) -> float | None"
+    },
     "Optimization/operation/day.py": {
       "decorators": [],
-      "doc": "day.py -- the order of a day, and nothing else.\n\n`Site` carries each department's list to the next, always in this order:\n\n    1  yesterday's put-aways become pickable; goods still without a bin are tried again\n    2  receiving   trailers due today arrive; pallets are unloaded up to the dock's limit\n    3  packing     each pallet's goods packed; pallets and full carts become loads\n    4  put-away    each load's bins chosen and held, then loads put away until the day ends\n    5  stock       the day's orders and debts met from what was on the shelf when the day began\n    6  picking     what stock gave them, aisle by aisle\n    7  stock       what to buy; receiving sends it\n\nA department sees only what it is handed.  Every second goes to one `tasks.Hours` when the work is\ndone, and nothing here is a cost: the number of putters says only what gets done today.  The day ends\nby counting every item's units across the departments against what was ever bought.\n\nNOT HERE YET: items both channels sell (each item belongs to one channel), so no channel choice at\npacking and no moves between channels.",
+      "doc": "day.py -- the order of a day, and nothing else.\n\n`Site` carries each department's list to the next, always in this order:\n\n    1  yesterday's put-aways become pickable; goods still without a bin are tried again\n    2  receiving   trailers due today arrive; pallets are unloaded up to the dock's limit\n    3  packing     each pallet's goods packed; pallets and full carts become loads\n    4  put-away    each load's bins chosen and held, then loads put away until the day ends\n    5  stock       the day's orders and debts met from what was on the shelf when the day began\n    6  picking     what stock gave them, aisle by aisle\n    7  stock       what to buy; receiving sends it\n\nTHE DEPARTMENTS WORK AT THE SAME TIME, on one clock (`clock`).  The order above is only the order this\ncode works them out in, which is possible because goods move one way within a day: each row handed\nover says when it is ready, and the next department starts on it then or when a worker is free.\nNothing a picker does today waits on today's goods, since those are picked from tomorrow; and no\nputter waits for a bin that a picker empties today, since that too can be used from tomorrow.\n\nA department sees only what it is handed.  Every second of work goes to one `tasks.Hours`; the number\nof workers says when it is done, and so what is done today, never what it costs.  The day ends by\ncounting every item's units across the departments against what was ever bought.\n\nNOT HERE YET: items both channels sell (each item belongs to one channel), so no channel choice at\npacking and no moves between channels.",
       "kind": "module",
       "signature": null
     },
     "Optimization/operation/day.py::Channel": {
       "decorators": [],
-      "doc": "One channel's departments.  `choose(units, channel)` is its assignment function.",
+      "doc": "One channel's own departments: put-away, stock and picking.  `choose(units, channel)` is its\nassignment function.",
       "kind": "class",
       "signature": ""
     },
@@ -10194,7 +10227,7 @@
       "doc": null,
       "is_async": false,
       "kind": "function",
-      "signature": "(self, name: str, orders: dict, levels: dict, shelves: Shelves, prices: Prices, choose: Callable, putters: int)"
+      "signature": "(self, name: str, orders: dict, levels: dict, shelves: Shelves, prices: Prices, choose: Callable, putters: int, pickers: int)"
     },
     "Optimization/operation/day.py::Channel.units": {
       "decorators": [],
@@ -10213,7 +10246,7 @@
     },
     "Optimization/operation/day.py::Site": {
       "decorators": [],
-      "doc": null,
+      "doc": "Receiving and packing serve the whole site; the other departments belong to a channel.",
       "kind": "class",
       "signature": ""
     },
@@ -10222,7 +10255,7 @@
       "doc": null,
       "is_async": false,
       "kind": "function",
-      "signature": "(self, channels: Sequence[Channel], receiving: Receiving, *, day_seconds: float)"
+      "signature": "(self, channels: Sequence[Channel], receiving: Receiving, *, packers: int, day_seconds: float)"
     },
     "Optimization/operation/day.py::Site._check_balance": {
       "decorators": [],
@@ -10247,7 +10280,7 @@
     },
     "Optimization/operation/handoffs.py": {
       "decorators": [],
-      "doc": "handoffs.py -- what departments pass to one another, and what passing it costs.\n\nDepartments never call each other.  Each takes a list from the one before and returns a list for the\none after; `day.Site` carries them across, always in the same order:\n\n    receiving  --landed-->   packing      `Landed`: a pallet off a trailer\n    packing    --ready-->    put-away     `Load`: a pallet, or a full cart\n    put-away   --shelved-->  stock        `Shelved`: a pack in its bin\n    stock      --picked-->   picking      `Take`: units to take from one bin\n    stock      --restock-->  receiving    `Restock`: units to buy (an order, not goods: no cost)\n\nEACH HANDOFF CAN COST LABOUR, `<name>_s` seconds for each thing passed (`tasks.HANDOFFS`), charged as\nits own line.  All are 0 for now, and a handoff that costs nothing leaves no line.  This is also where\na later effect between two departments attaches, without either of them changing.",
+      "doc": "handoffs.py -- what departments pass to one another, and what passing it costs.\n\nDepartments never call each other.  Each takes a list from the one before and returns a list for the\none after; `day.Site` carries them across, always in the same order:\n\n    receiving  --landed-->   packing      `Landed`: a pallet off a trailer\n    packing    --ready-->    put-away     `Load`: a pallet, or a full cart\n    put-away   --shelved-->  stock        `Shelved`: a pack in its bin\n    stock      --picked-->   picking      `Take`: units to take from one bin\n    stock      --restock-->  receiving    `Restock`: units to buy (an order, not goods: no cost)\n\nEACH HANDOFF CAN COST LABOUR, `<name>_s` seconds for each thing passed (`tasks.HANDOFFS`), charged as\nits own line.  All are 0 for now, and a handoff that costs nothing leaves no line.  This is also where\na later effect between two departments attaches, without either of them changing.\n\nEACH ROW OF GOODS CARRIES A TIME, `at`: the second of the day (`clock`) it can be worked on.  Goods left\nfrom yesterday are ready at 0.  Every handoff can also take time to pass, `<name>_delay_s`, 0 for now: a\nwait for the goods, not work for anyone.  It never outlasts the night.  `Shelved.at` is only recorded,\nsince goods shelved today are picked from tomorrow whenever they got there.",
       "kind": "module",
       "signature": null
     },
@@ -10283,16 +10316,22 @@
     },
     "Optimization/operation/handoffs.py::hand_over": {
       "decorators": [],
-      "doc": "Pass `rows` on, charging the handoff for each.",
+      "doc": "Pass `rows` on, charging the handoff for each and adding its delay.",
       "is_async": false,
       "kind": "function",
       "signature": "(name: str, rows: Sequence, values: Values, hours: Hours) -> list"
     },
     "Optimization/operation/packing.py": {
       "decorators": [],
-      "doc": "packing.py -- one channel's goods made into packs, and packs into loads.\n\nTakes lots off the pallets and returns the `Load`s they complete.  A pallet for the shelves is a load\nat once.  Small packs wait on a cart with others of their goods type, and the cart is a load when the\nnext pack does not fit.  The last pack on is on top.\n\nPacking finishes the day it starts: a packer cannot fall behind yet.",
+      "doc": "packing.py -- goods made into packs, and packs into loads, by one crew for the whole site.\n\nTakes `Landed` pallets, which hold both channels' goods, and returns the `Load`s they complete.  A\npallet is one packer's job, its lots packed in turn; the packer free soonest takes the next as soon as\nit lands.  None is begun after the day's end, and what is not begun waits for tomorrow.\n\nA pallet for the shelves is a load at once.  Small packs wait on a cart with others of their channel\nand goods type, in the order they are packed, and the cart is a load when the next pack does not fit.\nThe last pack on is on top.\n\nPACKERS SIDE BY SIDE FILL THE SAME CARTS, each pack as it is done.  So the number of packers decides\nwhich goods share a cart, and through that the trips: the one place where a worker count moves labour\nhours.  Packing itself takes the same hours whoever does it.",
       "kind": "module",
       "signature": null
+    },
+    "Optimization/operation/packing.py::Goods": {
+      "decorators": [],
+      "doc": "An item as packing knows it.",
+      "kind": "class",
+      "signature": "(NamedTuple)"
     },
     "Optimization/operation/packing.py::Packing": {
       "decorators": [],
@@ -10305,14 +10344,14 @@
       "doc": null,
       "is_async": false,
       "kind": "function",
-      "signature": "(self, orders: Mapping, values: Values)"
+      "signature": "(self, goods: Mapping[Any, Goods], packers: int)"
     },
-    "Optimization/operation/packing.py::Packing.pack": {
+    "Optimization/operation/packing.py::Packing.open_day": {
       "decorators": [],
-      "doc": "`lots`: `(sku, units)`.  Returns the loads now ready, in the order they became so.",
+      "doc": "What yesterday left is ready at once.",
       "is_async": false,
       "kind": "function",
-      "signature": "(self, lots: Sequence, hours: Hours) -> list"
+      "signature": "(self) -> None"
     },
     "Optimization/operation/packing.py::Packing.send_part_carts": {
       "decorators": [],
@@ -10323,17 +10362,24 @@
     },
     "Optimization/operation/packing.py::Packing.stage": {
       "decorators": [],
-      "doc": "Packs onto carts, at no charge.  Returns the loads that completes.",
+      "doc": "Packs onto carts at `at`, at no charge.  Returns the loads that completes.",
       "is_async": false,
       "kind": "function",
-      "signature": "(self, packs: Sequence) -> list"
+      "signature": "(self, packs: Sequence, at: float=0.0) -> list"
     },
     "Optimization/operation/packing.py::Packing.units": {
       "decorators": [],
-      "doc": "`{sku: units}` waiting for a full cart.",
+      "doc": "`{sku: units}` not yet packed, or waiting for a full cart.",
       "is_async": false,
       "kind": "function",
       "signature": "(self) -> dict"
+    },
+    "Optimization/operation/packing.py::Packing.work": {
+      "decorators": [],
+      "doc": "One day's packing: `([Load, ...] in the order they became ready, when the last pallet was\ndone)`.",
+      "is_async": false,
+      "kind": "function",
+      "signature": "(self, landed: Sequence[Landed], day_seconds: float, hours: Hours) -> tuple"
     },
     "Optimization/operation/packing.py::packs_of": {
       "decorators": [],
@@ -10344,7 +10390,7 @@
     },
     "Optimization/operation/picking.py": {
       "decorators": [],
-      "doc": "picking.py -- one channel's pickers.\n\nTakes `Take`s and works them aisle by aisle, one picker to an aisle, each aisle once a day in the\nsimulator's own order of bins.  One cart runs on from aisle to aisle and from day to day, and is\nchanged at the first pick that does not fit.",
+      "doc": "picking.py -- one channel's pickers.\n\nTakes `Take`s and works them aisle by aisle, one picker to an aisle, each aisle once a day in the\nsimulator's own order of bins.  The picker free soonest takes the next aisle, and all the day's picks\nare done however late that is.  An aisle is begun when all its picks are there.  One cart runs on from aisle to aisle and from day to day, whoever\npicks, and is changed at the first pick that does not fit: so the number of pickers moves no hours.",
       "kind": "module",
       "signature": null
     },
@@ -10372,7 +10418,7 @@
       "doc": null,
       "is_async": false,
       "kind": "function",
-      "signature": "(self, values: Values, aisle_length: float)"
+      "signature": "(self, values: Values, aisle_length: float, pickers: int)"
     },
     "Optimization/operation/picking.py::Picking._aisle": {
       "decorators": [],
@@ -10397,7 +10443,7 @@
     },
     "Optimization/operation/putaway.py": {
       "decorators": [],
-      "doc": "putaway.py -- one channel's loads given bins, then carried to them.\n\nTakes `Load`s and returns what was `Shelved`.  A load has its bins chosen and held the moment it is\nready, by the channel's assignment function, and is put away in that order.  Goods with no free bin\nwait and are tried again before anything newer.  The putter free soonest takes the next load; none\nis started after the day's end, and what is not started waits for tomorrow.",
+      "doc": "putaway.py -- one channel's loads given bins, then carried to them.\n\nTakes `Load`s and returns what was `Shelved`.  A load has its bins chosen and held the moment it is\nready, by the channel's assignment function, and is put away in that order.  Goods with no free bin\nwait and are tried again before anything newer.  The putter free soonest takes the next load as soon\nas it is ready; none is started after the day's end, and what is not started waits for tomorrow.",
       "kind": "module",
       "signature": null
     },
@@ -10428,9 +10474,9 @@
       "kind": "function",
       "signature": "(self, loads: Sequence[Load]) -> None"
     },
-    "Optimization/operation/putaway.py::PutAway.retry": {
+    "Optimization/operation/putaway.py::PutAway.open_day": {
       "decorators": [],
-      "doc": null,
+      "doc": "What yesterday left is ready at once, and goods with no bin are tried again.",
       "is_async": false,
       "kind": "function",
       "signature": "(self) -> None"
@@ -10444,14 +10490,14 @@
     },
     "Optimization/operation/putaway.py::PutAway.work": {
       "decorators": [],
-      "doc": "One day's putting: `([Shelved, ...], loads put away)`.",
+      "doc": "One day's putting: `([Shelved, ...], loads put away, when the last was)`.",
       "is_async": false,
       "kind": "function",
       "signature": "(self, day_seconds: float, hours: Hours) -> tuple"
     },
     "Optimization/operation/receiving.py": {
       "decorators": [],
-      "doc": "receiving.py -- trailers on the road, in the yard, and emptied at the dock.\n\nTakes `Restock`s and returns `Landed` pallets.  Goods are loaded in the order they are bought, and a\ntrailer is emptied last in, first out: the crew cannot choose what comes off, only which trailer.\nToday that is the first to arrive.  Unloading is not modelled and has no hours; the dock's pallets a\nday is its only limit.",
+      "doc": "receiving.py -- trailers on the road, in the yard, and emptied at the dock.\n\nTakes `Restock`s and returns `Landed` pallets.  Goods are loaded in the order they are bought, and a\ntrailer is emptied last in, first out: the crew cannot choose what comes off, only which trailer.\nToday that is the first to arrive.  Unloading is not modelled and has no hours; the dock's pallets a\nday is its only limit.  ASSUMED: they come off at that rate, evenly from the start of the day, for as\nlong as the yard has any.",
       "kind": "module",
       "signature": null
     },
@@ -10500,14 +10546,21 @@
     },
     "Optimization/operation/receiving.py::Receiving.unload": {
       "decorators": [],
-      "doc": "The pallets landed today.",
+      "doc": "The pallets landed today, each with the time it came off.",
       "is_async": false,
       "kind": "function",
-      "signature": "(self, day: int) -> list"
+      "signature": "(self, day: int, day_seconds: float) -> list"
+    },
+    "Optimization/operation/receiving.py::_ROUNDING": {
+      "decorators": [],
+      "doc": null,
+      "kind": "const",
+      "signature": null,
+      "value_preview": "1e-09"
     },
     "Optimization/operation/shelves.py": {
       "decorators": [],
-      "doc": "shelves.py -- one channel's bins: what is in them, and which are free.\n\nA bin is FREE, HELD (chosen for a load still on its way) or FULL OF ONE ITEM.  Units in a bin can be\npicked from the day after they are put there: `put_away` stores them, `open_day` makes them pickable.\nA bin emptied by a pick is free again at once.",
+      "doc": "shelves.py -- one channel's bins: what is in them, and which are free.\n\nA bin is FREE, HELD (chosen for a load still on its way) or FULL OF ONE ITEM.  Units in a bin can be\npicked from the day after they are put there: `put_away` stores them, `open_day` makes them pickable.\nA bin emptied by a pick can be chosen again from the next day: the day's loads have their bins before its\npicks are worked out.",
       "kind": "module",
       "signature": null
     },

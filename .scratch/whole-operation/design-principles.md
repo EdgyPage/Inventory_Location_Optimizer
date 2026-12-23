@@ -39,7 +39,12 @@ and aligning those hours to an organized unloading, putting, and picking stratef
 A picker's longest piece is the busiest aisle, because one aisle has one picker. Goods on the shelf later can be missed,
 so a strategy can cost availability without costing an hour.
 
-**What a day carries over:** goods can be picked only once they are on the shelf. Put-away not finished today carries into
+**Departments work at the same time, on one clock.** A worker starts a job when they are free and the goods are ready.
+Pallets come off the dock evenly through the day (assumed). A bin emptied by today's picks can be used from tomorrow.
+Packers side by side fill the same carts, so their number decides which goods share a trip: the one place where a
+worker count moves hours, and only a little.
+
+**What a day carries over:** packing not begun today waits for tomorrow, like put-away. goods can be picked only once they are on the shelf. Put-away not finished today carries into
 tomorrow, so the number of putters can change what is missed. Goods shelved today are picked from tomorrow's round.
 Picking has no cutoff: the day's picks are all done and the finish time is reported. Every comparison uses the same
 worker counts, and the report states them.

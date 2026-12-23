@@ -27,9 +27,15 @@
     6  picking     what stock gave them, aisle by aisle
     7  stock       what to buy; receiving sends it
 
-A department sees only what it is handed.  Every second goes to one `tasks.Hours` when the work is
-done, and nothing here is a cost: the number of putters says only what gets done today.  The day ends
-by counting every item&#x27;s units across the departments against what was ever bought.
+THE DEPARTMENTS WORK AT THE SAME TIME, on one clock (`clock`).  The order above is only the order this
+code works them out in, which is possible because goods move one way within a day: each row handed
+over says when it is ready, and the next department starts on it then or when a worker is free.
+Nothing a picker does today waits on today&#x27;s goods, since those are picked from tomorrow; and no
+putter waits for a bin that a picker empties today, since that too can be used from tomorrow.
+
+A department sees only what it is handed.  Every second of work goes to one `tasks.Hours`; the number
+of workers says when it is done, and so what is done today, never what it costs.  The day ends by
+counting every item&#x27;s units across the departments against what was ever bought.
 
 NOT HERE YET: items both channels sell (each item belongs to one channel), so no channel choice at
 packing and no moves between channels.</section>

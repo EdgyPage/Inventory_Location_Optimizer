@@ -1,7 +1,8 @@
 """operation -- the whole warehouse run day by day, every second charged from `simconfig.tasks`.
 
   day       the order of a day: carries each department's list to the next
-  handoffs  those lists, and what passing one costs
+  handoffs  those lists, each row with the time it is ready, and what passing one costs
+  clock     workers side by side on the one clock every department shares
   receiving, packing, putaway, stock, picking    the departments, none of which knows another
   shelves   the bins, what is in them, and which are free
   small     a small warehouse to run it on, and the comparison of assignment functions (a CLI)

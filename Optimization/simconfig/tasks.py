@@ -179,6 +179,7 @@ SHARED: dict = {
     'drop_s':        Input(30.0, 's', 'assumed', 'no published time found'),
     'collect_s':     Input(45.0, 's', 'assumed', 'no published time found'),
     **{f'{h}_s': _designed(0.0, 's', 'handoff, not modelled yet') for h in HANDOFFS},
+    **{f'{h}_delay_s': _designed(0.0, 's', 'time the goods take to pass, not modelled yet') for h in HANDOFFS},
     **{f'pace_{a}': _designed(1.0, 'x', 'worker pace; above 1 is slower') for a in ACTIONS},
 }
 
