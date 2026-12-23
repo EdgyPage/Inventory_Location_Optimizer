@@ -1,8 +1,8 @@
-# Derive the predicted effect of a policy
+# Derive the hours for every department
 
 Type: prototype
 Status: open
-Blocked by: 03, 05, 17
+Blocked by: 03, 05, 17, 18, 19
 
 ## Question
 
@@ -51,3 +51,20 @@ From [Model the system's limits and steady states](17-model-the-limits-and-stead
 4. **Where the lead starts.** The rough model shows it already at today's demand; lower demand is untested.
 
 Add each to the calculator, so that it states every prediction the experiment will test.
+
+From the worker-count amendment to [Define the whole-operation objective](03-define-the-whole-operation-objective.md): hours are sums of task durations, so the formulas need no worker
+count. Cart swaps are a real part of pick hours and must follow the same cart rule as the simulation.
+
+## Reframed 2026-12-23, by the redrawn destination
+
+The output is now hours per department for any setting of the inputs, not one policy's lead. In order, from
+[the stocktake](../assets/formula-inventory.md): the reorder lot under the planned stock rule; the price of a split lot; the hours a part-filled line
+costs on its second visit; same-day moves; the daily dock backlog; goods left in the yard; then the totals by
+department and channel. Decide here: the handling time of a shared item in put-away and picking, the charge
+for extra packing when a pallet is split, and which missing walks to add (between aisles, back to the mouth,
+dock to aisle). The lead of a cross-department rule moves to
+[Choose the solvers](20-choose-the-solvers.md).
+
+From [Design the seam between departments](19-design-the-seam-between-departments.md): task times already
+include the handoff. Before adding a missing walk, such as dock to aisle, check that it is not part of what
+the fixed task time was meant to cover.

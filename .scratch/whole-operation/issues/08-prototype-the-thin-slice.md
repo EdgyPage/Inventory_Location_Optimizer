@@ -1,8 +1,8 @@
-# Prototype one thin slice of a new core
+# Confirm one chain of formulas with a thin slice
 
 Type: prototype
 Status: open
-Blocked by: 02, 04
+Blocked by: 02, 18, 19
 
 ## Question
 
@@ -34,3 +34,17 @@ reordering and goods in transit, which weakens the lean to extend the driver wit
 From [Model the system's limits and steady states](17-model-the-limits-and-steady-states.md): **the calculator is the slice's independent check.** The driver cannot catch the engine's own
 mistakes; formulas derived without it can. Run one small case and compare stock, misses and backlog recovery
 with the calculator before trusting any policy comparison.
+
+From the worker-count amendment to [Define the whole-operation objective](03-define-the-whole-operation-objective.md): the slice needs two small picking changes before any policy
+comparison, which are one fixed write-back order for picks and reorders, and a cart rule that does not
+depend on the picker. Also: declare the dock as unloading seconds per day, since the calculator's
+doors x 10 x day hides a team size; the existing daily setting is one value for the whole run, so the spell
+needs an addition; do not use the `merged` crew allocation with a door cap, whose cutoff checks the whole
+crew. Goods put away today can be picked today in the code, but the settled rule is the next day.
+
+## Reframed 2026-12-23, by the redrawn destination
+
+The slice confirms formulas; it does not compare policies. Take one small warehouse through all three
+handoffs, predict hours and misses first, then run. It passes when each department agrees within its band on
+the orders the run actually drew. It still tells ticket 09 whether the present engine can be made to follow
+the settled rules cheaply.

@@ -14,3 +14,8 @@ rewritten, what the answer key must agree on and to what tolerance, and when the
 
 From [Model the system's limits and steady states](17-model-the-limits-and-steady-states.md): an independent check now exists, which weakens the strongest argument for a new core (a driver on
 the engine cannot catch the engine's mistakes). Weigh that against the larger build that shared items need.
+
+## Reframed 2026-12-23, by the redrawn destination
+
+The question is now which simulator can confirm the formulas, and where the formulas, solvers and report
+live in the repo. The report does not need the engine at run time.

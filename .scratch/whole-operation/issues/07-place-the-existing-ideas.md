@@ -22,3 +22,7 @@ From [State the local-versus-global hypothesis](04-state-the-hypothesis.md): a f
 
 From [Choose the ratios that define a warehouse](05-choose-the-scaling-ratios.md): the calibrated era assumes staffed crews, items owned by one channel and 97.5% availability. Say
 which existing results still speak to the redesigned warehouse.
+
+## Reframed 2026-12-23, by the redrawn destination
+
+Each idea is now placed as an input, a choice for a solver, or a confirmation run. Nothing is retired.

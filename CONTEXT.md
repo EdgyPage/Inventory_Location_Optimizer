@@ -204,6 +204,20 @@ The order in which one trailer's items are unloaded and packed. v1: FIFO.
 The expected put and pick hours a drain's placements will generate — what inbound ordering
 minimizes. Unload hours are order-invariant and excluded.
 
+**Handoff**:
+What one department passes to the next: goods for a channel on a day, stock on a shelf, units picked or
+missed. In the first what-if report it is the only way departments affect each other, and the time it
+takes is part of the task times.
+_Avoid_: interaction (an effect beyond the handoff, added later), interface
+
+**Natural variation**:
+How much a quantity differs from one task or day to the next. More data does not shrink it.
+_Avoid_: noise, error
+
+**Input uncertainty**:
+How unsure we are of an input's true average. It gives a result its error range, and measuring shrinks it.
+_Avoid_: variance, spread
+
 **Necessary hours**:
 The labour a set of policies needs to do a stated amount of work: unloading, put-away and picking
 added together, plus the calculated hours for anything left unfinished. Time on tasks only, with no

@@ -61,11 +61,11 @@ campaign, which is not retired. The calibrated crews also stay as they are there
 
 **Left open, on purpose.** Finite stock against random demand cannot promise exactly 100%, so the
 stock level that serves as the main condition, how much difference in misses counts as "more", and the
-ablation levels go to [Design the experiment](10-design-the-experiment.md). Whether a missed unit is
+ablation levels go to [Design how the formulas are confirmed](10-design-the-experiment.md). Whether a missed unit is
 re-offered or lost goes to [State the local-versus-global hypothesis](04-state-the-hypothesis.md).
 
 Follow-up, 2026-12-22, for the user to settle with
-[Derive the predicted effect of a policy](06-derive-the-predicted-effect.md): point 8 charges unfinished
+[Derive the hours for every department](06-derive-the-predicted-effect.md): point 8 charges unfinished
 work but says nothing about goods already on the shelf that will cost more or less to pick after the run
 ends. That is where most of an unloading choice's effect falls.
 
@@ -78,3 +78,39 @@ Follow-up, 2026-12-23, from [Choose the ratios that define a warehouse](05-choos
 planned for 99%. With shared items, "every policy pays for the same total work" is no longer automatic,
 because the channel choice changes packing, put-away and later moves. Goods still in the yard have no channel
 yet, so the charge for finishing them needs a stated rule.
+
+## Amended 2026-12-23: what a worker count means
+
+User: "Let's use our worker counts as a siulation of parallel processing instead of a direct labor hour
+cost. this matches where we want to go with measuring hour commitments instead of simulating actuals."
+
+A worker count says how many tasks run at once. It decides WHEN work finishes, never what it costs. Hours
+are the sum of the task durations, not workers times the shift. This keeps "no crew declared": no count is a
+staffing plan or a recommendation, and the engine's crew objects can stay as parallel lanes.
+
+**Checked in the code and on small in-memory runs, 2026-12-23** (500 to 1,200 items, several seeds; the full
+driver was not run). No task duration takes a worker count.
+
+- **Put-away and receivers** are pure parallel lanes when nothing is cut off by the end of the day: hours,
+  misses and bins were identical at 1, 4 and 16 workers.
+- **Pickers are not yet.** Each picker starts the day with a free empty cart, and picks are written back
+  picker by picker, which changes later placement. Pick hours fell up to about 2% from few to many pickers.
+  Using the same count for every policy does NOT cancel this: with a binding dock it moved the gap between
+  two unloading rules by 0.5 to 1.3 points, once reversing its sign, against effects of 0.4% to 0.9%.
+- **With both fixed** (picks applied in one order, a cart rule that ignores the picker) every count from 1 to
+  64 gave the same hours, units, misses and bins.
+- **An end-of-day cutoff makes any count matter,** and can make hours look lower because work was not done.
+- **Safe as hours:** `total_production_time`, `putaway_time`, `unload_time`, `production_time` (picking
+  only, despite its label). **Not hours:** makespan, throughput, utilisation, workers times the day.
+
+**Settled with the user, 2026-12-23**
+
+- **No end-of-day cutoff** for put-away or picking. All the day's work is done, its hours counted, and the
+  finish time reported. The dock's daily limit is the only cutoff.
+- **Cart swaps:** "we need to model the time it takes to swap carts." The swap time becomes a modelled input
+  with its own variation, not a fixed charge. How many swaps occur is still taken as one continuous cart
+  through the day's aisles in a fixed order; the user did not object to that, and it is untested.
+- **Variation in an input** is two separate things, shown separately: natural variation (one swap takes 3
+  minutes, the next 6) and uncertainty about its true average, which gives results their error range.
+- **Input values** start from today's settings, each marked "assumed" until a real measurement replaces it.
+  The simulation confirms that the equations add up, not how long a real task takes.

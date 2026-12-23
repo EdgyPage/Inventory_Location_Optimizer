@@ -1,0 +1,25 @@
+# Give every input a value, a spread and a certainty
+
+Type: grilling
+Status: open
+Blocked by: 03
+
+## Question
+
+HITL. For each input: its usual value, how much it naturally varies, how sure we are of it, and where that
+comes from?
+
+Settled: natural variation and uncertainty are carried and shown separately; values start from today's settings
+and are marked "assumed" until measured. From [the stocktake](../assets/formula-inventory.md):
+
+- No formula carries uncertainty today, and few carry the natural variation of times.
+- **Units per line is the largest omission.** The formulas assume a narrow spread. A wider one with the same
+  average raised a planned 1% of misses to between 2.5% and 4.8%.
+- Speeds are entered as seconds per foot: a 20% spread in speed adds about 4% to average time.
+- Dock load is very curved: 0.04 of doubt turns a 10-day recovery into 7 to 15 days.
+- Some constants came from runs and must be derived or declared: 8% pack loss, 0.45 spread of door time, the
+  1.02 load ratio.
+- No source yet: demand skew, how far items are popular in both channels, how often a dock spell happens, put
+  speeds, cart swap parts.
+
+Output: one table of inputs, ready for sliders. Any real timings the user has go in here.

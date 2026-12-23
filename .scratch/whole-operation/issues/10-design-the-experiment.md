@@ -1,8 +1,8 @@
-# Design the experiment
+# Design how the formulas are confirmed
 
 Type: grilling
 Status: open
-Blocked by: 04, 06
+Blocked by: 06, 18, 21
 
 ## Question
 
@@ -53,3 +53,22 @@ writes down its prediction and error band first, and the run can prove it wrong.
   and fresh seeds.
 - Settle here: the error bands, repeats per stage, what "agrees" means, and the tie margin per channel.
 - Known from [Model the system's limits and steady states](17-model-the-limits-and-steady-states.md): count at least 20 days after the spell; every policy sees the same demand.
+
+From the worker-count amendment to [Define the whole-operation objective](03-define-the-whole-operation-objective.md): every run must show that no count shaped the result, with nothing
+left over in put-away and no pick cut by the end of the day. Even a fixed write-back order is one arbitrary
+draw, so compare policies over several seeds.
+
+## Reframed 2026-12-23, by the redrawn destination
+
+Stage 4 is no longer a test of the claim. It compares each department solved alone with all solved together,
+as a baseline. New to settle, from [the stocktake](../assets/formula-inventory.md):
+
+- **How close counts as confirmed.** A starting suggestion: 2% of each department's hours, 0.1 point of
+  misses, 5% of finish time, 10% of recovery days. "No significant difference" is never a pass.
+- **Compare on the orders each run drew,** and test the demand formula separately, or a small store needs
+  hundreds of runs.
+- **Cover 20 to 30 inputs without a grid:** most time inputs only multiply counts, so confirm the counts.
+- **Badges on every output:** confirmed, extrapolated, not yet checked, limit crossed, refuted. A total takes
+  the worst badge among its parts.
+- Only 5 of 44 formulas are confirmed, all on today's rules. "Confirmed" means it matches the simulator, not a
+  real warehouse, and the report must say so.

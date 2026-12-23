@@ -99,3 +99,14 @@ By [Choose the ratios that define a warehouse](05-choose-the-scaling-ratios.md),
 **Amended again 2026-12-23** by [Model the system's limits and steady states](17-model-the-limits-and-steady-states.md): the shared-item department rules are the proportional split and evening
 out the gaps, with the top-off rule reported. In each channel the comparison is with the best of them there.
 First-half evidence now exists on misses in a rough model, and none on hours.
+
+## Superseded in purpose, 2026-12-23
+
+User: "I would like a cosed form optimization solvers for this. whtehter or not that backs up my suspiciion of
+greedy vs global optimization is a motivation for this effort, not a hypothesis I'm explicitly testing. Though
+it would be a good baseline. we may wat to design this as a seam between the departments so we can extend the
+cosed form matrix and interaction effects between departments and proccesses at a later date, but not now."
+
+- **No longer a test.** Nothing here has to be proved or refuted, and no margin or tie rule decides the project.
+- **Still used:** the department rules, what each may know, the dock spell and the rule that neither channel
+  may get worse. They define the baseline comparison: each department solved alone, against all solved together.

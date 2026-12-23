@@ -4,14 +4,15 @@ Label: wayfinder:map
 
 ## Destination
 
-A decision-ready spec for the redesigned project: the question it answers, the maths that predicts
-the answer before any run, the experiment that can detect it, and the architecture that carries it.
-The rebuild and the campaign each get their own map afterwards.
+A decision-ready spec for **a verified what-if report on the whole operation**: move any input and see the
+labour hours, their split between departments and the missed units, each with an error range. Closed-form
+equations give the answers, closed-form optimization finds the best settings, and the simulation confirms
+the equations. The spec covers the equations, the solvers, how they are confirmed, and the architecture that
+carries them. The build and the confirmation runs each get their own map afterwards.
 
-**The claim it is built to test** (user, 2026-12-22, restated with the user the same day in
-[State the local-versus-global hypothesis](issues/04-state-the-hypothesis.md)): choosing across
-departments keeps more goods on the shelf without using more hours, and judging a policy by one
-department's hours picks the wrong one.
+**Motivation, not a hypothesis** (user, 2026-12-23): the suspicion that departments which each optimize alone
+do not reach the best whole. The solvers compare the two as a baseline, whichever way it comes out.
+Redrawn from the first destination, which was built to test that claim.
 
 ## Notes
 
@@ -77,8 +78,19 @@ department's hours picks the wrong one.
     every unit on the shelf. The hypothesis answers this with one planned spell and time to recover.
 - **The dock figures above are one ratio.** k = 2.31 and 29.6 are both a dock load of about 1, because both
   sizes had four doors ([facts](assets/ratio-facts.md)).
+- **The direction, in the user's words** (2026-12-23; the Destination above follows it):
+  "transitioning this simulation work to confirmation of cllosed form performance evaluations where these
+  desicions nad equations in every part of the operation can be confirmed by simulation and otherwise modeled
+  by closed form optimization equations that take in to account variance at every nummeriical input eg how
+  long it takes to swap carts, how long it takes to pick in some aisle, how many paralel workers, etc. The
+  result could be a verified whatif report that slides through every parameter to calculated labor hour costs
+  and labor splits between departments. this is a much stronger direction for the extensive computation engine
+  that's already built besides drifting in to guided grid search for the sake of grid search."
 - **The simulation is there to test the maths** (user's direction, 2026-12-23): predict with the calculator
   first, then run. A run may refute a formula, never tune it.
+- **Where the formulas stand** ([stocktake](assets/formula-inventory.md)): of 44 needed, 5 are confirmed, all on
+  today's rules; 10 were compared with a run and missed or were weakly tested; 13 were checked only in rough
+  models; 5 are written but unchecked; 11 are missing.
 - **Practices borrowed from EDA_Helper and SQL-Composer** (`origin/dev` of each, 2026-12-21): test
   levels `near` / `standard` / `full` with `near` read off the import graph; one test registry;
   shards balanced by measured file seconds; a nightly for what a push leaves out, and a test that
@@ -86,8 +98,8 @@ department's hours picks the wrong one.
   sources; a green suite's fingerprint skipping an unchanged scope; tickets with `## Files` and
   `## Comments`, built one fresh agent per phase; one drift review per push, not per turn; one hook
   dispatcher; models named by alias.
-- Skills: `grilling` + `domain-modeling` on every grilling ticket; `codebase-design` on 08 and 09;
-  `prototype` on 06 and 08.
+- Skills: `grilling` + `domain-modeling` on every grilling ticket; `codebase-design` on 08, 09 and 19;
+  `prototype` on 06, 08 and 18.
 - Prior maps: [inbound-optimization](../inbound-optimization/map.md),
   [department-calibration](../department-calibration/map.md), [site-dock](../site-dock/map.md),
   [phase-2-campaign](../phase-2-campaign/map.md), [inbound-throughput](../inbound-throughput/map.md),
@@ -124,9 +136,6 @@ department's hours picks the wrong one.
 
 ## Not yet specified
 
-- **The staffing split as an output** -- whether the best split of pickers, put-away and receiving is
-  turned into a recommendation. No crew is declared now; hours per department are the raw split. Hangs
-  on 10.
 - **What the store channel is for** beyond its own sales. It also stores overflow for fulfillment; whether
   it is a second regime worth sweeping hangs on 06.
 - **The rebuild's order and its answer-key protocol** -- hangs on 09.
@@ -139,3 +148,6 @@ department's hours picks the wrong one.
 ## Out of scope
 
 - **Building the redesigned core, and running the campaign** -- each is its own map after this one.
+- **A full matrix of interaction effects between departments and processes.** The user wants the seam between
+  departments designed so that it can be added "at a later date, but not now" (2026-12-23). That includes taking handoff
+  time out of the task times and finding where interaction effects and staffing settle against each other.

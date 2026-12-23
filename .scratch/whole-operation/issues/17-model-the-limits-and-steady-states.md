@@ -67,7 +67,7 @@ Resolved 2026-12-23 with the user, who accepted every recommendation. Prototype:
 4. **"Emptier shelf" is two department rules:** split in proportion to each gap, and even out the two gaps.
    The user's top-off rule is reported beside them.
 5. **Unload time:** a shared item keeps the time it has today, wherever it goes.
-6. **"Neither channel worse"** compares with the best department rule in each channel separately. [Design the experiment](10-design-the-experiment.md) sets
+6. **"Neither channel worse"** compares with the best department rule in each channel separately. [Design how the formulas are confirmed](10-design-the-experiment.md) sets
    what counts as a tie.
 7. **Skew needs a second number:** the top 1% of items take about 21% of lines, beside 75% on the top 20%. No
    source was found; a flatter pattern is a comparison.
@@ -76,5 +76,5 @@ Resolved 2026-12-23 with the user, who accepted every recommendation. Prototype:
 code does now; the dock limit is declared in seconds, since whole doors cannot give 0.75 at today's demand;
 items wanting more than one line a day are capped by the present sampler.
 
-**The user's next idea,** carried to [Design the experiment](10-design-the-experiment.md): "a calculator gives us something to test against. maybe the
+**The user's next idea,** carried to [Design how the formulas are confirmed](10-design-the-experiment.md): "a calculator gives us something to test against. maybe the
 simulationscan be used to test our mathematical models."
