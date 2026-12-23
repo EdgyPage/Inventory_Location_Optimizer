@@ -75,3 +75,6 @@ as a baseline. New to settle, from [the stocktake](../assets/formula-inventory.m
 
 From [Design the seam between departments](19-design-the-seam-between-departments.md): check each department's formula on the lists the run itself produced, then swap lists one at a time
 to find which one causes a gap in the total. A total can look right while two departments are wrong.
+
+From [Design the core modelling module](22-design-the-core-modelling-module.md): say for each formula what a run can test. A task time shared by the equation and the simulator is not
+tested by a run; counts, order, fill and misses are.

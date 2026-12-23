@@ -106,7 +106,7 @@ My check, 300,000 visits per case [toy]:
 | Average pick, share of cart | Spread (sd / mean) | Present formula | Simple correction | Cart-fill calculation |
 |---|---|---|---|---|
 | 5% | 0.5 | -1.3% | 0.0% | -0.1% |
-| 13% (like fulfillment) | 0.82 | -8.5% | +0.2% | 0.0% |
+| 13% (closer to the store; corrected 2026-12-23, fulfillment picks average 5%) | 0.82 | -8.5% | +0.2% | 0.0% |
 | 25% | 1.5 | -20.2% | +6.1% | 0.0% |
 | 40% | 1.5 | -15.6% | +35.2% | -0.1% |
 

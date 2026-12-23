@@ -2,7 +2,7 @@
 
 Type: prototype
 Status: open
-Blocked by: 02, 18, 19
+Blocked by: 02, 18, 19, 22
 
 ## Question
 
@@ -52,3 +52,6 @@ the settled rules cheaply.
 From [Design the seam between departments](19-design-the-seam-between-departments.md): the slice is the first real test of the seam. The run must record what the lists need, and probably
 does not yet: first picks apart from returns, one row per reorder as it fires, and pick time in its parts.
 Reorders must follow demand and count units owed; the code now checks after a pick and ignores them.
+
+From [Model the cart swap](18-model-the-cart-swap.md) and [Design the core modelling module](22-design-the-core-modelling-module.md): the slice starts with the cart swap, since its count is what a run can really test, and it
+must show the full trace of one number from report to source.

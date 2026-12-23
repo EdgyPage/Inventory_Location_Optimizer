@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>PROTOTYPE: What does a cart swap cost?</title>
+<style>
+.viz-root{color-scheme:light;--bg:#f7f7f6;--surface-1:#fff;--text-primary:#191919;--text-secondary:#666;--line:#e2e2df;--series-1:#257de0;--soft:#e9f2fd;--bad:#b3261e;--good:#0b6b1c}
+@media (prefers-color-scheme:dark){.viz-root{color-scheme:dark;--bg:#111;--surface-1:#191919;--text-primary:#efefef;--text-secondary:#9c9c9c;--line:#333;--series-1:#338ced;--soft:#14283d;--bad:#ff8a80;--good:#6fd181}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text-primary);font:16px/1.5 system-ui,sans-serif}
+main{max-width:1080px;margin:0 auto;padding:32px 20px 60px}h1{font-size:28px;line-height:1.2;margin:0 0 8px}h2{font-size:18px;margin:0 0 12px}p{margin:0 0 10px;max-width:72ch}
+.sub{color:var(--text-secondary);font-size:14px}.card{background:var(--surface-1);border:1px solid var(--line);border-radius:10px;padding:18px;margin-top:16px}
+.grid{display:grid;grid-template-columns:340px minmax(0,1fr);gap:16px;align-items:start}@media(max-width:820px){.grid{grid-template-columns:minmax(0,1fr)}}
+button{font:inherit;font-size:14px;padding:7px 12px;border:1px solid var(--line);border-radius:7px;background:var(--surface-1);color:inherit;cursor:pointer}button[aria-pressed=true],button[aria-selected=true]{background:var(--soft);border-color:var(--series-1)}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--series-1);outline-offset:2px}.row{display:flex;flex-wrap:wrap;gap:8px}
+label{display:block;font-size:14px;margin-top:12px}label b{float:right;font-weight:600;font-variant-numeric:tabular-nums}input[type=range]{width:100%;accent-color:var(--series-1);margin:4px 0 0}select{font:inherit;font-size:14px;width:100%;padding:6px;margin-top:4px;background:var(--surface-1);color:inherit;border:1px solid var(--line);border-radius:6px}
+.lim{margin:12px 0}.lim .t{display:flex;justify-content:space-between;gap:12px;font-size:14px}.bar{position:relative;height:12px;background:var(--line);border-radius:4px;margin-top:4px}.bar i{display:block;height:100%;background:var(--series-1);border-radius:0 4px 4px 0;min-width:2px}.bar u{position:absolute;top:-4px;bottom:-4px;width:2px;background:var(--text-primary)}
+.over{color:var(--bad);font-weight:600}.ok{color:var(--good)}.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:14px}.tile b{display:block;font-size:24px;line-height:1.2;font-variant-numeric:tabular-nums}.tile span{font-size:13px;color:var(--text-secondary)}
+.verdict{font-size:18px;font-weight:600;margin-bottom:4px}svg{display:block;width:100%;height:auto}svg text{fill:var(--text-secondary);font-size:12px}.tip{min-height:22px;font-size:14px}
+table{border-collapse:collapse;width:100%;font-size:14px;font-variant-numeric:tabular-nums}th,td{text-align:right;padding:6px 8px;border-bottom:1px solid var(--line)}th:first-child,td:first-child{text-align:left}.scroll{overflow-x:auto}details summary{cursor:pointer}
+</style></head><body class="viz-root"><main>
+<h1>What does a cart swap cost?</h1>
+<p>When the next pick does not fit, the picker takes the full cart to a swap point, drops it, collects an empty one and goes back. See how the rules and times change the hours.</p>
+<p class="sub">Prototype. Formulas, not a simulation, at today's demand with 400,000 items. Drop and collect times, swap points and lane spacing are assumed: no published figures were found.</p>
+<div class="grid"><section class="card"><h2>How it works</h2><div class="row" id="ch"></div><label>Aisle rule<select id="lane"></select></label><div id="ctl"></div><div class="row" style="margin-top:16px"><button id="reset">Back to starting values</button></div></section>
+<div><section class="card" aria-live="polite"><div class="verdict" id="v"></div><p class="sub" id="v2"></p><div class="tiles" id="tiles" style="margin-top:12px"></div></section>
+<section class="card"><h2>Where the time in one swap goes</h2><div id="parts"></div></section>
+<section class="card"><h2>The lane rules compared</h2><div class="scroll"><table id="tab"></table></div><p class="sub" style="margin-top:10px">Same settings, changing only the rule. "Change" is against today's fixed charge, as a share of all picking hours in this channel.</p></section></div></div>
+<section class="card"><details><summary>How to read the ranges, and what is left out</summary><ul><li><b>Usual day-to-day swing</b> comes from busy and quiet days. More measuring does not shrink it.</li><li><b>Not knowing the true times</b> is the middle 90% when drop, collect, walking speed, swap points and cart fill are each drawn from a low, likely and high value. Measuring shrinks it.</li><li>How full a cart is when swapped is a result: the picker loads until the next pick does not fit. The order of picks hardly changes it.</li><li>Waiting for a cart is not counted. It delays the finish but is not labour in this project.</li><li>Pick sizes come from a generated catalogue. Swaps a day come from a recorded run, scaled up tenfold.</li><li>About 12% of recorded fulfillment swaps are not explained by the count formula.</li><li>A runner who brings carts is not shown: the hours mostly move to the runner.</li></ul></details></section>
+</main><script>
+// Pure model: count, time and spread of cart swaps. One continuous cart, starting each day empty.
+const Swap=(()=>{
+const CH={ff:{A:848.4,m:.054,c:.52,phi:.30,cv:1/4,vy:4,y:3,sy:1.7,p:8,v:2,fixed:240,pick:168.6},store:{A:153.8,m:.110,c:.88,phi:1.2,cv:1/3,vy:2,y:20,sy:11.5,p:15,v:3,fixed:300,pick:163.9}};
+const LANES={follow:'One-way: nothing goes against the flow',person:'One-way: the person may, but no cart',empty:'One-way: the person may, with an empty cart',mouth:'Anything may; swap points at one end',both:'Anything may; swap points at both ends'};
+function one(ch,s){
+  const C=CH[ch],{v,L,G}=s,D=G*C.p/2,follow=s.lane=='follow'||s.lane=='person';
+  const r=C.m*(1+C.c*C.c)/2,K=Math.max(0,C.A/(s.full-r)-.5);
+  const W={follow:2*L/v,person:L/v+L/s.vf,empty:L/v,mouth:L/v,both:L/(2*v)}[s.lane],vW={follow:0,person:0,empty:L*L/(3*v*v),mouth:L*L/(3*v*v),both:L*L/(12*v*v)}[s.lane];
+  const X=(follow?D+C.p*C.p/D:D)/v,climb=2*C.y/C.vy,hand=s.drop+s.collect,T=W+X+climb+hand;
+  const v1=vW+D*D/(3*v*v)+(2*C.sy/C.vy)**2+30*30;
+  const H=K*T/3600,line=Math.sqrt(K*v1+C.phi*K*T*T)/3600,day=Math.sqrt(K*v1+(C.phi*K+(C.cv*K)**2)*T*T)/3600;
+  return{fill:s.full-r,K,T,parts:{'Walking in the lane':W,'Walking to the swap point':X,'Climbing':climb,'Dropping the full cart':s.drop,'Collecting an empty one':s.collect},H,line,day,sd:Math.sqrt(v1),today:C.A/(1-r)*C.fixed/3600-.5*C.fixed/3600,pick:C.pick}}
+const R={drop:[10,90],collect:[15,120],G:[4,40],full:[.7,1]};
+function tri(u,a,m,b){if(b<=a)return a;const f=(m-a)/(b-a);return u<f?a+Math.sqrt(u*(b-a)*(m-a)):b-Math.sqrt((1-u)*(b-a)*(b-m))}
+function band(ch,s,n=3000){let x=12345;const rnd=()=>{x=(x*1103515245+12345)%2147483648;return x/2147483648},o=[];
+  for(let i=0;i<n;i++){const q={...s};for(const k in R)q[k]=tri(rnd(),Math.min(R[k][0],s[k]),s[k],Math.max(R[k][1],s[k]));q.v=tri(rnd(),Math.min(2,s.v),s.v,Math.max(3.9,s.v));o.push(one(ch,q).H)}
+  o.sort((a,b)=>a-b);return[o[Math.floor(n*.05)],o[Math.floor(n*.95)]]}
+return{one,band,CH,LANES}})();
+if(typeof module!=='undefined')module.exports=Swap;
+
+const $=i=>document.getElementById(i),base=c=>({L:200,G:10,vf:3.9,drop:30,collect:45,full:1,v:Swap.CH[c].v,lane:c=='ff'?'follow':'mouth'});let c='ff',s=base(c);
+const D=[['drop','Drop the full cart',5,120,5,v=>v+' s'],['collect','Collect an empty cart',5,150,5,v=>v+' s'],['v','Walking speed with a cart',1.5,5,.1,v=>v.toFixed(1)+' ft/s'],['vf','Walking speed without a cart',1.5,5,.1,v=>v.toFixed(1)+' ft/s'],['G','Aisles sharing a swap point',2,40,1,v=>v],['L','Length of an aisle',50,300,10,v=>v+' ft'],['full','Cart space boxes can really use',.6,1,.01,v=>(100*v).toFixed(0)+'%']];
+$('ctl').innerHTML=D.map(d=>`<label>${d[1]} <b id="v_${d[0]}"></b><input type="range" data-k="${d[0]}" min="${d[2]}" max="${d[3]}" step="${d[4]}"></label>`).join('');
+$('ctl').oninput=e=>{s={...s,[e.target.dataset.k]:+e.target.value};draw()};$('lane').onchange=e=>{s={...s,lane:e.target.value};draw()};
+$('ch').innerHTML='<button data-c="ff">Fulfillment</button><button data-c="store">Store</button>';$('ch').onclick=e=>{if(e.target.dataset.c){c=e.target.dataset.c;s=base(c);draw()}};$('reset').onclick=()=>{s=base(c);draw()};
+const tile=(v,t)=>`<div class="tile"><b>${v}</b><span>${t}</span></div>`,sg=x=>(x>0?'+':x<0?'\u2212':'')+Math.abs(x).toFixed(1);
+const lanes=()=>Object.entries(Swap.LANES).filter(x=>c=='ff'||x[0]=='mouth'||x[0]=='both').map(([k,t])=>[k,c=='ff'?t:t.replace('Anything may; swap','Two-way aisle, swap')]);
+function draw(){$('lane').innerHTML=lanes().map(([k,t])=>`<option value="${k}">${t}</option>`).join('');const o=Swap.one(c,s),b=Swap.band(c,s),t=Swap.one(c,base(c)).today,d=o.H-t;for(const q of D){document.querySelector(`[data-k=${q[0]}]`).value=s[q[0]];$('v_'+q[0]).textContent=q[5](s[q[0]])}$('lane').value=s.lane;[...$('ch').children].forEach(x=>x.setAttribute('aria-pressed',x.dataset.c==c));document.querySelector('[data-k=vf]').disabled=s.lane!='person';
+$('v').textContent=`${o.H.toFixed(0)} hours a day on cart swaps`;$('v2').textContent=`Today's fixed charge gives ${t.toFixed(0)} hours. This is ${Math.abs(d)<.5?'about the same':Math.abs(d).toFixed(0)+' hours '+(d>0?'more':'less')+`, or ${sg(100*d/o.pick)}% of ${c=='ff'?'fulfillment':'store'} picking`}.`;
+$('tiles').innerHTML=tile(o.K.toFixed(0),'swaps a day')+tile(o.T.toFixed(0)+' s','average time for one swap')+tile((100*o.fill).toFixed(0)+'%','of the cart filled when it is swapped')+tile('\u00b1'+o.day.toFixed(0)+' h','usual day-to-day swing')+tile(b[0].toFixed(0)+' to '+b[1].toFixed(0)+' h','not knowing the true times');
+const P=Object.entries(o.parts),m=Math.max(...P.map(x=>x[1]));$('parts').innerHTML=P.map(([k,v])=>`<div class="lim" title="${k}: ${v.toFixed(0)} seconds"><div class="t"><span>${k}</span><span>${v.toFixed(0)} s</span></div><div class="bar"><i style="width:${100*v/m}%"></i></div></div>`).join('');
+$('tab').innerHTML='<thead><tr><th>Aisle rule</th><th>Seconds each</th><th>Hours a day</th><th>Change</th></tr></thead><tbody>'+lanes().map(([k,n])=>{const q=Swap.one(c,{...s,lane:k});return`<tr${k==s.lane?' style="background:var(--soft)"':''}><td>${n}</td><td>${q.T.toFixed(0)}</td><td>${q.H.toFixed(1)}</td><td>${sg(100*(q.H-t)/o.pick)}%</td></tr>`}).join('')+'</tbody>'}
+draw();
+</script></body></html>

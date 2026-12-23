@@ -23,3 +23,6 @@ and are marked "assumed" until measured. From [the stocktake](../assets/formula-
   speeds, cart swap parts.
 
 Output: one table of inputs, ready for sliders. Any real timings the user has go in here.
+
+From [Model the cart swap](18-model-the-cart-swap.md): drop 30 s (10 to 90), collect 45 s (15 to 120), aisles per swap point 10 (4 to 40), all assumed. The user
+accepts assumed distributions as long as every number can be traced to its source; see [Design the core modelling module](22-design-the-core-modelling-module.md).

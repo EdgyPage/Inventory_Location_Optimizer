@@ -222,6 +222,15 @@ _Avoid_: backlog (goods not yet unloaded), carryover
 How much a quantity differs from one task or day to the next. More data does not shrink it.
 _Avoid_: noise, error
 
+**Trace**:
+The record of where a number came from: its equation, the inputs used, each input's source, and whether a
+run has confirmed it.
+_Avoid_: log, citation
+
+**Assumed**:
+Said of an input whose value has no measurement or source. It may be used as long as the trace shows it.
+_Avoid_: default, placeholder
+
 **Input uncertainty**:
 How unsure we are of an input's true average. It gives a result its error range, and measuring shrinks it.
 _Avoid_: variance, spread

@@ -88,6 +88,8 @@ Redrawn from the first destination, which was built to test that claim.
   that's already built besides drifting in to guided grid search for the sake of grid search."
 - **The simulation is there to test the maths** (user's direction, 2026-12-23): predict with the calculator
   first, then run. A run may refute a formula, never tune it.
+- **Every number must be traceable by code** (user, 2026-12-23): to its equation, its inputs, their sources and
+  whether a run confirmed it, the same way every time. Assumptions are fine when the trace shows them.
 - **Where the formulas stand** ([stocktake](assets/formula-inventory.md)): of 44 needed, 5 are confirmed, all on
   today's rules; 10 were compared with a run and missed or were weakly tested; 13 were checked only in rough
   models; 5 are written but unchecked; 11 are missing.
@@ -98,7 +100,7 @@ Redrawn from the first destination, which was built to test that claim.
   sources; a green suite's fingerprint skipping an unchanged scope; tickets with `## Files` and
   `## Comments`, built one fresh agent per phase; one drift review per push, not per turn; one hook
   dispatcher; models named by alias.
-- Skills: `grilling` + `domain-modeling` on every grilling ticket; `codebase-design` on 08, 09 and 19;
+- Skills: `grilling` + `domain-modeling` on every grilling ticket; `codebase-design` on 08, 09, 19 and 22;
   `prototype` on 06, 08 and 18.
 - Prior maps: [inbound-optimization](../inbound-optimization/map.md),
   [department-calibration](../department-calibration/map.md), [site-dock](../site-dock/map.md),
@@ -136,6 +138,9 @@ Redrawn from the first destination, which was built to test that claim.
 - [Design the seam between departments](issues/19-design-the-seam-between-departments.md): departments pass
   lists and report tasks to one place that adds up the time; one pass gives the answer; the user's department
   table from Staffing_Optimizer is the overview, where interactions attach later.
+- [Model the cart swap](issues/18-model-the-cart-swap.md): swap time is built from walking, climbing, drop and
+  collect; how full carts get follows from pick sizes; fulfillment swaps cost about 8% more of its picking hours
+  than the fixed charge, the store 3% less; [a calculator](assets/cart-swap-calculator.html) shows it.
 
 ## Not yet specified
 
