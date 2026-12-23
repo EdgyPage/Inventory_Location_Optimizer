@@ -61,3 +61,6 @@ check the number of swaps against the formula, band set beforehand. Show the ful
 
 From [Compose costs from actions](23-compose-costs-from-actions.md): the simulator also needs trailers emptied last in, first out, pallets put away in one move, and a dock limit in
 pallets.
+
+From [Derive the hours for every department](06-derive-the-predicted-effect.md): the simulator charges each put-away as its own walk from the aisle mouth. It needs carts, sorted by type only,
+for fulfillment items and store singletons. Check aisle trips per cart, since that count drives the largest cost.

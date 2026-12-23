@@ -1,0 +1,40 @@
+# ONE CHANNEL, ONE DAY.  Rows are grouped by bin type: n a day, units a day, hands = seconds of moving by hand a day before the
+# height factor, ft and up = mean distance and height of that bin type, m = its mean height factor, gap_up = mean height between two bins.
+# ---- put-away and packing: rows 'packs'
+# Goods not on a pallet ride on a cart, sorted by type and no further.  Their bins are chosen without regard to each other, so a
+# cart goes wherever they happen to be: that cost is what choosing bins is measured against.  Pallets go one at a time.
+put_loads  [carts/day] = sum(vol * (1 - pallet) for vol, pallet in packs) / cart
+put_gap    [cart]      = cases(sum(vol2 * (1 - pallet) for vol2, pallet in packs) / (2 * cart * sum(vol * (1 - pallet) for vol, pallet in packs)) if put_loads > 0, else 0)
+rounds     [carts/day] = max(1, put_loads / (1 - put_gap) / types)            # carts a day for one type; at least one goes out
+blind      [aisles/day] = sum((1 - pallet) * rounds * aisles * (1 - exp(-n / (rounds * aisles))) for n, pallet, aisles in packs)
+together   [aisles/day] = sum((1 - pallet) * rounds * types * (1 - exp(-n / (rounds * types))) for n, pallet in packs)   # best case: a cart needs one aisle for each bin size it holds
+trips      [aisles/day] = cases(together if bins_together > 0, else blind)
+far_share              = cases(sum((1 - pallet) * rounds * aisles * (1 - (1 - exp(-n / (rounds * aisles))) * rounds * aisles / n) for n, pallet, aisles in packs) / blind if blind > 0, else 0)   # how far down a two-way aisle the last stop is
+put_walk   [s/day] = (sum(n * pallet * ft for n, pallet, ft in packs) + trips * lane * cases(1 if one_way > 0, else far_share)) / put_v
+put_lift   [s/day] = (sum(n * pallet * up for n, pallet, up in packs) + sum((1 - pallet) * n * (gap_up + ((1 + lower) * up - gap_up) * trips / hand_packs) for n, pallet, up, gap_up in packs)) / put_vy
+hand_packs [packs/day] = max(1e-9, sum(n * (1 - pallet) for n, pallet in packs))
+put_pallet [s/day] = sum(n * pallet * (load + load_ft * up) for n, pallet, up in packs)      # one move, no height factor
+put_stop   [s/day] = sum(n * (1 - pallet) * m for n, pallet, m in packs) * r_stop * stop
+put_label  [s/day] = sum(units * (1 - pallet) * m for units, pallet, m in packs) * r_label * label
+put_hands  [s/day] = sum(hands * (1 - pallet) * m for hands, pallet, m in packs)             # one item at a time
+put_h      [h/day] = (put_walk + put_lift + put_pallet + put_stop + put_label + put_hands) / 3600
+pack_h     [h/day] = per_item * (packed_units + penalty * awkward_units) / 3600
+# ---- picking: rows 'visits' (vol = cu in a day, vol2 = sum of squared pick volumes a day), aisles of that bin type
+opened     [aisles/day] = sum(aisles * (1 - exp(-hit)) for aisles, hit in visits)   # hit = order lines a day that open one given aisle: sum over lines of 1 - (1 - 1/aisles)^(bins the line visits)
+far_ft     [ft/day] = sum(aisles * (lane - lane * (1 - exp(-hit)) / hit) for aisles, hit in visits)
+walk       [s/day] = cases(lane * opened if one_way > 0, else (1 + walk_back) * far_ft) / v
+lift_ft    [ft/day] = sum(aisles * (1 - exp(-hit)) * (1 + lower) * up + (n - aisles * (1 - exp(-hit))) * gap_up for n, aisles, hit, up, gap_up in visits)
+lift       [s/day] = lift_ft / vy
+stops      [s/day] = stop * sum(n * m for n, m in visits)
+labels     [s/day] = label * sum(units * m for units, m in visits)
+by_hand    [s/day] = sum(hands * m for hands, m in visits)
+pick_h     [h/day] = (walk + lift + stops + labels + by_hand) / 3600                            # cart swaps not in it
+# ---- cart swaps: one continuous cart, swapped at the first pick that does not fit
+loads      [carts/day] = sum(vol for vol in visits) / cart
+gap        [cart]      = sum(vol2 for vol2 in visits) / (2 * cart * sum(vol for vol in visits))
+swaps      [swaps/day] = max(0, loads / (1 - gap) - 1/2)
+point      [ft]        = group * spacing / 2
+swap_walk  [s]         = cases(2 * lane + point + spacing^2 / point if one_way > 0, else lane + point) / v
+swap_up    [ft]        = sum(vol * up for vol, up in visits) / sum(vol for vol in visits)
+swap_s     [s]         = swap_walk + 2 * swap_up / vy + drop + collect
+swap_h     [h/day]     = swaps * swap_s / 3600

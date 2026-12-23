@@ -1,0 +1,11 @@
+# BOTH CHANNELS.  A move is a store tour of its own before picking (the channel equations on rows 'moved out') plus a fulfillment put-away.
+move_h   [h/day] = move_pick_h + move_swap_h + move_put_h
+total_h  [h/day] = put_S + put_F + pack_S + pack_F + pick_S + pick_F + swap_S + swap_F + move_h      # unloading: not modelled
+echo             = sum(p^2 for p in delay_days)                        # how far the delay smooths one day's orders
+sd_pick_S [h]    = sqrt(fixed_S^2 + (cv_S * lines_S * more_S)^2)       # more = hours of ONE more line
+sd_pick_F [h]    = sqrt(fixed_F^2 + (cv_F * lines_F * more_F)^2)
+in_S      [h]    = put_S + pack_S
+in_F      [h]    = put_F + pack_F
+sd_in_S   [h]    = in_S * sqrt(cv_S^2 * echo + (1 - echo) / trailers)
+sd_in_F   [h]    = in_F * sqrt(cv_F^2 * echo + (1 - echo) / trailers)
+sd_total  [h]    = sqrt(sd_pick_S^2 + sd_pick_F^2 + echo * ((cv_S * in_S)^2 + (cv_F * in_F)^2) + (1 - echo) / trailers * (in_S + in_F)^2)

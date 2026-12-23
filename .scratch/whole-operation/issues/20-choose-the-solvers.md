@@ -31,3 +31,9 @@ column giving everything one unit of demand costs.
 
 From [Compose costs from actions](23-compose-costs-from-actions.md): the choices are which trailer to work, which channel gets a shared item at packing, which bin, and later
 moves. Re-run the comparison of rules before relying on which choice matters most.
+
+From [Derive the hours for every department](06-derive-the-predicted-effect.md): **the bin a cart's goods go to is the largest choice by far,** worth up to 37% to 39% of all hours, against under 1%
+for the channel split and nothing measurable for trailer order. The baseline is blind placement from carts sorted by
+type only. A bin-choosing rule may know which bins are free; the cart may not be sorted in advance by that knowledge.
+Put-away and picking both depend on the same bin, so this is also where solving departments alone and together could
+differ. First question: how much of the ceiling survives when free bins are where past picks left them?

@@ -245,6 +245,11 @@ Said of a task time the user chose to be readable and to give a clear lever, suc
 judged by whether it agrees with the other times, not by a measurement.
 _Avoid_: assumed (no thought behind it), calibrated
 
+**Blind placement**:
+Putting goods into any free bin without regard to where the rest of the cart is going. The starting point
+that a bin-choosing rule is measured against.
+_Avoid_: random (says nothing about why), unsorted cart
+
 **Awkward item**:
 An item that takes longer to pack because it is heavy, or long and thin past set limits. Yes or no.
 _Avoid_: non-conveyable, fragile

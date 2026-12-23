@@ -121,3 +121,5 @@ pack     [s]  = per_item * (1 + penalty * awkward)
   was ordered first. Loading in reverse would fix that, but it is the supplier's choice, so it is a later lever.
 - **Rough policy comparisons made so far are void:** they charged store freight 14 to 17 times the dock time of
   fulfillment freight and let a crew choose pallets. "The channel choice does nearly all the work" must be tested again.
+
+**Added 2026-12-23:** the "stop" action includes walking from the dock to an aisle and between aisles, by the user.

@@ -1,7 +1,7 @@
 # Derive the hours for every department
 
 Type: prototype
-Status: open
+Status: resolved
 Blocked by: 03, 05, 17, 18, 19, 22, 23
 
 ## Question
@@ -91,3 +91,50 @@ From [Compose costs from actions](23-compose-costs-from-actions.md), which now c
 
 From [Compose costs from actions](23-compose-costs-from-actions.md), now settled: the tasks and actions are listed there. Hours to derive are put-away (pallets as a group, other
 goods item by item), picking, packing with the awkward test, moves, and cart swaps. Unloading is "not modelled".
+
+**Decided by the user, 2026-12-23:** walking from the dock to an aisle and from one aisle to the next is "already
+included" in the fixed times. Charge neither as its own walk.
+
+- Walking inside an aisle and the cart swap's own trip are still charged.
+- The start of a pallet move (30 s) stands where the fixed time stood, so it covers the same walk.
+- A move from store to fulfillment is a store pick plus a fulfillment put-away, with no added walk between them.
+- **What the report must say:** a larger building costs no extra walking between aisles. Fulfillment at 1.7 or 2.4
+  times its size will look free on that count.
+
+## Answer
+
+Resolved 2026-12-23 with the user. Try it: [the hours calculator](../assets/hours-calculator.html). Equations, checks and
+limits: [Hours for every department](../assets/hours-equations.md); to repeat it, [hours/](../assets/hours/README.md).
+
+| hours a day, 2.4x fulfillment shelves | today | slow commercial | parts site |
+|---|---|---|---|
+| put-away | 554 | 1,842 | 3,949 |
+| packing | 52 | 180 | 376 |
+| picking | 308 | 858 | 1,630 |
+| cart swaps | 111 | 376 | 793 |
+| moves | 8 | 28 | 67 |
+| **total** (unloading not modelled) | **1,033** | **3,283** | **6,815** |
+
+**Decided by the user**
+
+1. **Goods are put away from a loaded cart.** "They should be bringing a loaded cart with them." Carts hold only
+   fulfillment items and store singletons; pallets go one at a time.
+2. **Carts are sorted by type only.** "We are trying to measure if there is a value add in determining which bin an item
+   should get to, so sorted carts violate that principle by 'knowing' what bins are free in certain aisles. [...] These
+   are prohibitivey expensive to place on purpose. they are sorted by type ie furiture, electronics, etc, but no
+   further." So the starting point is blind on purpose, and dear on purpose.
+3. **Walking back out of a store aisle is not charged;** it is "baked in".
+
+Defaults not objected to: each channel's put-away walks at its own speed; a pallet holding one item is still one move.
+
+**What it shows**
+
+- **Choosing bins is where the hours are.** If a cart's goods always had bins together, put-away would save up to 379,
+  1,235, 2,680 h a day, about 37% to 39% of everything. That is a ceiling; free bins may not stand together.
+- **Which trailer first does not change hours,** only which items are missed (small site only, before the cart rule).
+- **The channel split changes hours by under 1%.** Topping off is cheapest and leaves the store missing most.
+- **Fulfillment space:** 1.7 times is slightly cheapest at today's demand, 2.4 times at the other two.
+- One more unit ordered costs about 127 s of work in the store and 86 s in fulfillment.
+
+**How far to trust it:** an independent small warehouse agreed within 0.2% on the total before the cart rule, and carts
+drawn trip by trip agree within 1% on walking after it. No simulator run was made. Moves ran 11% low in the first check.

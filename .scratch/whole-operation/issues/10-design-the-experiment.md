@@ -78,3 +78,6 @@ to find which one causes a gap in the total. A total can look right while two de
 
 From [Design the core modelling module](22-design-the-core-modelling-module.md): say for each formula what a run can test. A task time shared by the equation and the simulator is not
 tested by a run; counts, order, fill and misses are.
+
+From [Derive the hours for every department](06-derive-the-predicted-effect.md): counts to confirm, in order: packs per lot, bins per line, aisles opened, cart trips, swaps, moves. Bins that tie
+on quantity are now broken by location, which opened 6% fewer store aisles than chance in the check.
