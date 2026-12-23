@@ -119,3 +119,10 @@ driver was not run). No task duration takes a worker count.
 
 Hours are now put-away, picking, packing at the dock and moves from store to fulfillment. Unloading is a constant
 that cannot be optimized, so it is shown as "not modelled". The daily dock limit counts pallets.
+
+## Amended 2026-12-23: unfinished put-away carries over
+
+User: "Yes, change the rule". This replaces "everything unloaded is put away before the next day's picking" and, for
+put-away only, "no end-of-day cutoff". Goods can be picked only once they are on the shelf, and put-away not finished
+today carries into tomorrow. Worker counts still never enter the hours, but they can now change what is missed, so
+every comparison uses the same counts. Picking keeps no cutoff.

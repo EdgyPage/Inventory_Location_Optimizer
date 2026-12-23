@@ -4,11 +4,23 @@ Label: wayfinder:map
 
 ## Destination
 
-A decision-ready spec for **a verified what-if report on the whole operation**: move any input and see the
+**A working, verified what-if report on the whole operation**: move any input and see the
 labour hours, their split between departments and the missed units, each with an error range. Closed-form
 equations give the answers, closed-form optimization finds the best settings, and the simulation confirms
-the equations. The spec covers the equations, the solvers, how they are confirmed, and the architecture that
-carries them. The build and the confirmation runs each get their own map afterwards.
+the equations. Start from [the design principles](design-principles.md).
+
+**Redrawn 2026-12-23 to include the build, the experiments and the reports.** User: "I feel like we're making moves but
+staying in place. ... I want to align on design principles, reactor and create new code to support it, then set up
+the experiements to run, measure in reports". In order:
+
+1. **Principles:** one page, agreed.
+2. **Refactor and build:** one working path in this repo (packed, bin chosen, put away, picked, hours added up), with
+   the naive put and one assignment function, starting from
+   [the first slice](issues/08-prototype-the-thin-slice.md).
+3. **Experiments:** the other assignment functions against the naive put, pallets and small goods apart.
+4. **Reports:** hours by department, missed units, and where choosing a bin paid.
+
+A ticket not needed by the current step waits. Nothing is retired by waiting.
 
 **Motivation, not a hypothesis** (user, 2026-12-23): the suspicion that departments which each optimize alone
 do not reach the best whole. The solvers compare the two as a baseline, whichever way it comes out.
@@ -25,13 +37,11 @@ Redrawn from the first destination, which was built to test that claim.
   - **The warehouse is declared by ratios** -- turnover, order lines per SKU per day, days of stock,
     dock limit -- and SKU count and demand follow from them.
   - **No experiment runs unless the maths predicts an effect large enough to detect.**
-  - **Rebuild or refactor is decided by a thin slice**, not argued. The lean accepted while charting was
-    a small new core in THIS repo with the existing simulator as answer key; the second audit leans to
-    extending the existing driver. The user decides in ticket 09, after the slice.
+  - **Refactor in this repo**, settled 2026-12-23; the slice is the first piece of the real build.
   - **Tooling is split.** Now: a pinned environment, tests chosen from the import graph, basic CI,
     the slow end-of-turn hook out. After the redesign: shards, nightly runs, phased builds.
-- **Execution override: ON for the four tooling tasks** (12 to 15) **and the equations parser** (user, 2026-12-23).
-  Everything else decides.
+- **Execution override: ON for the four tooling tasks** (12 to 15), **the equations parser, and since 2026-12-23 the
+  build, the experiments and the reports.** Decisions still come before the code that rests on them.
 - **This map was first charted from a checkout that stopped at 2026-09-12.** On 2026-12-22 the 361
   missing commits were merged (`9c0bb4f8`) and the facts below rewritten. The earlier statement that
   the inbound sweep never ran was wrong. Fetch and compare with the remote before charting or auditing.
@@ -157,6 +167,8 @@ Redrawn from the first destination, which was built to test that claim.
 - [Choose the solvers](issues/20-choose-the-solvers.md): only bins get a solver, through the assignment functions, which
   must weigh the putter's walking and digging against the picker's time; bins are chosen when a pallet or full
   cart is packed; the move to the aisles is a cost set to 0; no function is picked until they are written as equations.
+- [Decide rebuild or refactor](issues/09-decide-rebuild-or-refactor.md): refactor in this repo and add new code beside it;
+  no second engine.
 
 ## Not yet specified
 
@@ -171,7 +183,6 @@ Redrawn from the first destination, which was built to test that claim.
 
 ## Out of scope
 
-- **Building the redesigned core, and running the campaign** -- each is its own map after this one.
 - **A full matrix of interaction effects between departments and processes.** The user wants the seam between
   departments designed so that it can be added "at a later date, but not now" (2026-12-23). That includes taking handoff
   time out of the task times and finding where interaction effects and staffing settle against each other. The

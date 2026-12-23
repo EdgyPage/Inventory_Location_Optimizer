@@ -29,3 +29,6 @@ that moving goods to the aisles costs 0 for now.
 - **To watch:** a cart holds about 14 packs, so a function that ranks the goods waiting together has far fewer to rank
   than when it saw the whole queue.
 - **Also missing in the code:** the existing `fifo` draws a random bin, so the naive put needs its own function.
+
+**2026-12-23:** the equations are written as working code with the repo's equation parser, not as a document, and feed
+[the first slice](08-prototype-the-thin-slice.md).

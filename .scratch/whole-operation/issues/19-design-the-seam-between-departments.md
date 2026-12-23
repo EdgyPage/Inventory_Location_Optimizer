@@ -104,3 +104,9 @@ with a new order for the same item.
 **Recorded now for later:** every task time is marked as including a handoff, with the seconds unknown, and
 counts keep aisle, channel, day and cause. The later balance between handoffs, interactions and staffing will
 make hours depend on worker counts, an exception to today's rule that the design makes explicit.
+
+## Amended 2026-12-23: put-away can fall behind
+
+Unfinished put-away now carries over ([the objective](03-define-the-whole-operation-objective.md)). So put-away gets a carried list
+like the yard's, and its wait adds to the dock's before goods reach the shelf. The loop still closes in one pass, but
+there is a second limit to test beside the dock: put-away hours a day must stay below putters times the day.

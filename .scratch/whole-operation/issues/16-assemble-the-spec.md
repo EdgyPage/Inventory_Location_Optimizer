@@ -16,3 +16,6 @@ to the user. The map closes when the user accepts it.
 
 The spec is for the verified what-if report: equations, solvers, the seam, input values with their two kinds
 of variation, how each formula is confirmed, and what the report shows.
+
+**2026-12-23:** the map now goes on to the build. [The design principles](../design-principles.md) are the page to build from, so
+a separate spec is written only if the build shows it needs one.

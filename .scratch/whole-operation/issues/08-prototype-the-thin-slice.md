@@ -64,3 +64,14 @@ pallets.
 
 From [Derive the hours for every department](06-derive-the-predicted-effect.md): the simulator charges each put-away as its own walk from the aisle mouth. It needs carts, sorted by type only,
 for fulfillment items and store singletons. Check aisle trips per cart, since that count drives the largest cost.
+
+## Reframed 2026-12-23: the first piece of the build
+
+No longer throwaway. One working path in this repo: goods packed, bins chosen, put away, picked, hours added up, with
+the naive put and one assignment function. It follows [the design principles](../design-principles.md), and must keep
+worker counts out of the hours while letting them set when work finishes. Which assignment function goes first comes from
+[Write the assignment functions as equations](24-write-the-assignment-functions-as-equations.md).
+
+**Carry-over, 2026-12-23:** put-away not finished today carries into tomorrow; goods shelved today are picked from
+tomorrow's round; picking has no cutoff. The slice declares the number of putters and the length of their day. Still
+to settle in the build: whether packing can fall behind the same way. Until then it finishes the day it starts.
