@@ -13,6 +13,8 @@ simulator or record function is registered with a `Mirror` and held equal to it 
   inbound    shipped items to pallets and trailers (next fit), and loads to crews
   pick       a day's picking under either drain order; the aisles a day opens; what
              one location is worth (the Palm form, where affinity enters)
+  put        one cart of small goods put away stop by stop, with digging for a particular
+             item (the seconds are `simconfig.tasks`)
   dock       the two throughput gates: doors held for whole trailers (rho_door) and the
              one-picker-per-aisle ceiling on picking (k*)
 """

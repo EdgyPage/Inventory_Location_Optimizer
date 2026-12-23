@@ -15016,6 +15016,16 @@
       "src": "Optimization/simconfig/models/pick.py::placement"
     },
     {
+      "dst": "Optimization/simconfig/tasks.py",
+      "kind": "imports",
+      "src": "Optimization/simconfig/models/put.py"
+    },
+    {
+      "dst": "Optimization/simconfig/models/put.py::Trip",
+      "kind": "calls",
+      "src": "Optimization/simconfig/models/put.py::cart_trip"
+    },
+    {
       "dst": "Warehouse/kernel/closed_form.py",
       "kind": "imports",
       "src": "Optimization/simconfig/models/reorders.py"
@@ -15269,6 +15279,166 @@
       "dst": "Optimization/simconfig/staffing.py::cut_share",
       "kind": "calls",
       "src": "Optimization/simconfig/staffing.py::solve_pickers"
+    },
+    {
+      "dst": "Optimization/simconfig/constants.py",
+      "kind": "imports",
+      "src": "Optimization/simconfig/tasks.py"
+    },
+    {
+      "dst": "Optimization/simconfig/equation_text.py",
+      "kind": "imports",
+      "src": "Optimization/simconfig/tasks.py"
+    },
+    {
+      "dst": "Optimization/simconfig/tasks.py::Input",
+      "kind": "calls",
+      "src": "Optimization/simconfig/tasks.py"
+    },
+    {
+      "dst": "Optimization/simconfig/tasks.py::_designed",
+      "kind": "calls",
+      "src": "Optimization/simconfig/tasks.py"
+    },
+    {
+      "dst": "Warehouse/kernel/closed_form.py",
+      "kind": "imports",
+      "src": "Optimization/simconfig/tasks.py"
+    },
+    {
+      "dst": "Warehouse/operations/putaway.py",
+      "kind": "imports",
+      "src": "Optimization/simconfig/tasks.py"
+    },
+    {
+      "dst": "Optimization/simconfig/tasks.py::Part",
+      "kind": "calls",
+      "src": "Optimization/simconfig/tasks.py::PACK"
+    },
+    {
+      "dst": "Optimization/simconfig/tasks.py::Task",
+      "kind": "calls",
+      "src": "Optimization/simconfig/tasks.py::PACK"
+    },
+    {
+      "dst": "Optimization/simconfig/tasks.py::Part",
+      "kind": "calls",
+      "src": "Optimization/simconfig/tasks.py::PICK"
+    },
+    {
+      "dst": "Optimization/simconfig/tasks.py::Task",
+      "kind": "calls",
+      "src": "Optimization/simconfig/tasks.py::PICK"
+    },
+    {
+      "dst": "Optimization/simconfig/tasks.py::Part",
+      "kind": "calls",
+      "src": "Optimization/simconfig/tasks.py::PUT"
+    },
+    {
+      "dst": "Optimization/simconfig/tasks.py::Task",
+      "kind": "calls",
+      "src": "Optimization/simconfig/tasks.py::PUT"
+    },
+    {
+      "dst": "Optimization/simconfig/tasks.py::Part",
+      "kind": "calls",
+      "src": "Optimization/simconfig/tasks.py::PUT_PALLET"
+    },
+    {
+      "dst": "Optimization/simconfig/tasks.py::Task",
+      "kind": "calls",
+      "src": "Optimization/simconfig/tasks.py::PUT_PALLET"
+    },
+    {
+      "dst": "Optimization/simconfig/tasks.py::Part",
+      "kind": "calls",
+      "src": "Optimization/simconfig/tasks.py::SWAP"
+    },
+    {
+      "dst": "Optimization/simconfig/tasks.py::Task",
+      "kind": "calls",
+      "src": "Optimization/simconfig/tasks.py::SWAP"
+    },
+    {
+      "dst": "Optimization/simconfig/tasks.py::_model",
+      "kind": "calls",
+      "src": "Optimization/simconfig/tasks.py::Task.model"
+    },
+    {
+      "dst": "Optimization/simconfig/tasks.py::Task",
+      "kind": "calls",
+      "src": "Optimization/simconfig/tasks.py::UNLOAD"
+    },
+    {
+      "dst": "Optimization/simconfig/tasks.py::Values.result",
+      "kind": "calls",
+      "src": "Optimization/simconfig/tasks.py::Values.record"
+    },
+    {
+      "dst": "Optimization/simconfig/tasks.py::_id",
+      "kind": "calls",
+      "src": "Optimization/simconfig/tasks.py::Values.record"
+    },
+    {
+      "dst": "Optimization/simconfig/tasks.py::Values.result",
+      "kind": "calls",
+      "src": "Optimization/simconfig/tasks.py::Values.seconds"
+    },
+    {
+      "dst": "Optimization/simconfig/tasks.py::Part",
+      "kind": "calls",
+      "src": "Optimization/simconfig/tasks.py::WAY_OUT"
+    },
+    {
+      "dst": "Optimization/simconfig/tasks.py::Task",
+      "kind": "calls",
+      "src": "Optimization/simconfig/tasks.py::WAY_OUT"
+    },
+    {
+      "dst": "Optimization/simconfig/tasks.py::Input",
+      "kind": "calls",
+      "src": "Optimization/simconfig/tasks.py::_designed"
+    },
+    {
+      "dst": "Optimization/simconfig/equation_text.py::parse_model",
+      "kind": "calls",
+      "src": "Optimization/simconfig/tasks.py::_model"
+    },
+    {
+      "dst": "Optimization/simconfig/equation_text.py::to_text",
+      "kind": "calls",
+      "src": "Optimization/simconfig/tasks.py::channel_values"
+    },
+    {
+      "dst": "Optimization/simconfig/tasks.py::Values",
+      "kind": "calls",
+      "src": "Optimization/simconfig/tasks.py::channel_values"
+    },
+    {
+      "dst": "Optimization/simconfig/tasks.py::_designed",
+      "kind": "calls",
+      "src": "Optimization/simconfig/tasks.py::channel_values"
+    },
+    {
+      "dst": "Warehouse/kernel/closed_form.py::handle_var_equation",
+      "kind": "calls",
+      "src": "Optimization/simconfig/tasks.py::channel_values"
+    },
+    {
+      "dst": "Warehouse/kernel/closed_form.py::height_multiplier_equation",
+      "kind": "calls",
+      "src": "Optimization/simconfig/tasks.py::channel_values"
+    },
+    {
+      "dst": "Optimization/simconfig/equation_text.py::parse_model",
+      "kind": "calls",
+      "src": "Optimization/simconfig/tasks.py::replay"
+    },
+    {
+      "dst": "Optimization/simconfig/tasks.py::_id",
+      "kind": "calls",
+      "src": "Optimization/simconfig/tasks.py::replay"
     },
     {
       "dst": "Warehouse/catalog/Affinity_Store.py",
@@ -43861,6 +44031,46 @@
       "public": true
     },
     {
+      "file": "Optimization/simconfig/models/put.py",
+      "id": "Optimization/simconfig/models/put.py",
+      "kind": "module",
+      "module": "Optimization/simconfig/models/put.py",
+      "name": "Optimization.simconfig.models.put",
+      "public": true
+    },
+    {
+      "file": "Optimization/simconfig/models/put.py",
+      "id": "Optimization/simconfig/models/put.py::Stop",
+      "kind": "class",
+      "module": "Optimization/simconfig/models/put.py",
+      "name": "Stop",
+      "public": true
+    },
+    {
+      "file": "Optimization/simconfig/models/put.py",
+      "id": "Optimization/simconfig/models/put.py::Trip",
+      "kind": "class",
+      "module": "Optimization/simconfig/models/put.py",
+      "name": "Trip",
+      "public": true
+    },
+    {
+      "file": "Optimization/simconfig/models/put.py",
+      "id": "Optimization/simconfig/models/put.py::cart_trip",
+      "kind": "function",
+      "module": "Optimization/simconfig/models/put.py",
+      "name": "cart_trip",
+      "public": true
+    },
+    {
+      "file": "Optimization/simconfig/models/put.py",
+      "id": "Optimization/simconfig/models/put.py::cart_trip.way_out",
+      "kind": "function",
+      "module": "Optimization/simconfig/models/put.py",
+      "name": "way_out",
+      "public": true
+    },
+    {
       "file": "Optimization/simconfig/models/reorders.py",
       "id": "Optimization/simconfig/models/reorders.py",
       "kind": "module",
@@ -44298,6 +44508,262 @@
       "kind": "function",
       "module": "Optimization/simconfig/staffing.py",
       "name": "units_cv",
+      "public": true
+    },
+    {
+      "file": "Optimization/simconfig/tasks.py",
+      "id": "Optimization/simconfig/tasks.py",
+      "kind": "module",
+      "module": "Optimization/simconfig/tasks.py",
+      "name": "Optimization.simconfig.tasks",
+      "public": true
+    },
+    {
+      "file": "Optimization/simconfig/tasks.py",
+      "id": "Optimization/simconfig/tasks.py::Hours",
+      "kind": "class",
+      "module": "Optimization/simconfig/tasks.py",
+      "name": "Hours",
+      "public": true
+    },
+    {
+      "file": "Optimization/simconfig/tasks.py",
+      "id": "Optimization/simconfig/tasks.py::Hours.__init__",
+      "kind": "function",
+      "module": "Optimization/simconfig/tasks.py",
+      "name": "__init__",
+      "public": false
+    },
+    {
+      "file": "Optimization/simconfig/tasks.py",
+      "id": "Optimization/simconfig/tasks.py::Hours.by",
+      "kind": "function",
+      "module": "Optimization/simconfig/tasks.py",
+      "name": "by",
+      "public": true
+    },
+    {
+      "file": "Optimization/simconfig/tasks.py",
+      "id": "Optimization/simconfig/tasks.py::Hours.charge",
+      "kind": "function",
+      "module": "Optimization/simconfig/tasks.py",
+      "name": "charge",
+      "public": true
+    },
+    {
+      "file": "Optimization/simconfig/tasks.py",
+      "id": "Optimization/simconfig/tasks.py::Hours.total",
+      "kind": "function",
+      "module": "Optimization/simconfig/tasks.py",
+      "name": "total",
+      "public": true
+    },
+    {
+      "file": "Optimization/simconfig/tasks.py",
+      "id": "Optimization/simconfig/tasks.py::Input",
+      "kind": "class",
+      "module": "Optimization/simconfig/tasks.py",
+      "name": "Input",
+      "public": true
+    },
+    {
+      "file": "Optimization/simconfig/tasks.py",
+      "id": "Optimization/simconfig/tasks.py::PACK",
+      "kind": "const",
+      "module": "Optimization/simconfig/tasks.py",
+      "name": "PACK",
+      "public": true
+    },
+    {
+      "file": "Optimization/simconfig/tasks.py",
+      "id": "Optimization/simconfig/tasks.py::PICK",
+      "kind": "const",
+      "module": "Optimization/simconfig/tasks.py",
+      "name": "PICK",
+      "public": true
+    },
+    {
+      "file": "Optimization/simconfig/tasks.py",
+      "id": "Optimization/simconfig/tasks.py::PUT",
+      "kind": "const",
+      "module": "Optimization/simconfig/tasks.py",
+      "name": "PUT",
+      "public": true
+    },
+    {
+      "file": "Optimization/simconfig/tasks.py",
+      "id": "Optimization/simconfig/tasks.py::PUT_PALLET",
+      "kind": "const",
+      "module": "Optimization/simconfig/tasks.py",
+      "name": "PUT_PALLET",
+      "public": true
+    },
+    {
+      "file": "Optimization/simconfig/tasks.py",
+      "id": "Optimization/simconfig/tasks.py::Part",
+      "kind": "class",
+      "module": "Optimization/simconfig/tasks.py",
+      "name": "Part",
+      "public": true
+    },
+    {
+      "file": "Optimization/simconfig/tasks.py",
+      "id": "Optimization/simconfig/tasks.py::SOURCES",
+      "kind": "const",
+      "module": "Optimization/simconfig/tasks.py",
+      "name": "SOURCES",
+      "public": true
+    },
+    {
+      "file": "Optimization/simconfig/tasks.py",
+      "id": "Optimization/simconfig/tasks.py::SWAP",
+      "kind": "const",
+      "module": "Optimization/simconfig/tasks.py",
+      "name": "SWAP",
+      "public": true
+    },
+    {
+      "file": "Optimization/simconfig/tasks.py",
+      "id": "Optimization/simconfig/tasks.py::TASKS",
+      "kind": "const",
+      "module": "Optimization/simconfig/tasks.py",
+      "name": "TASKS",
+      "public": true
+    },
+    {
+      "file": "Optimization/simconfig/tasks.py",
+      "id": "Optimization/simconfig/tasks.py::Task",
+      "kind": "class",
+      "module": "Optimization/simconfig/tasks.py",
+      "name": "Task",
+      "public": true
+    },
+    {
+      "file": "Optimization/simconfig/tasks.py",
+      "id": "Optimization/simconfig/tasks.py::Task.model",
+      "kind": "function",
+      "module": "Optimization/simconfig/tasks.py",
+      "name": "model",
+      "public": true
+    },
+    {
+      "file": "Optimization/simconfig/tasks.py",
+      "id": "Optimization/simconfig/tasks.py::Task.text",
+      "kind": "function",
+      "module": "Optimization/simconfig/tasks.py",
+      "name": "text",
+      "public": true
+    },
+    {
+      "file": "Optimization/simconfig/tasks.py",
+      "id": "Optimization/simconfig/tasks.py::UNLOAD",
+      "kind": "const",
+      "module": "Optimization/simconfig/tasks.py",
+      "name": "UNLOAD",
+      "public": true
+    },
+    {
+      "file": "Optimization/simconfig/tasks.py",
+      "id": "Optimization/simconfig/tasks.py::Values",
+      "kind": "class",
+      "module": "Optimization/simconfig/tasks.py",
+      "name": "Values",
+      "public": true
+    },
+    {
+      "file": "Optimization/simconfig/tasks.py",
+      "id": "Optimization/simconfig/tasks.py::Values.__getitem__",
+      "kind": "function",
+      "module": "Optimization/simconfig/tasks.py",
+      "name": "__getitem__",
+      "public": false
+    },
+    {
+      "file": "Optimization/simconfig/tasks.py",
+      "id": "Optimization/simconfig/tasks.py::Values.__post_init__",
+      "kind": "function",
+      "module": "Optimization/simconfig/tasks.py",
+      "name": "__post_init__",
+      "public": false
+    },
+    {
+      "file": "Optimization/simconfig/tasks.py",
+      "id": "Optimization/simconfig/tasks.py::Values.but",
+      "kind": "function",
+      "module": "Optimization/simconfig/tasks.py",
+      "name": "but",
+      "public": true
+    },
+    {
+      "file": "Optimization/simconfig/tasks.py",
+      "id": "Optimization/simconfig/tasks.py::Values.record",
+      "kind": "function",
+      "module": "Optimization/simconfig/tasks.py",
+      "name": "record",
+      "public": true
+    },
+    {
+      "file": "Optimization/simconfig/tasks.py",
+      "id": "Optimization/simconfig/tasks.py::Values.result",
+      "kind": "function",
+      "module": "Optimization/simconfig/tasks.py",
+      "name": "result",
+      "public": true
+    },
+    {
+      "file": "Optimization/simconfig/tasks.py",
+      "id": "Optimization/simconfig/tasks.py::Values.seconds",
+      "kind": "function",
+      "module": "Optimization/simconfig/tasks.py",
+      "name": "seconds",
+      "public": true
+    },
+    {
+      "file": "Optimization/simconfig/tasks.py",
+      "id": "Optimization/simconfig/tasks.py::WAY_OUT",
+      "kind": "const",
+      "module": "Optimization/simconfig/tasks.py",
+      "name": "WAY_OUT",
+      "public": true
+    },
+    {
+      "file": "Optimization/simconfig/tasks.py",
+      "id": "Optimization/simconfig/tasks.py::_designed",
+      "kind": "function",
+      "module": "Optimization/simconfig/tasks.py",
+      "name": "_designed",
+      "public": false
+    },
+    {
+      "file": "Optimization/simconfig/tasks.py",
+      "id": "Optimization/simconfig/tasks.py::_id",
+      "kind": "function",
+      "module": "Optimization/simconfig/tasks.py",
+      "name": "_id",
+      "public": false
+    },
+    {
+      "file": "Optimization/simconfig/tasks.py",
+      "id": "Optimization/simconfig/tasks.py::_model",
+      "kind": "function",
+      "module": "Optimization/simconfig/tasks.py",
+      "name": "_model",
+      "public": false
+    },
+    {
+      "file": "Optimization/simconfig/tasks.py",
+      "id": "Optimization/simconfig/tasks.py::channel_values",
+      "kind": "function",
+      "module": "Optimization/simconfig/tasks.py",
+      "name": "channel_values",
+      "public": true
+    },
+    {
+      "file": "Optimization/simconfig/tasks.py",
+      "id": "Optimization/simconfig/tasks.py::replay",
+      "kind": "function",
+      "module": "Optimization/simconfig/tasks.py",
+      "name": "replay",
       "public": true
     },
     {

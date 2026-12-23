@@ -1,7 +1,7 @@
 # Write the assignment functions as equations
 
 Type: grilling
-Status: open
+Status: claimed
 Blocked by: 20, 22, 23
 
 ## Question
@@ -32,3 +32,22 @@ that moving goods to the aisles costs 0 for now.
 
 **2026-12-23:** the equations are written as working code with the repo's equation parser, not as a document, and feed
 [the first slice](08-prototype-the-thin-slice.md).
+
+## Progress
+
+**2026-12-23: tasks are composed from actions in code,** `Optimization/simconfig/tasks.py`, on the equation parser. User:
+"It sounds like a lot of this testing could be resolved by making the task composition and parser module". Pick, put
+away, pallet, way out, packing and cart swap are each a list of actions; unloading refuses to give a time. A charge
+can be stored with its equations, inputs and sources and recomputed from that alone, and hours are added up in one
+place. Picking, put-away and the way out equal what the simulator charges today. `Optimization/simconfig/models/put.py`
+prices a whole cart on top of it, naive or dug. The simulator does not use either yet, and nothing here chooses a
+bin: the naive rule itself (nearest aisle, first free bin) comes with the slice.
+
+- **A choice made in writing it:** digging lengthens the stop, so the height factor scales it like the rest of the stop.
+- **For the user:** at dig = 1, digging for every item on a full fulfillment cart of 14 equal packs adds
+  5 s x (13 + 12 + ... + 0) / 14 = 32.5 s in all. Opening one more one-way aisle costs 100 s of walking. So walking,
+  not digging, is most of what a chosen location costs there. **Settled: "Keep it"** (user).
+  dig stays 1, one number that can be raised later.
+
+**Next:** the picking an assignment function saves, composed from the same tasks, so that each function can be stated as
+which of these seconds it counts. A reading of all 18 functions was started and paused for this module.

@@ -1594,6 +1594,14 @@ files:
       - {name: "overshoot_travel", file: "Optimization/simconfig/models/pick.py", kind: "function"}
       - {name: "location_value", file: "Optimization/simconfig/models/pick.py", kind: "function"}
     notes: ""
+  "Optimization/simconfig/models/put.py":
+    purpose: "One cart of small goods put away stop by stop: how far each stop is from the last, digging for a particular item, and the way out of a one-way aisle. Seconds come from simconfig/tasks.py."
+    layer: "optimization"
+    key_symbols:
+      - {name: "Stop", file: "Optimization/simconfig/models/put.py", kind: "class"}
+      - {name: "Trip", file: "Optimization/simconfig/models/put.py", kind: "class"}
+      - {name: "cart_trip", file: "Optimization/simconfig/models/put.py", kind: "function"}
+    notes: ""
   "Optimization/simconfig/models/reorders.py":
     purpose: "when a reorder fires, how often, and what lands, as one closed-form model."
     layer: "optimization"
@@ -1646,6 +1654,27 @@ files:
       - {name: "pin_of", file: "Optimization/simconfig/staffing.py", kind: "function"}
       - {name: "pin_digest", file: "Optimization/simconfig/staffing.py", kind: "function"}
       - {name: "regime_orders", file: "Optimization/simconfig/staffing.py", kind: "function"}
+    notes: ""
+  "Optimization/simconfig/tasks.py":
+    purpose: "Every warehouse task composed from a few shared actions in equation text: the channel values with their sources, a replayable record of each charge, and one place that adds up hours. Not yet what the simulator charges from."
+    layer: "optimization"
+    key_symbols:
+      - {name: "SOURCES", file: "Optimization/simconfig/tasks.py", kind: "const"}
+      - {name: "Part", file: "Optimization/simconfig/tasks.py", kind: "class"}
+      - {name: "Task", file: "Optimization/simconfig/tasks.py", kind: "class"}
+      - {name: "PICK", file: "Optimization/simconfig/tasks.py", kind: "const"}
+      - {name: "PUT", file: "Optimization/simconfig/tasks.py", kind: "const"}
+      - {name: "PUT_PALLET", file: "Optimization/simconfig/tasks.py", kind: "const"}
+      - {name: "WAY_OUT", file: "Optimization/simconfig/tasks.py", kind: "const"}
+      - {name: "PACK", file: "Optimization/simconfig/tasks.py", kind: "const"}
+      - {name: "SWAP", file: "Optimization/simconfig/tasks.py", kind: "const"}
+      - {name: "UNLOAD", file: "Optimization/simconfig/tasks.py", kind: "const"}
+      - {name: "TASKS", file: "Optimization/simconfig/tasks.py", kind: "const"}
+      - {name: "Input", file: "Optimization/simconfig/tasks.py", kind: "class"}
+      - {name: "Values", file: "Optimization/simconfig/tasks.py", kind: "class"}
+      - {name: "replay", file: "Optimization/simconfig/tasks.py", kind: "function"}
+      - {name: "channel_values", file: "Optimization/simconfig/tasks.py", kind: "function"}
+      - {name: "Hours", file: "Optimization/simconfig/tasks.py", kind: "class"}
     notes: ""
   "Optimization/simdriver/audit_ledgers.py":
     purpose: "AuditLedgers: the conservation ledger (placed - evicted - picked == occupancy, proving the bin-mutation log complete) and the demand ledger, with their two DIFFERENT report-once rules -- conservation reports when the residual MOVES, demand only the FIRST. Neither ever raises; the log wording stays in strategy_runner."
@@ -5562,6 +5591,20 @@ files:
       - {name: "test_palm_open_and_location_value", file: "Tests/unit/test_models_pick.py", kind: "function"}
       - {name: "test_drain_orders_differ_only_in_order", file: "Tests/unit/test_models_pick.py", kind: "function"}
     notes: ""
+  "Tests/unit/test_models_put.py":
+    purpose: "The cart trip: worked by hand, digging falling as the cart empties, two-way and one-way aisles, and impossible trips refused."
+    layer: "tests"
+    key_symbols:
+      - {name: "FF", file: "Tests/unit/test_models_put.py", kind: "const"}
+      - {name: "STORE", file: "Tests/unit/test_models_put.py", kind: "const"}
+      - {name: "test_a_naive_cart_in_one_aisle", file: "Tests/unit/test_models_put.py", kind: "function"}
+      - {name: "test_digging_for_the_same_two_packs", file: "Tests/unit/test_models_put.py", kind: "function"}
+      - {name: "test_walking_each_pack_to_its_own_aisle", file: "Tests/unit/test_models_put.py", kind: "function"}
+      - {name: "test_digging_falls_as_the_cart_empties", file: "Tests/unit/test_models_put.py", kind: "function"}
+      - {name: "test_a_two_way_aisle_charges_no_walk_back_out_and_allows_turning_round", file: "Tests/unit/test_models_put.py", kind: "function"}
+      - {name: "test_digging_on_a_high_shelf_is_slowed_like_the_rest_of_the_stop", file: "Tests/unit/test_models_put.py", kind: "function"}
+      - {name: "test_impossible_trips_are_refused", file: "Tests/unit/test_models_put.py", kind: "function"}
+    notes: ""
   "Tests/unit/test_operations_actors.py":
     purpose: "who does the work, and the two id spaces."
     layer: "tests"
@@ -7082,6 +7125,28 @@ files:
       - {name: "test_both_loops_report_the_same_realized_numbers", file: "Tests/unit/test_task_realized.py", kind: "function"}
       - {name: "test_realized_never_exceeds_planned", file: "Tests/unit/test_task_realized.py", kind: "function"}
       - {name: "test_the_columns_round_trip", file: "Tests/unit/test_task_realized.py", kind: "function"}
+    notes: ""
+  "Tests/unit/test_tasks.py":
+    purpose: "Tasks composed from actions: worked by hand, equal to the pick, put and aisle-exit costs the simulator charges, records that replay, and what is refused."
+    layer: "tests"
+    key_symbols:
+      - {name: "LANE", file: "Tests/unit/test_tasks.py", kind: "const"}
+      - {name: "STORE", file: "Tests/unit/test_tasks.py", kind: "const"}
+      - {name: "FF", file: "Tests/unit/test_tasks.py", kind: "const"}
+      - {name: "PALLET", file: "Tests/unit/test_tasks.py", kind: "const"}
+      - {name: "test_a_store_pick_on_a_high_shelf", file: "Tests/unit/test_tasks.py", kind: "function"}
+      - {name: "test_the_same_pack_put_away", file: "Tests/unit/test_tasks.py", kind: "function"}
+      - {name: "test_a_pallet_grows_with_height", file: "Tests/unit/test_tasks.py", kind: "function"}
+      - {name: "test_packing_an_awkward_item_takes_twice_as_long", file: "Tests/unit/test_tasks.py", kind: "function"}
+      - {name: "test_a_cart_swap", file: "Tests/unit/test_tasks.py", kind: "function"}
+      - {name: "test_hours_add_up_by_department_and_action", file: "Tests/unit/test_tasks.py", kind: "function"}
+      - {name: "test_pick_put_and_way_out_equal_the_simulator", file: "Tests/unit/test_tasks.py", kind: "function"}
+      - {name: "test_a_slower_walk_slows_only_the_walking_in_every_task", file: "Tests/unit/test_tasks.py", kind: "function"}
+      - {name: "test_a_record_survives_storage_and_replays", file: "Tests/unit/test_tasks.py", kind: "function"}
+      - {name: "test_a_changed_record_is_refused", file: "Tests/unit/test_tasks.py", kind: "function"}
+      - {name: "test_unloading_has_no_time", file: "Tests/unit/test_tasks.py", kind: "function"}
+      - {name: "test_a_bad_event_is_refused", file: "Tests/unit/test_tasks.py", kind: "function"}
+      - {name: "test_bad_values_are_refused", file: "Tests/unit/test_tasks.py", kind: "function"}
     notes: ""
   "Tests/unit/test_thr_elapsed.py":
     purpose: "throughput against the DAY, not against the makespan."

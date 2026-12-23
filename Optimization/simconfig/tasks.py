@@ -1,0 +1,293 @@
+"""tasks.py -- every warehouse task, composed from a few shared actions.
+
+An ACTION is one thing a worker does, with one equation for its seconds.  A TASK says which actions
+it takes and how many times.  Nothing else states a time, so changing how long a walk takes changes it
+in every task that walks:
+
+    pick a line      walk + lift + M (stop + q label + q hands)
+    put a pack       the same, with a shorter stop and label, and the stop slowed by digging
+    put a pallet     walk + lift + one equipment move
+    way out          walk + lift, once per one-way aisle
+    pack an item     its own time, longer for awkward goods
+    swap a cart      walk + lift + drop + collect
+    unload           NOT MODELLED: asking for its time is refused, so it can never read as 0
+
+`M` is the height factor at the bin.  Actions and tasks are written in the equation text of
+`equation_text.py`; `Task.model` composes them into one of the kernel's `Model`s.
+
+VALUES are one channel's numbers.  Each `Input` carries its unit and where it came from.  Nothing is
+filled in quietly: a missing input, an unknown one, and a time that is negative or not finite are all
+refused.  `channel_values` takes the numbers from the channel's `PickConfig`, so a pick time is not
+typed twice; the values only this module needs are declared once in `SHARED`.
+
+TRACE.  `Values.record` is one charge as plain data: the equations, every input with its source, the
+event, and the seconds by action.  `replay` recomputes it from that data alone.
+
+`Hours` is the one place labour is added up: seconds a time, times how often, by department.  Worker
+counts do not appear in it.
+
+NOT YET WIRED: the simulator still charges from its own cost functions.  The tests hold the pick and
+the put-away here equal to those.  The times are DESIGNED, not measured, except where marked assumed.
+"""
+from __future__ import annotations
+
+import hashlib
+import math
+from collections import defaultdict
+from dataclasses import dataclass, replace
+from functools import lru_cache
+from typing import Mapping, NamedTuple
+
+from Optimization.simconfig.constants import PROVENANCE
+from Optimization.simconfig.equation_text import parse_model, to_text
+from Warehouse.kernel.closed_form import (Model, Result, handle_var_equation,
+                                          height_multiplier_equation)
+from Warehouse.operations.putaway import DEFAULT_PUT_INTERCEPT_SCALE, DEFAULT_PUT_ITEM_RATIO
+
+#: `constants.PROVENANCE` plus the word for a time chosen to be legible, not to match a stopwatch.
+SOURCES = PROVENANCE + ('designed',)
+
+
+# ── actions and tasks ────────────────────────────────────────────────────────────────────────
+
+#: name -> seconds for doing it once.  `walked` and `lifted` are inches, `vx` and `vy` ft/s.
+#: `hands` is the channel's own equation (`Values.hands`), so it is not written here.
+ACTIONS: dict = {
+    'walk':      'walked / (12 * vx)',
+    'lift':      'lifted / (12 * vy)',
+    'stop':      'stop_s',
+    'label':     'label_s',
+    'hands':     None,
+    'equipment': 'load_s + load_s_per_ft * y / 12',
+    'drop':      'drop_s',
+    'collect':   'collect_s',
+    'pack':      'pack_s',
+}
+
+
+class Part(NamedTuple):
+    """One action of a task: how many times, and whether the height factor scales it."""
+    action: str
+    times: str = '1'
+    height: bool = False
+
+
+@dataclass(frozen=True)
+class Task:
+    """`parts` in order, plus any equations their counts need (`where`)."""
+    name: str
+    doc: str
+    parts: tuple
+    where: str = ''
+
+    def text(self, hands: str, height: str) -> str:
+        """The task's equations: one per action, then `seconds`, their sum."""
+        used = [p.action for p in self.parts]
+        if len(set(used)) != len(used):
+            raise ValueError(f'{self.name}: an action appears twice; put its count in one part')
+        lines = [f'M = {height}'] if any(p.height for p in self.parts) else []
+        lines += [ln.strip() for ln in self.where.strip().splitlines()]
+        for p in self.parts:
+            once = hands if p.action == 'hands' else ACTIONS[p.action]
+            factors = [*(['M'] if p.height else []), f'pace_{p.action}',
+                       *([] if p.times == '1' else [p.times]), once]
+            lines.append(f'{p.action} [s] = ' + ' * '.join(
+                f'({f})' if ' ' in f else f for f in factors))
+        lines.append(f'seconds [s] = {" + ".join(used)}')
+        return '\n'.join(lines) + '\n'
+
+    def model(self, hands: str, height: str) -> Model:
+        return _model(self, hands, height)
+
+
+@lru_cache(maxsize=None)
+def _model(task: Task, hands: str, height: str) -> Model:
+    return parse_model(task.name, task.text(hands, height), doc=task.doc)
+
+
+PICK = Task('pick', 'One order line picked at one bin.', (
+    Part('walk'), Part('lift'), Part('stop', height=True), Part('label', 'q', height=True),
+    Part('hands', 'q', height=True)))
+
+PUT = Task('put', 'One pack put away off a cart.', (
+    Part('walk'), Part('lift'), Part('stop', 'put_stop * (1 + dug)', height=True),
+    Part('label', 'put_label * q', height=True), Part('hands', 'q', height=True)),
+    where='dug = cases(dig * others / cart if needed > 0, else 0)'
+          '   # others: cu in of other goods still on the cart')
+
+PUT_PALLET = Task('put pallet', 'One pallet put away in a single move, whatever it weighs.', (
+    Part('walk'), Part('lift'), Part('equipment')))
+
+WAY_OUT = Task('way out', 'Leaving a one-way aisle by its far end.', (Part('walk'), Part('lift')))
+
+PACK = Task('pack', 'One item packed at the dock.', (Part('pack', '1 + awkward_extra * awkward'),),
+            where='''
+long = cases(cases(1 if max(a, b, c) / min(a, b, c) >= long_ratio, else 0) if max(a, b, c) >= long_side, else 0)
+heavy = cases(1 if w >= heavy_weight, else 0)
+awkward = max(long, heavy)''')
+
+SWAP = Task('swap', 'A full cart exchanged for an empty one.', (
+    Part('walk'), Part('lift'), Part('drop'), Part('collect')))
+
+UNLOAD = Task('unload', 'NOT MODELLED: a constant no choice can change.', ())
+
+TASKS = (PICK, PUT, PUT_PALLET, WAY_OUT, PACK, SWAP, UNLOAD)
+
+
+# ── values ───────────────────────────────────────────────────────────────────────────────────
+
+class Input(NamedTuple):
+    value: float
+    unit: str
+    source: str
+    note: str = ''
+
+
+def _designed(value, unit, note=''):
+    return Input(value, unit, 'designed', note)
+
+
+#: What both channels share and no pick config holds.
+SHARED: dict = {
+    'put_stop':      _designed(DEFAULT_PUT_INTERCEPT_SCALE, 'x', 'put-away stop, as a share of a pick stop'),
+    'put_label':     _designed(DEFAULT_PUT_ITEM_RATIO, 'x', 'put-away label, as a share of a pick label'),
+    'dig':           _designed(1.0, 'x', 'digging in a full cart, in put-away stops'),
+    'load_s':        _designed(30.0, 's', 'setting a pallet at floor level'),
+    'load_s_per_ft': _designed(1.5, 's/ft', 'each foot of height a pallet is raised to'),
+    'pack_s':        _designed(5.0, 's', 'packing one ordinary item'),
+    'awkward_extra': _designed(1.0, 'x', 'extra time for an awkward item'),
+    'long_side':     _designed(24.0, 'in', 'long: longest side at least this, and ...'),
+    'long_ratio':    _designed(3.0, 'x', '... this many times its shortest side'),
+    'heavy_weight':  _designed(50.0, 'weight', 'heavy: at least this'),
+    'drop_s':        Input(30.0, 's', 'assumed', 'no published time found'),
+    'collect_s':     Input(45.0, 's', 'assumed', 'no published time found'),
+    **{f'pace_{a}': _designed(1.0, 'x', 'worker pace; above 1 is slower') for a in ACTIONS},
+}
+
+
+@dataclass(frozen=True)
+class Values:
+    """One channel's inputs, and its two equations that are a choice of shape."""
+    name: str
+    inputs: Mapping[str, Input]
+    hands: str                      # seconds to move one item by hand, from `w` and `vol`
+    height: str                     # the height factor, from `y`
+    lane: float = 0.0               # length of a one-way aisle in inches; 0 = two-way
+
+    def __post_init__(self):
+        for name, i in self.inputs.items():
+            if not isinstance(i, Input) or i.source not in SOURCES:
+                raise ValueError(f'{self.name}: {name} needs an Input with a source in {SOURCES}')
+
+    def __getitem__(self, name: str) -> float:
+        return self.inputs[name].value
+
+    def but(self, source: str = 'declared', **values: float) -> 'Values':
+        """These values with some changed; the unit is kept and the new source recorded."""
+        unknown = set(values) - set(self.inputs)
+        if unknown:
+            raise ValueError(f'{self.name} has no input {sorted(unknown)}')
+        new = {n: self.inputs[n]._replace(value=v, source=source) for n, v in values.items()}
+        return replace(self, inputs={**self.inputs, **new})
+
+    def result(self, task: Task, **event: float) -> Result:
+        """Every equation of `task` for one event: `['seconds']`, and each action by name."""
+        if not task.parts:
+            raise ValueError(f'{task.name} is not modelled, so it has no time')
+        model = task.model(self.hands, self.height)
+        clash = set(event) & set(self.inputs)
+        missing = model.inputs - set(event) - set(self.inputs)
+        unknown = set(event) - model.inputs
+        if clash or missing or unknown:
+            raise ValueError(f'{self.name} {task.name}: ' + '; '.join(
+                f'{what} {sorted(names)}' for what, names in (
+                    ('missing', missing), ('not used by this task', unknown - clash),
+                    ('an input of the channel, change it with but()', clash)) if names))
+        r = model.evaluate({**{n: self.inputs[n].value for n in model.inputs & set(self.inputs)},
+                            **event})
+        for p in task.parts:
+            if not math.isfinite(r[p.action]) or r[p.action] < 0:
+                raise ValueError(f'{self.name} {task.name}: {p.action} came to {r[p.action]!r} s')
+        return r
+
+    def seconds(self, task: Task, **event: float) -> float:
+        return self.result(task, **event)['seconds']
+
+    def record(self, task: Task, **event: float) -> dict:
+        """One charge as plain data, enough to recompute it without this module's tasks."""
+        r = self.result(task, **event)
+        text = task.text(self.hands, self.height)
+        used = task.model(self.hands, self.height).inputs & set(self.inputs)
+        return {'task': task.name, 'channel': self.name, 'equations': text, 'id': _id(text),
+                'inputs': {n: self.inputs[n]._asdict() for n in sorted(used)},
+                'event': dict(event), 'seconds': r['seconds'],
+                'by_action': {p.action: r[p.action] for p in task.parts}}
+
+
+def _id(text: str) -> str:
+    return hashlib.sha256(text.encode()).hexdigest()[:12]
+
+
+def replay(record: dict) -> float:
+    """Recompute a `Values.record` from its own equations and inputs, or refuse it."""
+    if _id(record['equations']) != record['id']:
+        raise ValueError(f'{record["task"]}: the equations are not the ones this record was made from')
+    got = parse_model(record['task'], record['equations']).evaluate(
+        {**{n: i['value'] for n, i in record['inputs'].items()}, **record['event']})
+    for name, was in {**record['by_action'], 'seconds': record['seconds']}.items():
+        if not math.isclose(got[name], was, rel_tol=1e-12, abs_tol=1e-12):
+            raise ValueError(f'{record["task"]}: {name} replays to {got[name]!r}, recorded {was!r}')
+    return got['seconds']
+
+
+def channel_values(cfg, name: str, *, lane: float = 0.0) -> Values:
+    """A channel's values from its `PickConfig` (anything with the same attributes).
+
+    `lane` is the length of its aisles in inches and is needed exactly when they are one-way."""
+    if bool(cfg.one_way) != (lane > 0):
+        raise ValueError(f'{name}: give a lane length for one-way aisles, and only for them')
+    here = f'pick config {name}'
+    own = {
+        'vx': _designed(cfg.x_speed, 'ft/s', here), 'vy': _designed(cfg.y_speed, 'ft/s', here),
+        'stop_s': _designed(cfg.pick_intercept, 's', here),
+        'label_s': _designed(cfg.pick_per_item, 's', here),
+        'cw': _designed(cfg.pick_weight_coef, 's', here),
+        'cv': _designed(cfg.pick_volume_coef, 's', here),
+        'cart': _designed(float(cfg.cart.capacity()), 'cu in', here),
+    }
+    return Values(name, {**SHARED, **own},
+                  hands=to_text(handle_var_equation(cfg.pick_weight_fn, cfg.pick_volume_fn).expr),
+                  height=to_text(height_multiplier_equation(tuple(cfg.height_brackets)).expr),
+                  lane=lane)
+
+
+# ── adding it up ─────────────────────────────────────────────────────────────────────────────
+
+class Hours:
+    """Labour, added in one place: `charge` each task, then read hours by any of `KEYS`."""
+    KEYS = ('dept', 'channel', 'task', 'action')
+
+    def __init__(self):
+        self._seconds: dict = defaultdict(float)
+
+    def charge(self, dept: str, values: Values, task: Task, times: float = 1.0,
+               **event: float) -> float:
+        """Add `times` of one event and return the seconds added."""
+        if not math.isfinite(times) or times < 0:
+            raise ValueError(f'{dept} {task.name}: cannot happen {times!r} times')
+        r = values.result(task, **event)
+        for p in task.parts:
+            self._seconds[dept, values.name, task.name, p.action] += times * r[p.action]
+        return times * r['seconds']
+
+    def by(self, *keys: str) -> dict:
+        """`{key values: hours}`; one key gives plain names, none gives the total under `()`."""
+        at = [self.KEYS.index(k) for k in keys]
+        out: dict = defaultdict(float)
+        for row, s in self._seconds.items():
+            out[row[at[0]] if len(at) == 1 else tuple(row[i] for i in at)] += s / 3600.0
+        return dict(out)
+
+    @property
+    def total(self) -> float:
+        return sum(self._seconds.values()) / 3600.0

@@ -15485,7 +15485,7 @@
     },
     "Optimization/simconfig/models/__init__.py": {
       "decorators": [],
-      "doc": "models -- the composed closed-form models, one module per question.\n\nEach module builds `Warehouse.kernel.closed_form.Model`s out of the kernel's expression tree and\nthe existing closed forms beside it (`coverage`, `staffing`, `expected_travel`, `fragmentation`),\nwhich enter through `Call` nodes rather than being re-implemented.  Every equation that models a\nsimulator or record function is registered with a `Mirror` and held equal to it by\n`Tests/unit/test_closed_form.py`.\n\n  levels     where a SKU's equilibrium units come from (the declaration)\n  reorders   when a reorder fires, how often, and what lands\n  churn      how much picking an inbound decision reaches, how long a ranked rule\n             keeps finding good bins, and what any unloading order could move\n  inbound    shipped items to pallets and trailers (next fit), and loads to crews\n  pick       a day's picking under either drain order; the aisles a day opens; what\n             one location is worth (the Palm form, where affinity enters)\n  dock       the two throughput gates: doors held for whole trailers (rho_door) and the\n             one-picker-per-aisle ceiling on picking (k*)",
+      "doc": "models -- the composed closed-form models, one module per question.\n\nEach module builds `Warehouse.kernel.closed_form.Model`s out of the kernel's expression tree and\nthe existing closed forms beside it (`coverage`, `staffing`, `expected_travel`, `fragmentation`),\nwhich enter through `Call` nodes rather than being re-implemented.  Every equation that models a\nsimulator or record function is registered with a `Mirror` and held equal to it by\n`Tests/unit/test_closed_form.py`.\n\n  levels     where a SKU's equilibrium units come from (the declaration)\n  reorders   when a reorder fires, how often, and what lands\n  churn      how much picking an inbound decision reaches, how long a ranked rule\n             keeps finding good bins, and what any unloading order could move\n  inbound    shipped items to pallets and trailers (next fit), and loads to crews\n  pick       a day's picking under either drain order; the aisles a day opens; what\n             one location is worth (the Palm form, where affinity enters)\n  put        one cart of small goods put away stop by stop, with digging for a particular\n             item (the seconds are `simconfig.tasks`)\n  dock       the two throughput gates: doors held for whole trailers (rho_door) and the\n             one-picker-per-aisle ceiling on picking (k*)",
       "kind": "module",
       "signature": null
     },
@@ -16142,6 +16142,38 @@
       "kind": "function",
       "signature": "(days, where: dict) -> float"
     },
+    "Optimization/simconfig/models/put.py": {
+      "decorators": [],
+      "doc": "put.py -- what one cart of small goods costs to put away, stop by stop.\n\nThe starting point every chosen location is measured against is the NAIVE PUT: goods go wherever is\neasiest, off the top of the cart, so nothing has to be searched for.  A chosen location can make the\nputter DIG for a particular item and walk further, and has to earn that back in picking.  This module\nprices either; which bin a load gets is an assignment function's decision and not made here.\n\nThe seconds are `tasks.PUT` and `tasks.WAY_OUT`.  What this adds is the TRIP: how far each stop is\nfrom the one before, and how much is still on the cart.  Travel restarts at the mouth of every\naisle; the walk to and between aisles is inside the stop time.  A one-way aisle is walked to its far\nend and the platform lowered; a two-way one charges nothing for walking back out.  Cart swaps are\npriced apart (`tasks.SWAP`), and a pallet is one `tasks.PUT_PALLET`.",
+      "kind": "module",
+      "signature": null
+    },
+    "Optimization/simconfig/models/put.py::Stop": {
+      "decorators": [],
+      "doc": "One pack off the cart and the bin it goes to.  `x`, `y` in inches from the aisle mouth.",
+      "kind": "class",
+      "signature": "(NamedTuple)"
+    },
+    "Optimization/simconfig/models/put.py::Trip": {
+      "decorators": [],
+      "doc": null,
+      "kind": "class",
+      "signature": "(NamedTuple)"
+    },
+    "Optimization/simconfig/models/put.py::cart_trip": {
+      "decorators": [],
+      "doc": "What one cart costs, its stops worked in the order given.\n\nRefused: a load larger than the cart, a stop past the end of a one-way aisle, and turning back\nin one.",
+      "is_async": false,
+      "kind": "function",
+      "signature": "(stops: Iterable[Stop], values: Values) -> Trip"
+    },
+    "Optimization/simconfig/models/put.py::cart_trip.way_out": {
+      "decorators": [],
+      "doc": null,
+      "is_async": false,
+      "kind": "function",
+      "signature": "() -> float"
+    },
     "Optimization/simconfig/models/reorders.py": {
       "decorators": [],
       "doc": "reorders.py -- when a reorder fires, how often, and what lands, as one closed-form model.\n\nWhat the simulator does (`Warehouse/inventory/inventory_reorder.py:246-274, 501-569`): after a\npick the SKU's POSITION (on hand + queued + deferred) is compared with its reorder point r; at\nor below it, the next `check_reorders` fires an order-up-to lot `Q + P - position`, noised by\nthe SKU's supply CV.  After a fire the position is restored to S = Q + P.\n\nOn the floor (every SKU on both reference catalogues, S02) r = Q - 1, so from a full position a\nfire needs the cumulative units taken since the last fire to reach **P + 1**:\n\n  * P = 0 (almost every SKU): EVERY line fires, and its lot is exactly what the line took;\n  * P >= 1: lines smaller than P + 1 accumulate, and a fire comes after N lines, where N is the\n    first passage of the running line-quantity sum over P + 1 -- a renewal count.\n\nWith q ~ max(1, Poisson(lambda)) the renewal function U(j) = sum_n P(S_n = j) satisfies\nU(0) = 1, U(j) = sum_{k=1..j} p_k U(j - k), and the expected lines per fire is\n\n    E[N] = sum_{j=0}^{P} U(j)                       (lines until the sum reaches P + 1)\n\nso, by Wald,  E[lot] = E[q] E[N],  fires per day = p_s / E[N],  units ordered per day = p_s E[q].\n\n`p_s` is the REALISED line rate (S01: the sampler's, not the line share), and a line takes\n`min(q, on hand)` when stock is short -- the thinning S06 names.\n\nSUPPLY NOISE shifts the threshold (S03): a fire lands `epsilon = qty - ideal` units off, so the\nnext fire needs P + 1 + epsilon units taken; `renewal_lines_noisy` averages the renewal count\nover epsilon's law.  PIPELINE FILL is a one-time transient, not a flow: a run starts every SKU\nat Q with nothing on order, so the first fire of a SKU with P >= 1 orders its P extra units.",
@@ -16528,6 +16560,232 @@
       "is_async": false,
       "kind": "function",
       "signature": "(lines_per_day: float, cv_lines: float, moments: dict) -> float"
+    },
+    "Optimization/simconfig/tasks.py": {
+      "decorators": [],
+      "doc": "tasks.py -- every warehouse task, composed from a few shared actions.\n\nAn ACTION is one thing a worker does, with one equation for its seconds.  A TASK says which actions\nit takes and how many times.  Nothing else states a time, so changing how long a walk takes changes it\nin every task that walks:\n\n    pick a line      walk + lift + M (stop + q label + q hands)\n    put a pack       the same, with a shorter stop and label, and the stop slowed by digging\n    put a pallet     walk + lift + one equipment move\n    way out          walk + lift, once per one-way aisle\n    pack an item     its own time, longer for awkward goods\n    swap a cart      walk + lift + drop + collect\n    unload           NOT MODELLED: asking for its time is refused, so it can never read as 0\n\n`M` is the height factor at the bin.  Actions and tasks are written in the equation text of\n`equation_text.py`; `Task.model` composes them into one of the kernel's `Model`s.\n\nVALUES are one channel's numbers.  Each `Input` carries its unit and where it came from.  Nothing is\nfilled in quietly: a missing input, an unknown one, and a time that is negative or not finite are all\nrefused.  `channel_values` takes the numbers from the channel's `PickConfig`, so a pick time is not\ntyped twice; the values only this module needs are declared once in `SHARED`.\n\nTRACE.  `Values.record` is one charge as plain data: the equations, every input with its source, the\nevent, and the seconds by action.  `replay` recomputes it from that data alone.\n\n`Hours` is the one place labour is added up: seconds a time, times how often, by department.  Worker\ncounts do not appear in it.\n\nNOT YET WIRED: the simulator still charges from its own cost functions.  The tests hold the pick and\nthe put-away here equal to those.  The times are DESIGNED, not measured, except where marked assumed.",
+      "kind": "module",
+      "signature": null
+    },
+    "Optimization/simconfig/tasks.py::Hours": {
+      "decorators": [],
+      "doc": "Labour, added in one place: `charge` each task, then read hours by any of `KEYS`.",
+      "kind": "class",
+      "signature": ""
+    },
+    "Optimization/simconfig/tasks.py::Hours.__init__": {
+      "decorators": [],
+      "doc": null,
+      "is_async": false,
+      "kind": "function",
+      "signature": "(self)"
+    },
+    "Optimization/simconfig/tasks.py::Hours.by": {
+      "decorators": [],
+      "doc": "`{key values: hours}`; one key gives plain names, none gives the total under `()`.",
+      "is_async": false,
+      "kind": "function",
+      "signature": "(self, *keys: str) -> dict"
+    },
+    "Optimization/simconfig/tasks.py::Hours.charge": {
+      "decorators": [],
+      "doc": "Add `times` of one event and return the seconds added.",
+      "is_async": false,
+      "kind": "function",
+      "signature": "(self, dept: str, values: Values, task: Task, times: float=1.0, **event: float) -> float"
+    },
+    "Optimization/simconfig/tasks.py::Hours.total": {
+      "decorators": [
+        "property"
+      ],
+      "doc": null,
+      "is_async": false,
+      "kind": "function",
+      "signature": "(self) -> float"
+    },
+    "Optimization/simconfig/tasks.py::Input": {
+      "decorators": [],
+      "doc": null,
+      "kind": "class",
+      "signature": "(NamedTuple)"
+    },
+    "Optimization/simconfig/tasks.py::PACK": {
+      "decorators": [],
+      "doc": null,
+      "kind": "const",
+      "signature": null,
+      "value_preview": "Task('pack', 'One item packed at the dock.', (Part('pack', '1 + awkward_extra * awkward'),), where='\\nlong = cases(cases(1 if max(a, b, c) / min(a, b, c) >= long_ratio, else 0) if max(a, b, c) >= l..."
+    },
+    "Optimization/simconfig/tasks.py::PICK": {
+      "decorators": [],
+      "doc": null,
+      "kind": "const",
+      "signature": null,
+      "value_preview": "Task('pick', 'One order line picked at one bin.', (Part('walk'), Part('lift'), Part('stop', height=True), Part('label', 'q', height=True), Part('hands', 'q', height=True)))"
+    },
+    "Optimization/simconfig/tasks.py::PUT": {
+      "decorators": [],
+      "doc": null,
+      "kind": "const",
+      "signature": null,
+      "value_preview": "Task('put', 'One pack put away off a cart.', (Part('walk'), Part('lift'), Part('stop', 'put_stop * (1 + dug)', height=True), Part('label', 'put_label * q', height=True), Part('hands', 'q', height=T..."
+    },
+    "Optimization/simconfig/tasks.py::PUT_PALLET": {
+      "decorators": [],
+      "doc": null,
+      "kind": "const",
+      "signature": null,
+      "value_preview": "Task('put pallet', 'One pallet put away in a single move, whatever it weighs.', (Part('walk'), Part('lift'), Part('equipment')))"
+    },
+    "Optimization/simconfig/tasks.py::Part": {
+      "decorators": [],
+      "doc": "One action of a task: how many times, and whether the height factor scales it.",
+      "kind": "class",
+      "signature": "(NamedTuple)"
+    },
+    "Optimization/simconfig/tasks.py::SOURCES": {
+      "decorators": [],
+      "doc": null,
+      "kind": "const",
+      "signature": null,
+      "value_preview": "PROVENANCE + ('designed',)"
+    },
+    "Optimization/simconfig/tasks.py::SWAP": {
+      "decorators": [],
+      "doc": null,
+      "kind": "const",
+      "signature": null,
+      "value_preview": "Task('swap', 'A full cart exchanged for an empty one.', (Part('walk'), Part('lift'), Part('drop'), Part('collect')))"
+    },
+    "Optimization/simconfig/tasks.py::TASKS": {
+      "decorators": [],
+      "doc": null,
+      "kind": "const",
+      "signature": null,
+      "value_preview": "(PICK, PUT, PUT_PALLET, WAY_OUT, PACK, SWAP, UNLOAD)"
+    },
+    "Optimization/simconfig/tasks.py::Task": {
+      "decorators": [
+        "dataclass(frozen=True)"
+      ],
+      "doc": "`parts` in order, plus any equations their counts need (`where`).",
+      "kind": "class",
+      "signature": ""
+    },
+    "Optimization/simconfig/tasks.py::Task.model": {
+      "decorators": [],
+      "doc": null,
+      "is_async": false,
+      "kind": "function",
+      "signature": "(self, hands: str, height: str) -> Model"
+    },
+    "Optimization/simconfig/tasks.py::Task.text": {
+      "decorators": [],
+      "doc": "The task's equations: one per action, then `seconds`, their sum.",
+      "is_async": false,
+      "kind": "function",
+      "signature": "(self, hands: str, height: str) -> str"
+    },
+    "Optimization/simconfig/tasks.py::UNLOAD": {
+      "decorators": [],
+      "doc": null,
+      "kind": "const",
+      "signature": null,
+      "value_preview": "Task('unload', 'NOT MODELLED: a constant no choice can change.', ())"
+    },
+    "Optimization/simconfig/tasks.py::Values": {
+      "decorators": [
+        "dataclass(frozen=True)"
+      ],
+      "doc": "One channel's inputs, and its two equations that are a choice of shape.",
+      "kind": "class",
+      "signature": ""
+    },
+    "Optimization/simconfig/tasks.py::Values.__getitem__": {
+      "decorators": [],
+      "doc": null,
+      "is_async": false,
+      "kind": "function",
+      "signature": "(self, name: str) -> float"
+    },
+    "Optimization/simconfig/tasks.py::Values.__post_init__": {
+      "decorators": [],
+      "doc": null,
+      "is_async": false,
+      "kind": "function",
+      "signature": "(self)"
+    },
+    "Optimization/simconfig/tasks.py::Values.but": {
+      "decorators": [],
+      "doc": "These values with some changed; the unit is kept and the new source recorded.",
+      "is_async": false,
+      "kind": "function",
+      "signature": "(self, source: str='declared', **values: float) -> 'Values'"
+    },
+    "Optimization/simconfig/tasks.py::Values.record": {
+      "decorators": [],
+      "doc": "One charge as plain data, enough to recompute it without this module's tasks.",
+      "is_async": false,
+      "kind": "function",
+      "signature": "(self, task: Task, **event: float) -> dict"
+    },
+    "Optimization/simconfig/tasks.py::Values.result": {
+      "decorators": [],
+      "doc": "Every equation of `task` for one event: `['seconds']`, and each action by name.",
+      "is_async": false,
+      "kind": "function",
+      "signature": "(self, task: Task, **event: float) -> Result"
+    },
+    "Optimization/simconfig/tasks.py::Values.seconds": {
+      "decorators": [],
+      "doc": null,
+      "is_async": false,
+      "kind": "function",
+      "signature": "(self, task: Task, **event: float) -> float"
+    },
+    "Optimization/simconfig/tasks.py::WAY_OUT": {
+      "decorators": [],
+      "doc": null,
+      "kind": "const",
+      "signature": null,
+      "value_preview": "Task('way out', 'Leaving a one-way aisle by its far end.', (Part('walk'), Part('lift')))"
+    },
+    "Optimization/simconfig/tasks.py::_designed": {
+      "decorators": [],
+      "doc": null,
+      "is_async": false,
+      "kind": "function",
+      "signature": "(value, unit, note='')"
+    },
+    "Optimization/simconfig/tasks.py::_id": {
+      "decorators": [],
+      "doc": null,
+      "is_async": false,
+      "kind": "function",
+      "signature": "(text: str) -> str"
+    },
+    "Optimization/simconfig/tasks.py::_model": {
+      "decorators": [
+        "lru_cache(maxsize=None)"
+      ],
+      "doc": null,
+      "is_async": false,
+      "kind": "function",
+      "signature": "(task: Task, hands: str, height: str) -> Model"
+    },
+    "Optimization/simconfig/tasks.py::channel_values": {
+      "decorators": [],
+      "doc": "A channel's values from its `PickConfig` (anything with the same attributes).\n\n`lane` is the length of its aisles in inches and is needed exactly when they are one-way.",
+      "is_async": false,
+      "kind": "function",
+      "signature": "(cfg, name: str, *, lane: float=0.0) -> Values"
+    },
+    "Optimization/simconfig/tasks.py::replay": {
+      "decorators": [],
+      "doc": "Recompute a `Values.record` from its own equations and inputs, or refuse it.",
+      "is_async": false,
+      "kind": "function",
+      "signature": "(record: dict) -> float"
     },
     "Optimization/simdriver/__init__.py": {
       "decorators": [],
