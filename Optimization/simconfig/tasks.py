@@ -10,6 +10,7 @@ in every task that walks:
     way out          walk + lift, once per one-way aisle
     pack an item     its own time, longer for awkward goods
     swap a cart      walk + lift + drop + collect
+    hand over        its own seconds, 0 for now, for each thing one department passes to the next
     unload           NOT MODELLED: asking for its time is refused, so it can never read as 0
 
 `M` is the height factor at the bin.  Actions and tasks are written in the equation text of
@@ -64,6 +65,7 @@ ACTIONS: dict = {
     'drop':      'drop_s',
     'collect':   'collect_s',
     'pack':      'pack_s',
+    'handoff':   '1',                 # a second; the count is the handoff's own seconds
 }
 
 
@@ -138,7 +140,15 @@ SWAP = Task('swap', 'A full cart exchanged for an empty one.', (
 
 UNLOAD = Task('unload', 'NOT MODELLED: a constant no choice can change.', ())
 
-TASKS = (PICK, PUT, PUT_PALLET, WAY_OUT, PACK, SWAP, UNLOAD)
+#: Passing goods from one department to the next, priced for each thing passed.  Every one is 0 for now:
+#: moving a pallet or a full cart to the aisles takes real time that is not yet modelled.
+HANDOFFS: dict = {name: Task(f'hand over {name}', doc, (Part('handoff', f'{name}_s'),)) for name, doc in (
+    ('landed', 'A pallet off a trailer, from receiving to packing.'),
+    ('ready', 'A pallet or a full cart, from packing to put-away.'),
+    ('shelved', 'A pack in its bin, from put-away to stock.'),
+    ('picked', 'What a picker took from a bin, from stock to picking.'))}
+
+TASKS = (PICK, PUT, PUT_PALLET, WAY_OUT, PACK, SWAP, UNLOAD, *HANDOFFS.values())
 
 
 # ── values ───────────────────────────────────────────────────────────────────────────────────
@@ -168,6 +178,7 @@ SHARED: dict = {
     'heavy_weight':  _designed(50.0, 'weight', 'heavy: at least this'),
     'drop_s':        Input(30.0, 's', 'assumed', 'no published time found'),
     'collect_s':     Input(45.0, 's', 'assumed', 'no published time found'),
+    **{f'{h}_s': _designed(0.0, 's', 'handoff, not modelled yet') for h in HANDOFFS},
     **{f'pace_{a}': _designed(1.0, 'x', 'worker pace; above 1 is slower') for a in ACTIONS},
 }
 

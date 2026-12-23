@@ -2,13 +2,18 @@
 few bins, and the rules a day must keep.  The numbers in the comments are the working."""
 from __future__ import annotations
 
+import ast
+import pathlib
 import random
 
 import pytest
 
 from Optimization.config.channels import fulfillment_pick_config
 from Optimization.operation import small
-from Optimization.operation.day import Channel, Day, Site
+from Optimization.operation.day import Channel, Site
+from Optimization.operation.handoffs import Landed, Load, Restock, Shelved
+from Optimization.operation.packing import Packing
+from Optimization.operation.receiving import Receiving
 from Optimization.operation.shelves import Shelves
 from Optimization.simconfig import tasks
 from Optimization.simconfig.configs.store import store
@@ -36,22 +41,22 @@ def _tote(sku, side=6):
     return Order.build(sku, FULFILLMENT, FULFILLMENT, side, side, side, 1, 0.5, 1)
 
 
-def _channel(name, orders, levels, *, rule='naive', putters=1, aisles=1, size='ff_small'):
+def _channel(name, orders, levels, *, rule='naive', putters=1, aisles=1, size='ff_small', values=None):
     Aisle.next_aisle_id = 1
     if name == 'store':
         built = [Aisle('extra_large', 'conveyable', 'food', 'pallet', 2400, 480) for _ in range(aisles)]
-        values = STORE
+        values = values or STORE
     else:
         built = [Aisle(size, FULFILLMENT, FULFILLMENT, 'fulfillment', 2400, 72, 16, FF_TIER_HEIGHTS[size])
                  for _ in range(aisles)]
-        values = FF
+        values = values or FF
     book = AisleBook({o.sku: Demand(0.5, 1.0) for o in orders})
     return Channel(name, {o.sku: o for o in orders}, levels, Shelves(built, book), Prices(values, book),
                    small.chooser(rule), putters)
 
 
 def _site(*channels, dock=100.0, lead=1, day=DAY):
-    return Site(channels, dock_pallets=dock, day_seconds=day, lead_days=lambda n: lead)
+    return Site(channels, Receiving(dock_pallets=dock, lead_days=lambda n: lead), day_seconds=day)
 
 
 def _stocked(site):
@@ -77,25 +82,23 @@ def test_one_pallet_item_through_four_days():
     assert d.hours.by('dept') == pytest.approx({'packing': 5 / 3600, 'put-away': (5 / 3 + 33) / 3600})
     # Day 3: both can be picked again; three are ordered, so one is missed and owed.
     d = site.run_day({'store': {1: 3}})
-    assert (d.ordered['store'], d.missed['store'], c.owed[1]) == (3, 1, 1)
+    assert (d.ordered['store'], d.missed['store'], c.stock.owed[1]) == (3, 1, 1)
     # Stock 0 and one owed: three are reordered, to stand at two after the debt.  Day 4 they arrive;
     # goods put away today are not picked today, so the debt waits, and is not missed again.
     d = site.run_day({})
-    assert d.missed['store'] == 0 and c.owed[1] == 1 and d.loads_put['store'] == 3
+    assert d.missed['store'] == 0 and c.stock.owed[1] == 1 and d.loads_put['store'] == 3
     d = site.run_day({})
-    assert c.owed[1] == 0 and c.shelves.units()[1] == 2
+    assert c.stock.owed[1] == 0 and c.shelves.units()[1] == 2
 
 
 def test_small_goods_wait_for_a_full_cart():
     # A 12 in tote is 1,728 cu in and a pack by itself: 14 are 24,192 of a cart's 25,000, and the
-    # fifteenth does not fit.
-    c = _channel('fulfillment', [_tote(1, 12)], {1: (0, 40)}, size='ff_medium')
-    site, out = _site(c), Day()
-    site.on_order[1] = site.bought[1] = 15
-    site._pack(c, 1, 14, out)
-    assert c.queue == [] and c.waiting()[1] == 14
-    site._pack(c, 1, 1, out)
-    assert [len(puts) for puts in c.queue] == [14] and c.waiting()[1] == 1
+    # fifteenth does not fit.  5 s to pack each.
+    packing, hours = Packing({1: _tote(1, 12)}, FF), tasks.Hours()
+    assert packing.pack([(1, 14)], hours) == [] and packing.units() == {1: 14}
+    load, = packing.pack([(1, 1)], hours)
+    assert len(load.units) == 14 and packing.units() == {1: 1}
+    assert hours.by('dept') == pytest.approx({'packing': 15 * 5 / 3600})
 
 
 def test_picks_share_an_aisle_and_the_way_out():
@@ -117,9 +120,13 @@ def test_a_trailer_empties_last_in_first_out_within_the_dock_limit():
     c = _channel('store', items, {o.sku: (1, 2) for o in items})
     site = _stocked(_site(c, dock=2.0))
     site.run_day({'store': {o.sku: 1 for o in items}})              # five pallets, loaded 1 to 5
-    seen = []
-    pack = site._pack
-    site._pack = lambda c, sku, units, out: (seen.append(sku), pack(c, sku, units, out))
+    seen, unload = [], site.receiving.unload
+
+    def watched(day):
+        landed = unload(day)
+        seen.extend(sku for pallet in landed for sku, _units in pallet.lots)
+        return landed
+    site.receiving.unload = watched
     days = [site.run_day({}) for _ in range(3)]
     assert seen == [5, 4, 3, 2, 1]
     assert [d.pallets_unloaded for d in days] == [2, 2, 1]
@@ -160,7 +167,7 @@ def test_debts_are_paid_before_new_orders_and_missed_once():
     assert [site.run_day({}).missed['store'] for _ in range(3)] == [0, 0, 0]
     # five arrive (three owed, two for the shelf) on day 4 and are picked from day 5
     d = site.run_day({'store': {1: 4}})
-    assert d.missed['store'] == 2 and c.owed[1] == 2                # 5 there, 3 owed, 2 of the 4 new
+    assert d.missed['store'] == 2 and c.stock.owed[1] == 2                # 5 there, 3 owed, 2 of the 4 new
 
 
 def test_a_bad_site_is_refused():
@@ -206,29 +213,73 @@ def test_every_rule_starts_from_the_same_building_unless_told_otherwise():
 
 
 def test_goods_without_a_bin_are_placed_before_newer_goods():
-    # A building with one free bin to come: the older pallet gets it.
-    c = _channel('store', [_cube(1), _cube(2)], {1: (0, 0), 2: (0, 0)})
-    c.levels = {}
-    site = _site(c)
+    # Every bin but one is taken.  Two older pallets are ready: one fits, one waits.
+    c = _channel('store', [_cube(1), _cube(2)], {1: (-9, 0), 2: (-9, 0)})
+    pallet = lambda sku: viable_storage_units(c.orders[sku], 1)[0]
     bins = [b for a in c.shelves.aisles for b in a.bins]
-    out = Day()
     for b in bins[1:]:
-        c.shelves.hold(viable_storage_units(_cube(1), 1)[0], b)     # everything but one bin is taken
-    site.bought[1] = site.on_order[1] = 2
-    site.bought[1] += len(bins) - 1
-    site._pack(c, 1, 2, out)                                        # one fits, one waits
-    assert len(c.queue) == 1 and len(c.no_bin) == 1
-    old = c.no_bin[0][0]
-    c.shelves.put_away(c.queue.pop()[0].unit, bins[0])
-    c.shelves.open_day()
-    c.shelves.pick(bins[0], 1)
-    site.sold[1] += 1
-    from Inbound.trailer import Trailer, Trailer53
-    new = Trailer(Trailer53, 0)
-    new.load(2, 1, 48 ** 3)
-    site.road, site.bought[2], site.on_order[2] = [(1, 0, new)], 1, 1
-    site.run_day({})
-    assert bins[0].storage is old and c.no_bin[0][0].order.sku == 2
+        c.shelves.hold(pallet(1), b)
+    fits, waits, newer = pallet(1), pallet(1), pallet(2)
+    c.put_away.assign([Load((fits,)), Load((waits,))])
+    assert [load.units for load in c.put_away.no_bin] == [(waits,)]
+    c.put_away.queue.clear()
+    c.stock.receive([Shelved(fits, bins[0])])
+    c.stock.open_day()
+    c.shelves.pick(bins[0], 1)                                      # and now that bin is free
+    c.put_away.retry()
+    c.put_away.assign([Load((newer,))])
+    assert [p.unit for puts in c.put_away.queue for p in puts] == [waits]
+    assert [load.units for load in c.put_away.no_bin] == [(newer,)]
+
+
+# ── the handoffs ─────────────────────────────────────────────────────────────────────────────
+
+def test_a_handoff_costs_nothing_until_it_is_priced_and_then_only_its_own_line():
+    def two_days(values):
+        c = _channel('store', [_cube(1)], {1: (1, 2)}, values=values)
+        site = _stocked(_site(c))
+        return [site.run_day(d).hours.by('dept') for d in ({'store': {1: 1}}, {})]
+    free = two_days(STORE)
+    assert all('handoffs' not in day for day in free)
+    priced = two_days(STORE.but(landed_s=60.0, ready_s=90.0, shelved_s=5.0, picked_s=7.0))
+    # Day 1: one bin picked from.  Day 2: one pallet landed, one load ready, one pack shelved.
+    assert [day.pop('handoffs') for day in priced] == pytest.approx([7 / 3600, 155 / 3600])
+    assert priced == free
+
+
+def test_no_department_knows_another():
+    departments = {'receiving', 'packing', 'putaway', 'stock', 'picking'}
+    folder = pathlib.Path(small.__file__).parent
+    for name in departments:
+        tree = ast.parse((folder / f'{name}.py').read_text(encoding='utf-8'))
+        seen = {n.module.rsplit('.', 1)[-1] for n in ast.walk(tree) if isinstance(n, ast.ImportFrom) and n.module}
+        seen |= {a.name.rsplit('.', 1)[-1] for n in ast.walk(tree) if isinstance(n, (ast.Import, ast.ImportFrom))
+                 for a in n.names}
+        assert 'handoffs' in seen and not seen & (departments - {name} | {'day', 'small'}), name
+
+
+def test_receiving_works_alone():
+    r = Receiving(dock_pallets=1.0, lead_days=lambda n: 2)
+    r.send([Restock('a', 1, 48 ** 3), Restock('b', 2, 48 ** 3 // 2)], day=5)
+    assert r.units() == {'a': 1, 'b': 2}
+    assert r.unload(6) == []
+    assert r.unload(7) == [Landed((('b', 2),))] and r.pallets_in_yard == 1
+    assert r.unload(8) == [Landed((('a', 1),))] and r.units() == {}
+
+
+def test_a_purchase_too_big_for_a_trailer_fills_the_next():
+    r = Receiving(dock_pallets=100.0, lead_days=lambda n: 1 + n)     # the second a day later
+    r.send([Restock('a', 30, 48 ** 3)], day=0)                       # a trailer holds 26 pallets
+    assert [len(r.unload(d)) for d in (1, 2)] == [26, 4]
+
+
+def test_stock_buys_back_what_it_owes_too():
+    c = _channel('store', [_cube(1)], {1: (1, 3)})
+    _stocked(_site(c))
+    c.stock.open_day()
+    assert c.stock.serve({1: 5})[1:] == (5, 2, 3)                   # ordered, missed, from the opening
+    assert c.stock.reorder() == [Restock(1, 5, 48 ** 3)]            # 3 for the shelf and 2 owed
+    assert c.stock.reorder() == []                                  # it is on its way
 
 
 def test_both_rules_meet_the_same_goods_and_the_same_run_repeats():

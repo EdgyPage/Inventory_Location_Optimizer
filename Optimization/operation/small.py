@@ -32,6 +32,7 @@ if __package__ in (None, ''):
 
 from Optimization.config.channels import fulfillment_pick_config
 from Optimization.operation.day import Channel, Site
+from Optimization.operation.receiving import Receiving
 from Optimization.operation.shelves import Shelves
 from Optimization.simconfig.configs.store import store
 from Optimization.simconfig.coverage import line_floor, pipeline_qty, stock_levels
@@ -194,8 +195,8 @@ def build(cut: dict, rule: str, s: dict) -> tuple:
         return drawn[n]
     from Inbound.trailer import POSITION_VOLUME
     pallets = volume / POSITION_VOLUME + 0.5            # a day's goods, and the last pallet part full
-    site = Site(channels, dock_pallets=pallets / s['dock_load'], day_seconds=s['day_hours'] * 3600.0,
-                lead_days=lead_days)
+    site = Site(channels, Receiving(dock_pallets=pallets / s['dock_load'], lead_days=lead_days),
+                day_seconds=s['day_hours'] * 3600.0)
     return site, [script[d] for d in range(s['days'])]
 
 

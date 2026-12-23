@@ -1,306 +1,151 @@
-"""day.py -- one site run day by day.
+"""day.py -- the order of a day, and nothing else.
 
-THE ORDER OF A DAY, fixed, each step seeing only what the ones before it left:
+`Site` carries each department's list to the next, always in this order:
 
-    1  yesterday's put-aways become pickable; trailers due today join the yard
-    2  unload: first trailer in first, each emptied last in first out, up to the dock's pallets a day
-    3  pack each pallet's goods.  A pallet for the shelves is a load at once; small goods wait until a
-       cart of their type is full
-    4  a load that is ready has its bins chosen and held (the assignment function), then joins the
-       put-away queue in that order
-    5  put away: the putter free soonest takes the next load; none is started after the day's end, and
-       what is not started waits for tomorrow
-    6  pick the day's orders and what is owed, from what was on the shelf when the day began; what is
-       short is owed
-    7  reorder every item whose stock, orders and debts together have fallen to its reorder point
+    1  yesterday's put-aways become pickable; goods still without a bin are tried again
+    2  receiving   trailers due today arrive; pallets are unloaded up to the dock's limit
+    3  packing     each pallet's goods packed; pallets and full carts become loads
+    4  put-away    each load's bins chosen and held, then loads put away until the day ends
+    5  stock       the day's orders and debts met from what was on the shelf when the day began
+    6  picking     what stock gave them, aisle by aisle
+    7  stock       what to buy; receiving sends it
 
-Every second is charged to one `tasks.Hours` when the work is done.  Nothing here is a cost: the
-number of putters says only what gets done today.  Unloading is not modelled and has no hours.
+A department sees only what it is handed.  Every second goes to one `tasks.Hours` when the work is
+done, and nothing here is a cost: the number of putters says only what gets done today.  The day ends
+by counting every item's units across the departments against what was ever bought.
 
 NOT HERE YET: items both channels sell (each item belongs to one channel), so no channel choice at
-packing and no moves between channels; a packer who can fall behind; a picker's finish time beyond
-the busiest aisle.
+packing and no moves between channels.
 """
 from __future__ import annotations
 
-import heapq
 from collections import defaultdict
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import Callable, Sequence
 
-from Inbound.trailer import Trailer, Trailer53
+from Optimization.operation.handoffs import Shelved, hand_over
+from Optimization.operation.packing import Packing, packs_of
+from Optimization.operation.picking import Picking
+from Optimization.operation.putaway import PutAway
+from Optimization.operation.receiving import Receiving
 from Optimization.operation.shelves import Shelves
+from Optimization.operation.stock import Stock
 from Optimization.simconfig.models.load import Prices
-from Optimization.simconfig.models.put import stops_of, trip_events
-from Optimization.simconfig.tasks import PACK, PICK, PUT_PALLET, SWAP, WAY_OUT, Hours
-from Warehouse.kernel.cost_model import cart_step
-from Warehouse.layout.Storage_Primitive import viable_storage_units
-from Warehouse.picking.Workload_Builder import _plan_aisle_path
-
-#: Aisles that share one cart exchange point, and the feet between neighbouring aisles.  Assumed, as
-#: settled in the cart-swap ticket.
-SWAP_GROUP = 10
-AISLE_SPACING_FT = {'store': 15.0, 'fulfillment': 8.0}
+from Optimization.simconfig.tasks import Hours
 
 
-@dataclass
 class Channel:
-    """One channel's goods and work.  `choose(load, channel)` returns the load's `Put`s."""
-    name: str
-    orders: dict                    # sku -> Order
-    levels: dict                    # sku -> (reorder at, order up to), units
-    shelves: Shelves
-    prices: Prices
-    choose: Callable
-    putters: int
+    """One channel's departments.  `choose(units, channel)` is its assignment function."""
 
-    def __post_init__(self):
-        if self.putters < 1:
-            raise ValueError(f'{self.name}: needs at least one putter')
-        self.values = self.prices.values
-        self.carts: dict = defaultdict(list)    # goods type -> packs waiting for a full cart
-        self.no_bin: list = []                  # loads (or parts of one) with no bin to go to
-        self.queue: list = []                   # loads whose bins are held: lists of `Put`s
-        self.owed: dict = defaultdict(int)
-        self.opening: set = set()               # bins still holding what `stock_up` put there
-        spacing, lane = AISLE_SPACING_FT[self.name], self.values.lane / 12.0
-        point = SWAP_GROUP * spacing / 2.0
-        length = self.shelves.aisles[0].aisle_width / 12.0 if self.shelves.aisles else 0.0
-        #: Inches walked to change a cart: nobody turns back in a one-way aisle.
-        self.swap_inches = 12.0 * (2 * lane + point + spacing ** 2 / point if lane else length + point)
-        self._cart_left = self.values['cart']
+    def __init__(self, name: str, orders: dict, levels: dict, shelves: Shelves, prices: Prices,
+                 choose: Callable, putters: int):
+        self.name, self.orders, self.shelves, self.prices = name, orders, shelves, prices
+        self.values = prices.values
+        self.packing = Packing(orders, self.values)
+        self.put_away = PutAway(lambda units: choose(units, self), self.values, putters)
+        self.stock = Stock(orders, levels, shelves)
+        self.picking = Picking(self.values, float(shelves.aisles[0].aisle_width))
 
-    def waiting(self) -> dict:
-        """`{sku: units}` packed but with no bin held."""
+    def units(self) -> dict:
+        """`{sku: units}` in this channel's hands, on a shelf or not."""
         out: dict = defaultdict(int)
-        for load in (*self.carts.values(), *self.no_bin):
-            for u in load:
-                out[u.order.sku] += u.quantity
+        for part in (self.packing.units(), self.put_away.units(), self.shelves.units()):
+            for sku, n in part.items():
+                out[sku] += n
         return out
 
 
 @dataclass
 class Day:
     """What one day came to.  Counts are units unless they say otherwise."""
-    ordered: dict = field(default_factory=lambda: defaultdict(int))
-    missed: dict = field(default_factory=lambda: defaultdict(int))      # short on the day first ordered
-    picked: dict = field(default_factory=lambda: defaultdict(int))
-    picked_from_opening: dict = field(default_factory=lambda: defaultdict(int))
-    loads_put: dict = field(default_factory=lambda: defaultdict(int))
+    ordered: dict = field(default_factory=dict)
+    missed: dict = field(default_factory=dict)              # short on the day first ordered
+    picked: dict = field(default_factory=dict)
+    picked_from_opening: dict = field(default_factory=dict)
+    loads_put: dict = field(default_factory=dict)
     loads_left: dict = field(default_factory=dict)
-    aisles_picked: dict = field(default_factory=lambda: defaultdict(int))
-    busiest_aisle_s: dict = field(default_factory=lambda: defaultdict(float))
+    aisles_picked: dict = field(default_factory=dict)
+    busiest_aisle_s: dict = field(default_factory=dict)
     free_share: dict = field(default_factory=dict)
+    no_bin: dict = field(default_factory=dict)              # packs
     pallets_unloaded: int = 0
     pallets_in_yard: int = 0
-    no_bin: dict = field(default_factory=dict)          # packs
     hours: Hours = field(default_factory=Hours)
 
 
 class Site:
-    """`lead_days(n)` is the transit of the n-th trailer sent, at least one day."""
-
-    def __init__(self, channels: Sequence[Channel], *, dock_pallets: float, day_seconds: float,
-                 lead_days: Callable[[int], int]):
-        self.channels = list(channels)
+    def __init__(self, channels: Sequence[Channel], receiving: Receiving, *, day_seconds: float):
+        self.channels, self.receiving, self.day_seconds = list(channels), receiving, day_seconds
         self.by_sku = {sku: c for c in self.channels for sku in c.orders}
         if len(self.by_sku) < sum(len(c.orders) for c in self.channels):
             raise ValueError('an item belongs to one channel')
-        self.dock_pallets, self.day_seconds, self.lead_days = dock_pallets, day_seconds, lead_days
-        self.road: list = []                            # (day due, number, trailer)
-        self.yard: list = []
-        self.on_order: dict = defaultdict(int)          # units ordered and not yet packed
+        #: What a pallet costs to pass on belongs to no channel.
+        self.values = replace(self.channels[0].values, name='site')
         self.day = 0
-        self._sent = 0
-        self._dock_left = 0.0
-        self.bought: dict = defaultdict(int)            # every unit ever, for the balance
-        self.sold: dict = defaultdict(int)
-
-    # ── the start ────────────────────────────────────────────────────────────────────────────
 
     def stock_up(self, rng, choose: Callable | None = None) -> None:
         """Fill the shelves to every item's level, in a random order and at no charge, through
         `choose` (by default each channel's own assignment function)."""
         for c in self.channels:
-            daily, c.choose = c.choose, choose or c.choose
-            packs = [u for sku, (_at, up_to) in sorted(c.levels.items())
-                     for u in viable_storage_units(c.orders[sku], up_to)]
+            daily = c.put_away.choose
+            if choose is not None:
+                c.put_away.choose = lambda units, c=c: choose(units, c)
+            packs = [u for sku, (_at, up_to) in sorted(c.stock.levels.items())
+                     for u in packs_of(c.orders[sku], up_to)]
             rng.shuffle(packs)
             for u in packs:
-                self.bought[u.order.sku] += u.quantity
-                self._ready(c, u)
-            for kind in sorted(c.carts):
-                self._choose(c, c.carts.pop(kind)[::-1])
-            for puts in c.queue:
-                for p in puts:
-                    c.shelves.put_away(p.unit, p.bin)
-                    c.opening.add(p.bin.location)
-            c.queue, c.choose = [], daily
-            if c.no_bin:
+                c.stock.bought[u.order.sku] += u.quantity
+                c.put_away.assign(c.packing.stage([u]))
+            c.put_away.assign(c.packing.send_part_carts())
+            if c.put_away.no_bin:
                 raise ValueError(f'{c.name}: the warehouse cannot hold its own opening stock')
-
-    # ── the day ──────────────────────────────────────────────────────────────────────────────
+            c.stock.receive([Shelved(p.unit, p.bin) for puts in c.put_away.queue for p in puts],
+                            opening=True)
+            c.put_away.queue, c.put_away.choose = [], daily
 
     def run_day(self, demand: dict) -> Day:
         """`demand[channel name] = {sku: units}`, the day's order lines."""
         self.day += 1
         out = Day()
+        hours = out.hours
         for c in self.channels:
-            c.shelves.open_day()
-            self._retry(c)                          # goods still without a bin come before new ones
-        self._unload(out)
+            c.stock.open_day()
+            c.put_away.retry()
+
+        landed = hand_over('landed', self.receiving.unload(self.day), self.values, hours)
+        out.pallets_unloaded, out.pallets_in_yard = len(landed), self.receiving.pallets_in_yard
+
+        for pallet in landed:
+            for sku, units in pallet.lots:
+                c = self.by_sku[sku]
+                c.put_away.assign(hand_over('ready', c.packing.pack([(sku, units)], hours), c.values, hours))
+
         for c in self.channels:
-            self._put_away(c, out)
+            shelved, out.loads_put[c.name] = c.put_away.work(self.day_seconds, hours)
+            c.stock.receive(hand_over('shelved', shelved, c.values, hours))
+            out.loads_left[c.name] = len(c.put_away.queue)
+
         for c in self.channels:
-            self._pick(c, demand.get(c.name, {}), out)
+            served = c.stock.serve(demand.get(c.name, {}))
+            picked = c.picking.work(hand_over('picked', served.takes, c.values, hours), hours)
+            out.ordered[c.name], out.missed[c.name] = served.ordered, served.missed
+            out.picked[c.name] = sum(t.units for t in served.takes)
+            out.picked_from_opening[c.name] = served.from_opening
+            out.aisles_picked[c.name], out.busiest_aisle_s[c.name] = picked
             out.free_share[c.name] = c.shelves.n_free / c.shelves.n_bins
-            out.no_bin[c.name] = sum(len(load) for load in c.no_bin)
-        self._reorder()
+            out.no_bin[c.name] = sum(len(load.units) for load in c.put_away.no_bin)
+
+        self.receiving.send([row for c in self.channels for row in c.stock.reorder()], self.day)
         self._check_balance()
         return out
 
-    def _unload(self, out: Day) -> None:
-        due = sorted((t for t in self.road if t[0] <= self.day), key=lambda t: t[:2])
-        self.road = [t for t in self.road if t[0] > self.day]
-        self.yard += [t[2] for t in due]
-        # Part of a pallet's time carries into the next day; whole pallets nobody needed are lost.
-        self._dock_left = (self._dock_left if self._dock_left < 1.0 else 0.0) + self.dock_pallets
-        while self.yard and self._dock_left >= 1.0:
-            trailer = self.yard[0]
-            pallet = trailer.pallets.pop()                                  # last in, first out
-            if not trailer.pallets:
-                self.yard.pop(0)
-            self._dock_left -= 1.0
-            out.pallets_unloaded += 1
-            for sku, units, _volume in pallet.lots:
-                self._pack(self.by_sku[sku], sku, units, out)
-        out.pallets_in_yard = sum(len(t.pallets) for t in self.yard)
-
-    def _pack(self, c: Channel, sku, units: int, out: Day) -> None:
-        o = c.orders[sku]
-        out.hours.charge('packing', c.values, PACK, times=units, a=o.length, b=o.width, c=o.height,
-                         w=o.weight)
-        self.on_order[sku] -= units
-        packs = viable_storage_units(o, units)
-        if sum(u.quantity for u in packs) != units:
-            raise ValueError(f'item {sku}: {units} units do not all fit in packs')
-        for u in packs:
-            self._ready(c, u)
-
-    def _ready(self, c: Channel, unit) -> None:
-        """A pallet is a load at once; a small pack may complete the cart of its type."""
-        if unit.unit_category == 'pallet':
-            self._choose(c, [unit])
-            return
-        shc = unit.order.storage_handle_config
-        cart = c.carts[shc.handling, shc.category]
-        volume = unit.order.volume() * unit.quantity
-        if cart and sum(u.order.volume() * u.quantity for u in cart) + volume > c.values['cart']:
-            self._choose(c, cart[::-1])                                     # last on, on top
-            cart.clear()
-        cart.append(unit)
-
-    def _choose(self, c: Channel, load: list) -> None:
-        puts = c.choose(load, c)
-        placed = [p for p in puts if p.bin is not None]
-        if placed:
-            c.queue.append(placed)
-        left = [p.unit for p in puts if p.bin is None]
-        if left:
-            c.no_bin.append(left)
-
-    def _retry(self, c: Channel) -> None:
-        loads, c.no_bin = c.no_bin, []
-        for load in loads:
-            self._choose(c, load)
-
-    def _put_away(self, c: Channel, out: Day) -> None:
-        free_at = [0.0] * c.putters
-        while c.queue and free_at[0] < self.day_seconds:
-            puts = c.queue.pop(0)
-            seconds = 0.0
-            if puts[0].unit.unit_category == 'pallet':
-                b = puts[0].bin
-                events = [(PUT_PALLET, dict(walked=b.x_phys, lifted=b.y_phys, y=b.y_phys))]
-            else:
-                events = trip_events(stops_of(puts), c.values)
-            for task, event in events:
-                seconds += out.hours.charge('put-away', c.values, task, **event)
-            heapq.heapreplace(free_at, free_at[0] + seconds)
-            for p in puts:
-                c.shelves.put_away(p.unit, p.bin)
-            out.loads_put[c.name] += 1
-        out.loads_left[c.name] = len(c.queue)
-
-    def _pick(self, c: Channel, lines: dict, out: Day) -> None:
-        by_aisle: dict = defaultdict(dict)
-        for sku in sorted({*lines, *(s for s, n in c.owed.items() if n)}):
-            new = lines.get(sku, 0)
-            asked = new + c.owed[sku]
-            taken, short = c.shelves.take(sku, asked)
-            out.ordered[c.name] += new
-            out.missed[c.name] += min(new, short)                           # debts are filled first
-            c.owed[sku] = short
-            self.sold[sku] += asked - short
-            for b, n in taken:
-                by_aisle[b.location[0]][b.location] = b, n
-        charge, lane = out.hours.charge, c.values.lane
-        for aisle in sorted(by_aisle):
-            rows, x, y, spent = by_aisle[aisle], 0.0, 0.0, 0.0
-            for b in _plan_aisle_path([b for b, _n in rows.values()]):
-                n, o = rows[b.location][1], b.storage.order
-                spent += charge('picking', c.values, PICK, walked=abs(b.x_phys - x),
-                                lifted=abs(b.y_phys - y), y=b.y_phys, q=n, w=o.weight, vol=o.volume())
-                x, y = b.x_phys, b.y_phys
-                swapped, c._cart_left = cart_step(o.volume() * n, c._cart_left, c.values['cart'])
-                if swapped:
-                    spent += charge('cart swaps', c.values, SWAP, walked=c.swap_inches, lifted=2.0 * y)
-                c.shelves.pick(b, n)
-                if b.location in c.opening:
-                    out.picked_from_opening[c.name] += n
-                    if b.storage is None:
-                        c.opening.discard(b.location)
-                out.picked[c.name] += n
-            if lane:
-                spent += charge('picking', c.values, WAY_OUT, walked=lane - x, lifted=y)
-            out.aisles_picked[c.name] += 1
-            out.busiest_aisle_s[c.name] = max(out.busiest_aisle_s[c.name], spent)
-
-    def _reorder(self) -> None:
-        trailer = None
-        for c in self.channels:
-            here, waiting = c.shelves.units(), c.waiting()
-            for sku, (at, up_to) in sorted(c.levels.items()):
-                position = here[sku] + waiting[sku] + self.on_order[sku] - c.owed[sku]
-                if position > at:
-                    continue
-                units = left = up_to - position
-                self.on_order[sku] += units
-                self.bought[sku] += units
-                while left:
-                    if trailer is None:
-                        trailer = self._send()
-                    loaded = trailer.load(sku, left, c.orders[sku].volume())
-                    left -= loaded
-                    if left:
-                        trailer = None
-
-    def _send(self) -> Trailer:
-        trailer = Trailer(Trailer53, self._sent)
-        lead = self.lead_days(self._sent)
-        if lead < 1:
-            raise ValueError(f'a trailer needs at least a day, got {lead!r}')
-        self.road.append((self.day + lead, self._sent, trailer))
-        self._sent += 1
-        return trailer
-
     def _check_balance(self) -> None:
-        """Every unit ever bought is on the way, waiting, on a shelf or sold."""
+        """Every unit ever bought is on a trailer, in a department's hands, or sold."""
+        coming = self.receiving.units()
         for c in self.channels:
-            here, waiting = c.shelves.units(), c.waiting()
+            here = c.units()
             for sku in c.orders:
-                held = here[sku] + waiting[sku] + self.on_order[sku] + self.sold[sku]
-                if held != self.bought[sku]:
-                    raise AssertionError(f'day {self.day}, item {sku}: {self.bought[sku]} units bought, '
-                                         f'{held} accounted for')
-
+                held = coming.get(sku, 0) + here.get(sku, 0) + c.stock.sold[sku]
+                if held != c.stock.bought[sku]:
+                    raise AssertionError(f'day {self.day}, item {sku}: {c.stock.bought[sku]} units '
+                                         f'bought, {held} accounted for')

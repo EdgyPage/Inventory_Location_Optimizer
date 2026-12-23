@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Optimization.operation.stock · ILO code map</title>
+<link rel="stylesheet" href="../assets/arch.css">
+</head><body>
+<header class="topbar">
+  <a class="title" href="../index.html">ILO code map</a>
+  <nav><a href="../explorer.html">Explorer</a> · <a href="../layers.html">Layers</a> · <a href="../catalog.html">Files</a> · <a href="../inefficiency.html">Inefficiency</a></nav>
+</header>
+<main>
+<article class="node" id="nOptimization_operation_stock_py" data-id="Optimization/operation/stock.py">
+<nav class="crumbs"><a href="../layers.html">optimization</a> <span class="sep">›</span> <span class="here"><code>Optimization/operation/stock.py</code></span></nav>
+<h1><span class="kind kind-module">module</span> <code>Optimization.operation.stock</code></h1>
+<p class="meta">layer <span class="chip">optimization</span> · file <a href="../files/nOptimization_operation_stock_py.html"><code>Optimization/operation/stock.py</code></a></p>
+
+<pre class="sig"><code>Optimization.operation.stock</code></pre>
+<section class="doc">stock.py -- one channel&#x27;s goods on the shelves, what is owed, and what to buy.
+
+Takes `Shelved` packs and a day&#x27;s order lines; returns the `Take`s for the pickers and the
+`Restock`s to buy.  It has no labour of its own.
+
+DEBTS ARE FILLED BEFORE NEW ORDERS, and a unit is missed once, on the day it is first ordered.  An
+item is bought back up to its level when what it has or has coming, less what it owes, falls to its
+reorder point.</section>
+<section class="rel"><h2>Imports <span class="count">(2)</span></h2><ul><li><a href="nOptimization_operation_handoffs_py.html"><code>Optimization.operation.handoffs</code></a> <span class="dim">Optimization/operation/handoffs.py</span></li><li><a href="nOptimization_operation_shelves_py.html"><code>Optimization.operation.shelves</code></a> <span class="dim">Optimization/operation/shelves.py</span></li></ul></section><section class="rel"><h2>Imported by <span class="count">(1)</span></h2><ul><li><a href="nOptimization_operation_day_py.html"><code>Optimization.operation.day</code></a> <span class="dim">Optimization/operation/day.py</span></li></ul></section><section class="rel"><h2>Defines <span class="count">(7)</span></h2><ul><li><a href="nOptimization_operation_stock_py__Served.html"><code>Served</code></a> <span class="dim">Optimization/operation/stock.py</span></li><li><a href="nOptimization_operation_stock_py__Stock.html"><code>Stock</code></a> <span class="dim">Optimization/operation/stock.py</span></li><li><a href="nOptimization_operation_stock_py__Stock___init__.html"><code>__init__</code></a> <span class="dim">Optimization/operation/stock.py</span></li><li><a href="nOptimization_operation_stock_py__Stock_open_day.html"><code>open_day</code></a> <span class="dim">Optimization/operation/stock.py</span></li><li><a href="nOptimization_operation_stock_py__Stock_receive.html"><code>receive</code></a> <span class="dim">Optimization/operation/stock.py</span></li><li><a href="nOptimization_operation_stock_py__Stock_reorder.html"><code>reorder</code></a> <span class="dim">Optimization/operation/stock.py</span></li><li><a href="nOptimization_operation_stock_py__Stock_serve.html"><code>serve</code></a> <span class="dim">Optimization/operation/stock.py</span></li></ul></section>
+<p class="actions"><a class="btn" href="../explorer.html?focus=nOptimization_operation_stock_py">Open in explorer ▸</a><a class="btn" rel="external" href="https://github.com/EdgyPage/Inventory_Location_Optimizer/blob/main/Optimization/operation/stock.py">Source ↗</a></p>
+</article>
+</main>
+</body></html>

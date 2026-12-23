@@ -1040,14 +1040,51 @@ files:
       - {name: "merged", file: "Optimization/metrics/work_events.py", kind: "function"}
     notes: ""
   "Optimization/operation/day.py":
-    purpose: "One site run day by day in a fixed order: trailers, unloading, packing, choosing bins, put-away, picking, reorders, with every second charged from simconfig/tasks.py and every unit accounted for daily."
+    purpose: "The order of a day: carries each department's list to the next, and checks that every unit is accounted for."
     layer: "optimization"
     key_symbols:
-      - {name: "SWAP_GROUP", file: "Optimization/operation/day.py", kind: "const"}
-      - {name: "AISLE_SPACING_FT", file: "Optimization/operation/day.py", kind: "const"}
       - {name: "Channel", file: "Optimization/operation/day.py", kind: "class"}
       - {name: "Day", file: "Optimization/operation/day.py", kind: "class"}
       - {name: "Site", file: "Optimization/operation/day.py", kind: "class"}
+    notes: ""
+  "Optimization/operation/handoffs.py":
+    purpose: "The lists departments pass to one another in the day-by-day path, and the labour each handoff costs (0 for now)."
+    layer: "optimization"
+    key_symbols:
+      - {name: "Landed", file: "Optimization/operation/handoffs.py", kind: "class"}
+      - {name: "Load", file: "Optimization/operation/handoffs.py", kind: "class"}
+      - {name: "Shelved", file: "Optimization/operation/handoffs.py", kind: "class"}
+      - {name: "Take", file: "Optimization/operation/handoffs.py", kind: "class"}
+      - {name: "Restock", file: "Optimization/operation/handoffs.py", kind: "class"}
+      - {name: "hand_over", file: "Optimization/operation/handoffs.py", kind: "function"}
+    notes: ""
+  "Optimization/operation/packing.py":
+    purpose: "One channel's lots made into packs, and packs into pallet or full-cart loads."
+    layer: "optimization"
+    key_symbols:
+      - {name: "Packing", file: "Optimization/operation/packing.py", kind: "class"}
+      - {name: "packs_of", file: "Optimization/operation/packing.py", kind: "function"}
+    notes: ""
+  "Optimization/operation/picking.py":
+    purpose: "One channel's picks worked aisle by aisle with one running cart."
+    layer: "optimization"
+    key_symbols:
+      - {name: "SWAP_GROUP", file: "Optimization/operation/picking.py", kind: "const"}
+      - {name: "AISLE_SPACING_FT", file: "Optimization/operation/picking.py", kind: "const"}
+      - {name: "Picked", file: "Optimization/operation/picking.py", kind: "class"}
+      - {name: "Picking", file: "Optimization/operation/picking.py", kind: "class"}
+    notes: ""
+  "Optimization/operation/putaway.py":
+    purpose: "One channel's loads given bins by the assignment function and put away until the day ends, the rest carried over."
+    layer: "optimization"
+    key_symbols:
+      - {name: "PutAway", file: "Optimization/operation/putaway.py", kind: "class"}
+    notes: ""
+  "Optimization/operation/receiving.py":
+    purpose: "Trailers on the road, in the yard and emptied last in, first out, within the dock's pallets a day."
+    layer: "optimization"
+    key_symbols:
+      - {name: "Receiving", file: "Optimization/operation/receiving.py", kind: "class"}
     notes: ""
   "Optimization/operation/shelves.py":
     purpose: "One channel's bins for the day-by-day path: free, held for a load, or holding stock that can be picked from the day after it is put away."
@@ -1073,6 +1110,13 @@ files:
       - {name: "summary", file: "Optimization/operation/small.py", kind: "function"}
       - {name: "table", file: "Optimization/operation/small.py", kind: "function"}
       - {name: "main", file: "Optimization/operation/small.py", kind: "function"}
+    notes: ""
+  "Optimization/operation/stock.py":
+    purpose: "One channel's goods on the shelves, what is owed, and what to buy back."
+    layer: "optimization"
+    key_symbols:
+      - {name: "Served", file: "Optimization/operation/stock.py", kind: "class"}
+      - {name: "Stock", file: "Optimization/operation/stock.py", kind: "class"}
     notes: ""
   "Optimization/persistence/Picking_Data.py":
     purpose: "CSV + SQLite persistence for a run's picks, batch/task stats, keyframes, and scores."
@@ -5739,6 +5783,11 @@ files:
       - {name: "SETTINGS", file: "Tests/unit/test_operation_day.py", kind: "const"}
       - {name: "test_every_rule_starts_from_the_same_building_unless_told_otherwise", file: "Tests/unit/test_operation_day.py", kind: "function"}
       - {name: "test_goods_without_a_bin_are_placed_before_newer_goods", file: "Tests/unit/test_operation_day.py", kind: "function"}
+      - {name: "test_a_handoff_costs_nothing_until_it_is_priced_and_then_only_its_own_line", file: "Tests/unit/test_operation_day.py", kind: "function"}
+      - {name: "test_no_department_knows_another", file: "Tests/unit/test_operation_day.py", kind: "function"}
+      - {name: "test_receiving_works_alone", file: "Tests/unit/test_operation_day.py", kind: "function"}
+      - {name: "test_a_purchase_too_big_for_a_trailer_fills_the_next", file: "Tests/unit/test_operation_day.py", kind: "function"}
+      - {name: "test_stock_buys_back_what_it_owes_too", file: "Tests/unit/test_operation_day.py", kind: "function"}
       - {name: "test_both_rules_meet_the_same_goods_and_the_same_run_repeats", file: "Tests/unit/test_operation_day.py", kind: "function"}
       - {name: "test_the_rates_a_rule_knows_are_not_the_days_it_is_run_on", file: "Tests/unit/test_operation_day.py", kind: "function"}
     notes: ""

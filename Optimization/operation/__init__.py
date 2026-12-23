@@ -1,7 +1,9 @@
 """operation -- the whole warehouse run day by day, every second charged from `simconfig.tasks`.
 
+  day       the order of a day: carries each department's list to the next
+  handoffs  those lists, and what passing one costs
+  receiving, packing, putaway, stock, picking    the departments, none of which knows another
   shelves   the bins, what is in them, and which are free
-  day       one site's days: arrivals, unloading, packing, choosing bins, put-away, picking, reorders
   small     a small warehouse to run it on, and the comparison of assignment functions (a CLI)
 
 This is the first working path of `.scratch/whole-operation/`.  It uses the engine's own catalogue,

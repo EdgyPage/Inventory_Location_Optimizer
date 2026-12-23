@@ -10173,41 +10173,32 @@
     },
     "Optimization/operation/__init__.py": {
       "decorators": [],
-      "doc": "operation -- the whole warehouse run day by day, every second charged from `simconfig.tasks`.\n\n  shelves   the bins, what is in them, and which are free\n  day       one site's days: arrivals, unloading, packing, choosing bins, put-away, picking, reorders\n  small     a small warehouse to run it on, and the comparison of assignment functions (a CLI)\n\nThis is the first working path of `.scratch/whole-operation/`.  It uses the engine's own catalogue,\norder sampler, packing rules, trailers and bins, and none of its clocks, crews or cost functions.",
+      "doc": "operation -- the whole warehouse run day by day, every second charged from `simconfig.tasks`.\n\n  day       the order of a day: carries each department's list to the next\n  handoffs  those lists, and what passing one costs\n  receiving, packing, putaway, stock, picking    the departments, none of which knows another\n  shelves   the bins, what is in them, and which are free\n  small     a small warehouse to run it on, and the comparison of assignment functions (a CLI)\n\nThis is the first working path of `.scratch/whole-operation/`.  It uses the engine's own catalogue,\norder sampler, packing rules, trailers and bins, and none of its clocks, crews or cost functions.",
       "kind": "module",
       "signature": null
     },
     "Optimization/operation/day.py": {
       "decorators": [],
-      "doc": "day.py -- one site run day by day.\n\nTHE ORDER OF A DAY, fixed, each step seeing only what the ones before it left:\n\n    1  yesterday's put-aways become pickable; trailers due today join the yard\n    2  unload: first trailer in first, each emptied last in first out, up to the dock's pallets a day\n    3  pack each pallet's goods.  A pallet for the shelves is a load at once; small goods wait until a\n       cart of their type is full\n    4  a load that is ready has its bins chosen and held (the assignment function), then joins the\n       put-away queue in that order\n    5  put away: the putter free soonest takes the next load; none is started after the day's end, and\n       what is not started waits for tomorrow\n    6  pick the day's orders and what is owed, from what was on the shelf when the day began; what is\n       short is owed\n    7  reorder every item whose stock, orders and debts together have fallen to its reorder point\n\nEvery second is charged to one `tasks.Hours` when the work is done.  Nothing here is a cost: the\nnumber of putters says only what gets done today.  Unloading is not modelled and has no hours.\n\nNOT HERE YET: items both channels sell (each item belongs to one channel), so no channel choice at\npacking and no moves between channels; a packer who can fall behind; a picker's finish time beyond\nthe busiest aisle.",
+      "doc": "day.py -- the order of a day, and nothing else.\n\n`Site` carries each department's list to the next, always in this order:\n\n    1  yesterday's put-aways become pickable; goods still without a bin are tried again\n    2  receiving   trailers due today arrive; pallets are unloaded up to the dock's limit\n    3  packing     each pallet's goods packed; pallets and full carts become loads\n    4  put-away    each load's bins chosen and held, then loads put away until the day ends\n    5  stock       the day's orders and debts met from what was on the shelf when the day began\n    6  picking     what stock gave them, aisle by aisle\n    7  stock       what to buy; receiving sends it\n\nA department sees only what it is handed.  Every second goes to one `tasks.Hours` when the work is\ndone, and nothing here is a cost: the number of putters says only what gets done today.  The day ends\nby counting every item's units across the departments against what was ever bought.\n\nNOT HERE YET: items both channels sell (each item belongs to one channel), so no channel choice at\npacking and no moves between channels.",
       "kind": "module",
       "signature": null
     },
-    "Optimization/operation/day.py::AISLE_SPACING_FT": {
-      "decorators": [],
-      "doc": null,
-      "kind": "const",
-      "signature": null,
-      "value_preview": "{'store': 15.0, 'fulfillment': 8.0}"
-    },
     "Optimization/operation/day.py::Channel": {
-      "decorators": [
-        "dataclass"
-      ],
-      "doc": "One channel's goods and work.  `choose(load, channel)` returns the load's `Put`s.",
+      "decorators": [],
+      "doc": "One channel's departments.  `choose(units, channel)` is its assignment function.",
       "kind": "class",
       "signature": ""
     },
-    "Optimization/operation/day.py::Channel.__post_init__": {
+    "Optimization/operation/day.py::Channel.__init__": {
       "decorators": [],
       "doc": null,
       "is_async": false,
       "kind": "function",
-      "signature": "(self)"
+      "signature": "(self, name: str, orders: dict, levels: dict, shelves: Shelves, prices: Prices, choose: Callable, putters: int)"
     },
-    "Optimization/operation/day.py::Channel.waiting": {
+    "Optimization/operation/day.py::Channel.units": {
       "decorators": [],
-      "doc": "`{sku: units}` packed but with no bin held.",
+      "doc": "`{sku: units}` in this channel's hands, on a shelf or not.",
       "is_async": false,
       "kind": "function",
       "signature": "(self) -> dict"
@@ -10220,16 +10211,9 @@
       "kind": "class",
       "signature": ""
     },
-    "Optimization/operation/day.py::SWAP_GROUP": {
-      "decorators": [],
-      "doc": null,
-      "kind": "const",
-      "signature": null,
-      "value_preview": "10"
-    },
     "Optimization/operation/day.py::Site": {
       "decorators": [],
-      "doc": "`lead_days(n)` is the transit of the n-th trailer sent, at least one day.",
+      "doc": null,
       "kind": "class",
       "signature": ""
     },
@@ -10238,77 +10222,14 @@
       "doc": null,
       "is_async": false,
       "kind": "function",
-      "signature": "(self, channels: Sequence[Channel], *, dock_pallets: float, day_seconds: float, lead_days: Callable[[int], int])"
+      "signature": "(self, channels: Sequence[Channel], receiving: Receiving, *, day_seconds: float)"
     },
     "Optimization/operation/day.py::Site._check_balance": {
       "decorators": [],
-      "doc": "Every unit ever bought is on the way, waiting, on a shelf or sold.",
+      "doc": "Every unit ever bought is on a trailer, in a department's hands, or sold.",
       "is_async": false,
       "kind": "function",
       "signature": "(self) -> None"
-    },
-    "Optimization/operation/day.py::Site._choose": {
-      "decorators": [],
-      "doc": null,
-      "is_async": false,
-      "kind": "function",
-      "signature": "(self, c: Channel, load: list) -> None"
-    },
-    "Optimization/operation/day.py::Site._pack": {
-      "decorators": [],
-      "doc": null,
-      "is_async": false,
-      "kind": "function",
-      "signature": "(self, c: Channel, sku, units: int, out: Day) -> None"
-    },
-    "Optimization/operation/day.py::Site._pick": {
-      "decorators": [],
-      "doc": null,
-      "is_async": false,
-      "kind": "function",
-      "signature": "(self, c: Channel, lines: dict, out: Day) -> None"
-    },
-    "Optimization/operation/day.py::Site._put_away": {
-      "decorators": [],
-      "doc": null,
-      "is_async": false,
-      "kind": "function",
-      "signature": "(self, c: Channel, out: Day) -> None"
-    },
-    "Optimization/operation/day.py::Site._ready": {
-      "decorators": [],
-      "doc": "A pallet is a load at once; a small pack may complete the cart of its type.",
-      "is_async": false,
-      "kind": "function",
-      "signature": "(self, c: Channel, unit) -> None"
-    },
-    "Optimization/operation/day.py::Site._reorder": {
-      "decorators": [],
-      "doc": null,
-      "is_async": false,
-      "kind": "function",
-      "signature": "(self) -> None"
-    },
-    "Optimization/operation/day.py::Site._retry": {
-      "decorators": [],
-      "doc": null,
-      "is_async": false,
-      "kind": "function",
-      "signature": "(self, c: Channel) -> None"
-    },
-    "Optimization/operation/day.py::Site._send": {
-      "decorators": [],
-      "doc": null,
-      "is_async": false,
-      "kind": "function",
-      "signature": "(self) -> Trailer"
-    },
-    "Optimization/operation/day.py::Site._unload": {
-      "decorators": [],
-      "doc": null,
-      "is_async": false,
-      "kind": "function",
-      "signature": "(self, out: Day) -> None"
     },
     "Optimization/operation/day.py::Site.run_day": {
       "decorators": [],
@@ -10323,6 +10244,266 @@
       "is_async": false,
       "kind": "function",
       "signature": "(self, rng, choose: Callable | None=None) -> None"
+    },
+    "Optimization/operation/handoffs.py": {
+      "decorators": [],
+      "doc": "handoffs.py -- what departments pass to one another, and what passing it costs.\n\nDepartments never call each other.  Each takes a list from the one before and returns a list for the\none after; `day.Site` carries them across, always in the same order:\n\n    receiving  --landed-->   packing      `Landed`: a pallet off a trailer\n    packing    --ready-->    put-away     `Load`: a pallet, or a full cart\n    put-away   --shelved-->  stock        `Shelved`: a pack in its bin\n    stock      --picked-->   picking      `Take`: units to take from one bin\n    stock      --restock-->  receiving    `Restock`: units to buy (an order, not goods: no cost)\n\nEACH HANDOFF CAN COST LABOUR, `<name>_s` seconds for each thing passed (`tasks.HANDOFFS`), charged as\nits own line.  All are 0 for now, and a handoff that costs nothing leaves no line.  This is also where\na later effect between two departments attaches, without either of them changing.",
+      "kind": "module",
+      "signature": null
+    },
+    "Optimization/operation/handoffs.py::Landed": {
+      "decorators": [],
+      "doc": null,
+      "kind": "class",
+      "signature": "(NamedTuple)"
+    },
+    "Optimization/operation/handoffs.py::Load": {
+      "decorators": [],
+      "doc": null,
+      "kind": "class",
+      "signature": "(NamedTuple)"
+    },
+    "Optimization/operation/handoffs.py::Restock": {
+      "decorators": [],
+      "doc": null,
+      "kind": "class",
+      "signature": "(NamedTuple)"
+    },
+    "Optimization/operation/handoffs.py::Shelved": {
+      "decorators": [],
+      "doc": null,
+      "kind": "class",
+      "signature": "(NamedTuple)"
+    },
+    "Optimization/operation/handoffs.py::Take": {
+      "decorators": [],
+      "doc": null,
+      "kind": "class",
+      "signature": "(NamedTuple)"
+    },
+    "Optimization/operation/handoffs.py::hand_over": {
+      "decorators": [],
+      "doc": "Pass `rows` on, charging the handoff for each.",
+      "is_async": false,
+      "kind": "function",
+      "signature": "(name: str, rows: Sequence, values: Values, hours: Hours) -> list"
+    },
+    "Optimization/operation/packing.py": {
+      "decorators": [],
+      "doc": "packing.py -- one channel's goods made into packs, and packs into loads.\n\nTakes lots off the pallets and returns the `Load`s they complete.  A pallet for the shelves is a load\nat once.  Small packs wait on a cart with others of their goods type, and the cart is a load when the\nnext pack does not fit.  The last pack on is on top.\n\nPacking finishes the day it starts: a packer cannot fall behind yet.",
+      "kind": "module",
+      "signature": null
+    },
+    "Optimization/operation/packing.py::Packing": {
+      "decorators": [],
+      "doc": null,
+      "kind": "class",
+      "signature": ""
+    },
+    "Optimization/operation/packing.py::Packing.__init__": {
+      "decorators": [],
+      "doc": null,
+      "is_async": false,
+      "kind": "function",
+      "signature": "(self, orders: Mapping, values: Values)"
+    },
+    "Optimization/operation/packing.py::Packing.pack": {
+      "decorators": [],
+      "doc": "`lots`: `(sku, units)`.  Returns the loads now ready, in the order they became so.",
+      "is_async": false,
+      "kind": "function",
+      "signature": "(self, lots: Sequence, hours: Hours) -> list"
+    },
+    "Optimization/operation/packing.py::Packing.send_part_carts": {
+      "decorators": [],
+      "doc": "Every cart as it stands, for filling a building before the first day.",
+      "is_async": false,
+      "kind": "function",
+      "signature": "(self) -> list"
+    },
+    "Optimization/operation/packing.py::Packing.stage": {
+      "decorators": [],
+      "doc": "Packs onto carts, at no charge.  Returns the loads that completes.",
+      "is_async": false,
+      "kind": "function",
+      "signature": "(self, packs: Sequence) -> list"
+    },
+    "Optimization/operation/packing.py::Packing.units": {
+      "decorators": [],
+      "doc": "`{sku: units}` waiting for a full cart.",
+      "is_async": false,
+      "kind": "function",
+      "signature": "(self) -> dict"
+    },
+    "Optimization/operation/packing.py::packs_of": {
+      "decorators": [],
+      "doc": null,
+      "is_async": false,
+      "kind": "function",
+      "signature": "(order, units: int) -> list"
+    },
+    "Optimization/operation/picking.py": {
+      "decorators": [],
+      "doc": "picking.py -- one channel's pickers.\n\nTakes `Take`s and works them aisle by aisle, one picker to an aisle, each aisle once a day in the\nsimulator's own order of bins.  One cart runs on from aisle to aisle and from day to day, and is\nchanged at the first pick that does not fit.",
+      "kind": "module",
+      "signature": null
+    },
+    "Optimization/operation/picking.py::AISLE_SPACING_FT": {
+      "decorators": [],
+      "doc": null,
+      "kind": "const",
+      "signature": null,
+      "value_preview": "{'store': 15.0, 'fulfillment': 8.0}"
+    },
+    "Optimization/operation/picking.py::Picked": {
+      "decorators": [],
+      "doc": null,
+      "kind": "class",
+      "signature": "(NamedTuple)"
+    },
+    "Optimization/operation/picking.py::Picking": {
+      "decorators": [],
+      "doc": null,
+      "kind": "class",
+      "signature": ""
+    },
+    "Optimization/operation/picking.py::Picking.__init__": {
+      "decorators": [],
+      "doc": null,
+      "is_async": false,
+      "kind": "function",
+      "signature": "(self, values: Values, aisle_length: float)"
+    },
+    "Optimization/operation/picking.py::Picking._aisle": {
+      "decorators": [],
+      "doc": null,
+      "is_async": false,
+      "kind": "function",
+      "signature": "(self, rows: dict, hours: Hours) -> float"
+    },
+    "Optimization/operation/picking.py::Picking.work": {
+      "decorators": [],
+      "doc": null,
+      "is_async": false,
+      "kind": "function",
+      "signature": "(self, takes: Sequence[Take], hours: Hours) -> Picked"
+    },
+    "Optimization/operation/picking.py::SWAP_GROUP": {
+      "decorators": [],
+      "doc": null,
+      "kind": "const",
+      "signature": null,
+      "value_preview": "10"
+    },
+    "Optimization/operation/putaway.py": {
+      "decorators": [],
+      "doc": "putaway.py -- one channel's loads given bins, then carried to them.\n\nTakes `Load`s and returns what was `Shelved`.  A load has its bins chosen and held the moment it is\nready, by the channel's assignment function, and is put away in that order.  Goods with no free bin\nwait and are tried again before anything newer.  The putter free soonest takes the next load; none\nis started after the day's end, and what is not started waits for tomorrow.",
+      "kind": "module",
+      "signature": null
+    },
+    "Optimization/operation/putaway.py::PutAway": {
+      "decorators": [],
+      "doc": "`choose(units)` returns the load's `Put`s and holds their bins.",
+      "kind": "class",
+      "signature": ""
+    },
+    "Optimization/operation/putaway.py::PutAway.__init__": {
+      "decorators": [],
+      "doc": null,
+      "is_async": false,
+      "kind": "function",
+      "signature": "(self, choose: Callable, values: Values, putters: int)"
+    },
+    "Optimization/operation/putaway.py::PutAway._events": {
+      "decorators": [],
+      "doc": null,
+      "is_async": false,
+      "kind": "function",
+      "signature": "(self, puts: list) -> list"
+    },
+    "Optimization/operation/putaway.py::PutAway.assign": {
+      "decorators": [],
+      "doc": null,
+      "is_async": false,
+      "kind": "function",
+      "signature": "(self, loads: Sequence[Load]) -> None"
+    },
+    "Optimization/operation/putaway.py::PutAway.retry": {
+      "decorators": [],
+      "doc": null,
+      "is_async": false,
+      "kind": "function",
+      "signature": "(self) -> None"
+    },
+    "Optimization/operation/putaway.py::PutAway.units": {
+      "decorators": [],
+      "doc": "`{sku: units}` with no bin held.  Goods with one are counted by the shelves.",
+      "is_async": false,
+      "kind": "function",
+      "signature": "(self) -> dict"
+    },
+    "Optimization/operation/putaway.py::PutAway.work": {
+      "decorators": [],
+      "doc": "One day's putting: `([Shelved, ...], loads put away)`.",
+      "is_async": false,
+      "kind": "function",
+      "signature": "(self, day_seconds: float, hours: Hours) -> tuple"
+    },
+    "Optimization/operation/receiving.py": {
+      "decorators": [],
+      "doc": "receiving.py -- trailers on the road, in the yard, and emptied at the dock.\n\nTakes `Restock`s and returns `Landed` pallets.  Goods are loaded in the order they are bought, and a\ntrailer is emptied last in, first out: the crew cannot choose what comes off, only which trailer.\nToday that is the first to arrive.  Unloading is not modelled and has no hours; the dock's pallets a\nday is its only limit.",
+      "kind": "module",
+      "signature": null
+    },
+    "Optimization/operation/receiving.py::Receiving": {
+      "decorators": [],
+      "doc": "`lead_days(n)` is the transit of the n-th trailer sent, at least one day.",
+      "kind": "class",
+      "signature": ""
+    },
+    "Optimization/operation/receiving.py::Receiving.__init__": {
+      "decorators": [],
+      "doc": null,
+      "is_async": false,
+      "kind": "function",
+      "signature": "(self, *, dock_pallets: float, lead_days: Callable[[int], int])"
+    },
+    "Optimization/operation/receiving.py::Receiving._new_trailer": {
+      "decorators": [],
+      "doc": null,
+      "is_async": false,
+      "kind": "function",
+      "signature": "(self, day: int) -> Trailer"
+    },
+    "Optimization/operation/receiving.py::Receiving.pallets_in_yard": {
+      "decorators": [
+        "property"
+      ],
+      "doc": null,
+      "is_async": false,
+      "kind": "function",
+      "signature": "(self) -> int"
+    },
+    "Optimization/operation/receiving.py::Receiving.send": {
+      "decorators": [],
+      "doc": "Load today's purchases onto as many trailers as they need.",
+      "is_async": false,
+      "kind": "function",
+      "signature": "(self, bought: Sequence[Restock], day: int) -> None"
+    },
+    "Optimization/operation/receiving.py::Receiving.units": {
+      "decorators": [],
+      "doc": "`{sku: units}` bought and not yet landed.",
+      "is_async": false,
+      "kind": "function",
+      "signature": "(self) -> dict"
+    },
+    "Optimization/operation/receiving.py::Receiving.unload": {
+      "decorators": [],
+      "doc": "The pallets landed today.",
+      "is_async": false,
+      "kind": "function",
+      "signature": "(self, day: int) -> list"
     },
     "Optimization/operation/shelves.py": {
       "decorators": [],
@@ -10546,6 +10727,59 @@
       "is_async": false,
       "kind": "function",
       "signature": "(orders, history: list) -> dict"
+    },
+    "Optimization/operation/stock.py": {
+      "decorators": [],
+      "doc": "stock.py -- one channel's goods on the shelves, what is owed, and what to buy.\n\nTakes `Shelved` packs and a day's order lines; returns the `Take`s for the pickers and the\n`Restock`s to buy.  It has no labour of its own.\n\nDEBTS ARE FILLED BEFORE NEW ORDERS, and a unit is missed once, on the day it is first ordered.  An\nitem is bought back up to its level when what it has or has coming, less what it owes, falls to its\nreorder point.",
+      "kind": "module",
+      "signature": null
+    },
+    "Optimization/operation/stock.py::Served": {
+      "decorators": [],
+      "doc": null,
+      "kind": "class",
+      "signature": "(NamedTuple)"
+    },
+    "Optimization/operation/stock.py::Stock": {
+      "decorators": [],
+      "doc": null,
+      "kind": "class",
+      "signature": ""
+    },
+    "Optimization/operation/stock.py::Stock.__init__": {
+      "decorators": [],
+      "doc": null,
+      "is_async": false,
+      "kind": "function",
+      "signature": "(self, orders: Mapping, levels: Mapping, shelves: Shelves)"
+    },
+    "Optimization/operation/stock.py::Stock.open_day": {
+      "decorators": [],
+      "doc": null,
+      "is_async": false,
+      "kind": "function",
+      "signature": "(self) -> None"
+    },
+    "Optimization/operation/stock.py::Stock.receive": {
+      "decorators": [],
+      "doc": null,
+      "is_async": false,
+      "kind": "function",
+      "signature": "(self, rows: Sequence[Shelved], *, opening: bool=False) -> None"
+    },
+    "Optimization/operation/stock.py::Stock.reorder": {
+      "decorators": [],
+      "doc": "What to buy tonight.",
+      "is_async": false,
+      "kind": "function",
+      "signature": "(self) -> list"
+    },
+    "Optimization/operation/stock.py::Stock.serve": {
+      "decorators": [],
+      "doc": "The day's order lines `{sku: units}` and every debt, met from what can be picked.",
+      "is_async": false,
+      "kind": "function",
+      "signature": "(self, lines: Mapping) -> Served"
     },
     "Optimization/persistence/Picking_Data.py": {
       "decorators": [],
@@ -17131,7 +17365,7 @@
     },
     "Optimization/simconfig/tasks.py": {
       "decorators": [],
-      "doc": "tasks.py -- every warehouse task, composed from a few shared actions.\n\nAn ACTION is one thing a worker does, with one equation for its seconds.  A TASK says which actions\nit takes and how many times.  Nothing else states a time, so changing how long a walk takes changes it\nin every task that walks:\n\n    pick a line      walk + lift + M (stop + q label + q hands)\n    put a pack       the same, with a shorter stop and label, and digging for a buried item\n    put a pallet     walk + lift + one equipment move\n    way out          walk + lift, once per one-way aisle\n    pack an item     its own time, longer for awkward goods\n    swap a cart      walk + lift + drop + collect\n    unload           NOT MODELLED: asking for its time is refused, so it can never read as 0\n\n`M` is the height factor at the bin.  Actions and tasks are written in the equation text of\n`equation_text.py`; `Task.model` composes them into one of the kernel's `Model`s.\n\nVALUES are one channel's numbers.  Each `Input` carries its unit and where it came from.  Nothing is\nfilled in quietly: a missing input, an unknown one, and a time that is negative or not finite are all\nrefused.  `channel_values` takes the numbers from the channel's `PickConfig`, so a pick time is not\ntyped twice; the values only this module needs are declared once in `SHARED`.\n\nTRACE.  `Values.record` is one charge as plain data: the equations, every input with its source, the\nevent, and the seconds by action.  `replay` recomputes it from that data alone.\n\n`Hours` is the one place labour is added up: seconds a time, times how often, by department.  Worker\ncounts do not appear in it.\n\nNOT YET WIRED: the simulator still charges from its own cost functions.  The tests hold the pick and\nthe put-away here equal to those.  The times are DESIGNED, not measured, except where marked assumed.",
+      "doc": "tasks.py -- every warehouse task, composed from a few shared actions.\n\nAn ACTION is one thing a worker does, with one equation for its seconds.  A TASK says which actions\nit takes and how many times.  Nothing else states a time, so changing how long a walk takes changes it\nin every task that walks:\n\n    pick a line      walk + lift + M (stop + q label + q hands)\n    put a pack       the same, with a shorter stop and label, and digging for a buried item\n    put a pallet     walk + lift + one equipment move\n    way out          walk + lift, once per one-way aisle\n    pack an item     its own time, longer for awkward goods\n    swap a cart      walk + lift + drop + collect\n    hand over        its own seconds, 0 for now, for each thing one department passes to the next\n    unload           NOT MODELLED: asking for its time is refused, so it can never read as 0\n\n`M` is the height factor at the bin.  Actions and tasks are written in the equation text of\n`equation_text.py`; `Task.model` composes them into one of the kernel's `Model`s.\n\nVALUES are one channel's numbers.  Each `Input` carries its unit and where it came from.  Nothing is\nfilled in quietly: a missing input, an unknown one, and a time that is negative or not finite are all\nrefused.  `channel_values` takes the numbers from the channel's `PickConfig`, so a pick time is not\ntyped twice; the values only this module needs are declared once in `SHARED`.\n\nTRACE.  `Values.record` is one charge as plain data: the equations, every input with its source, the\nevent, and the seconds by action.  `replay` recomputes it from that data alone.\n\n`Hours` is the one place labour is added up: seconds a time, times how often, by department.  Worker\ncounts do not appear in it.\n\nNOT YET WIRED: the simulator still charges from its own cost functions.  The tests hold the pick and\nthe put-away here equal to those.  The times are DESIGNED, not measured, except where marked assumed.",
       "kind": "module",
       "signature": null
     },
@@ -17230,7 +17464,7 @@
       "doc": null,
       "kind": "const",
       "signature": null,
-      "value_preview": "(PICK, PUT, PUT_PALLET, WAY_OUT, PACK, SWAP, UNLOAD)"
+      "value_preview": "(PICK, PUT, PUT_PALLET, WAY_OUT, PACK, SWAP, UNLOAD, *HANDOFFS.values())"
     },
     "Optimization/simconfig/tasks.py::Task": {
       "decorators": [

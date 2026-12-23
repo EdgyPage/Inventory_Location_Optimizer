@@ -3,11 +3,25 @@
 One site, both channels, every labour second charged from `Optimization/simconfig/tasks.py`. The rules it
 follows are [the design principles](../../.scratch/whole-operation/design-principles.md).
 
+```
+receiving --landed--> packing --ready--> put-away --shelved--> stock --picked--> picking
+    ^                                                            |
+    +--------------------------- restock ------------------------+
+```
+
 | Module | Owns |
 |---|---|
-| `shelves.py` | bins, what is in them, which are free |
-| `day.py` | the order of a day, and what carries into the next |
-| `small.py` | a small warehouse cut from a generated catalogue, and the command that compares assignment functions |
+| `day.py` | the order of a day: it carries each list to the next department, and checks that no unit is lost |
+| `handoffs.py` | the lists themselves, and what passing one costs (0 for now) |
+| `receiving.py` | trailers on the road, the yard, the dock's limit |
+| `packing.py` | lots into packs, packs into pallets and full carts |
+| `putaway.py` | bins chosen for each load, and the putters' day |
+| `stock.py` | what is on the shelves, owed, and to be bought |
+| `picking.py` | the pickers' aisles and cart |
+| `shelves.py` | bins: free, held, or full; used by stock |
+| `small.py` | a small warehouse cut from a generated catalogue, and the command that runs it |
+
+**A department never calls or imports another.** To add an effect between two of them, change the handoff.
 
 What belongs here: the flow of goods and work through a day. What does not: a task's seconds
 (`simconfig/tasks.py`), which bin to use (`Warehouse/placement/`), or anything about a sweep, a database or a figure.

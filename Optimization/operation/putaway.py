@@ -1,0 +1,68 @@
+"""putaway.py -- one channel's loads given bins, then carried to them.
+
+Takes `Load`s and returns what was `Shelved`.  A load has its bins chosen and held the moment it is
+ready, by the channel's assignment function, and is put away in that order.  Goods with no free bin
+wait and are tried again before anything newer.  The putter free soonest takes the next load; none
+is started after the day's end, and what is not started waits for tomorrow.
+"""
+from __future__ import annotations
+
+import heapq
+from collections import defaultdict
+from typing import Callable, Sequence
+
+from Optimization.operation.handoffs import Load, Shelved
+from Optimization.simconfig.models.put import stops_of, trip_events
+from Optimization.simconfig.tasks import PUT_PALLET, Hours, Values
+
+
+class PutAway:
+    """`choose(units)` returns the load's `Put`s and holds their bins."""
+
+    def __init__(self, choose: Callable, values: Values, putters: int):
+        if putters < 1:
+            raise ValueError(f'{values.name}: needs at least one putter')
+        self.choose, self.values, self.putters = choose, values, putters
+        self.queue: list = []               # loads whose bins are held: lists of `Put`s
+        self.no_bin: list = []              # `Load`s, or what is left of one
+
+    def assign(self, loads: Sequence[Load]) -> None:
+        for load in loads:
+            puts = self.choose(list(load.units))
+            placed = [p for p in puts if p.bin is not None]
+            left = tuple(p.unit for p in puts if p.bin is None)
+            if placed:
+                self.queue.append(placed)
+            if left:
+                self.no_bin.append(Load(left))
+
+    def retry(self) -> None:
+        waiting, self.no_bin = self.no_bin, []
+        self.assign(waiting)
+
+    def work(self, day_seconds: float, hours: Hours) -> tuple:
+        """One day's putting: `([Shelved, ...], loads put away)`."""
+        free_at, shelved, loads = [0.0] * self.putters, [], 0
+        while self.queue and free_at[0] < day_seconds:
+            puts = self.queue.pop(0)
+            seconds = 0.0
+            for task, event in self._events(puts):
+                seconds += hours.charge('put-away', self.values, task, **event)
+            heapq.heapreplace(free_at, free_at[0] + seconds)
+            shelved += [Shelved(p.unit, p.bin) for p in puts]
+            loads += 1
+        return shelved, loads
+
+    def _events(self, puts: list) -> list:
+        if puts[0].unit.unit_category == 'pallet':
+            b = puts[0].bin
+            return [(PUT_PALLET, dict(walked=b.x_phys, lifted=b.y_phys, y=b.y_phys))]
+        return trip_events(stops_of(puts), self.values)
+
+    def units(self) -> dict:
+        """`{sku: units}` with no bin held.  Goods with one are counted by the shelves."""
+        out: dict = defaultdict(int)
+        for load in self.no_bin:
+            for u in load.units:
+                out[u.order.sku] += u.quantity
+        return out

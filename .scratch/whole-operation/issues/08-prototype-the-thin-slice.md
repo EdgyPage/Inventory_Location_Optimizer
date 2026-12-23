@@ -108,3 +108,12 @@ that this ticket asks for.
 **2026-12-23: no more comparisons until the architecture can run them.** User: "why are we testing this now if the entire
 point of the work in the future is to build the architeture to test exactly that?" The comparison above stays as proof
 that the path runs, not as a finding. Whether grouping pays is an experiment for step 3 of the map.
+
+**2026-12-23: the day is split into departments.** Receiving, packing, put-away, stock and picking each take a list and
+return one; `day.py` only carries them across in order. No department imports another, and a test keeps it so. Each of
+the four handoffs of goods has its own labour cost, 0 for now, charged as its own line when it is set. Every hour,
+unit and count came out exactly as before the split, on six runs that include a site with backlogs.
+
+**What the architecture still needs before experiments,** in order: strategies as plug-ins for the trailer and for how
+picks are worked, as bins already are; one description of an experiment that always gives the same run; saved results
+with their inputs and equations; reports read only from those.
