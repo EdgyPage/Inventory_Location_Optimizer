@@ -78,3 +78,7 @@ items wanting more than one line a day are capped by the present sampler.
 
 **The user's next idea,** carried to [Design how the formulas are confirmed](10-design-the-experiment.md): "a calculator gives us something to test against. maybe the
 simulationscan be used to test our mathematical models."
+
+**Amended 2026-12-23** by [Compose costs from actions](23-compose-costs-from-actions.md): the dock equation in seconds (E4), doors held (E5) and every rough comparison of
+unloading rules need redoing with a limit in pallets and trailers emptied last in, first out. Backlog, recovery,
+stock and shelf results do not depend on them.

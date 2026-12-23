@@ -110,3 +110,6 @@ cosed form matrix and interaction effects between departments and proccesses at 
 - **No longer a test.** Nothing here has to be proved or refuted, and no margin or tie rule decides the project.
 - **Still used:** the department rules, what each may know, the dock spell and the rule that neither channel
   may get worse. They define the baseline comparison: each department solved alone, against all solved together.
+
+**Amended 2026-12-23** by [Compose costs from actions](23-compose-costs-from-actions.md): point 3 no longer holds. A trailer empties last in, first out, so the unloading choice is
+which trailer only. "Most units per dock hour" becomes most units per pallet.

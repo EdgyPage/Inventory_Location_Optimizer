@@ -2,7 +2,7 @@
 
 Type: prototype
 Status: open
-Blocked by: 02, 18, 19, 22
+Blocked by: 02, 18, 19, 22, 23
 
 ## Question
 
@@ -58,3 +58,6 @@ must show the full trace of one number from report to source.
 
 From [Design the core modelling module](22-design-the-core-modelling-module.md): first change the simulator to one continuous cart in a fixed order and to charge from the equations, then
 check the number of swaps against the formula, band set beforehand. Show the full trace of that number.
+
+From [Compose costs from actions](23-compose-costs-from-actions.md): the simulator also needs trailers emptied last in, first out, pallets put away in one move, and a dock limit in
+pallets.

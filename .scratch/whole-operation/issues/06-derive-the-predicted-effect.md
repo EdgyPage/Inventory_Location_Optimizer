@@ -2,7 +2,7 @@
 
 Type: prototype
 Status: open
-Blocked by: 03, 05, 17, 18, 19
+Blocked by: 03, 05, 17, 18, 19, 22, 23
 
 ## Question
 
@@ -78,3 +78,16 @@ in picking time.
 
 From [Design the core modelling module](22-design-the-core-modelling-module.md): write every hour as an equation in the module, with its test kind, the range it holds in and a few
 hand-worked examples.
+
+**Decided by the user, 2026-12-23:** a shared item takes "each channel's own" handling time in put-away and
+picking. Its unload time stays the same wherever it goes, as settled before.
+
+What to watch: the two channels' settings charge very different handling for the same small item. Over a long run
+this should not favour a policy, because each channel receives what it sells, so the split does not change how
+many units each handles (inferred from the site balance, not run). It can show through goods moved from store to
+fulfillment, which are handled in both, and through stock left at the end of a run. Report those two apart.
+
+From [Compose costs from actions](23-compose-costs-from-actions.md), which now comes first: write each department's hours as tasks made of actions, not as whole-task formulas.
+
+From [Compose costs from actions](23-compose-costs-from-actions.md), now settled: the tasks and actions are listed there. Hours to derive are put-away (pallets as a group, other
+goods item by item), picking, packing with the awkward test, moves, and cart swaps. Unloading is "not modelled".

@@ -227,9 +227,27 @@ The record of where a number came from: its equation, the inputs used, each inpu
 run has confirmed it.
 _Avoid_: log, citation
 
+**Action**:
+A small piece of work with its own time and spread, such as walking, grabbing or dropping a cart. Different
+tasks share the same actions.
+_Avoid_: step (a stage of the day), motion, element
+
+**Task**:
+Work done as one unit, such as picking a line or swapping a cart, whose time comes from its actions.
+_Avoid_: job, activity
+
 **Report line**:
 One named number in a report, with its unit and its trace. A page shows nothing else.
 _Avoid_: metric, KPI
+
+**Designed**:
+Said of a task time the user chose to be readable and to give a clear lever, such as weight or height. It is
+judged by whether it agrees with the other times, not by a measurement.
+_Avoid_: assumed (no thought behind it), calibrated
+
+**Awkward item**:
+An item that takes longer to pack because it is heavy, or long and thin past set limits. Yes or no.
+_Avoid_: non-conveyable, fragile
 
 **Assumed**:
 Said of an input whose value has no measurement or source. It may be used as long as the trace shows it.

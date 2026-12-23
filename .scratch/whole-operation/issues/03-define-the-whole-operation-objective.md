@@ -114,3 +114,8 @@ driver was not run). No task duration takes a worker count.
   minutes, the next 6) and uncertainty about its true average, which gives results their error range.
 - **Input values** start from today's settings, each marked "assumed" until a real measurement replaces it.
   The simulation confirms that the equations add up, not how long a real task takes.
+
+## Amended 2026-12-23, by [Compose costs from actions](23-compose-costs-from-actions.md)
+
+Hours are now put-away, picking, packing at the dock and moves from store to fulfillment. Unloading is a constant
+that cannot be optimized, so it is shown as "not modelled". The daily dock limit counts pallets.

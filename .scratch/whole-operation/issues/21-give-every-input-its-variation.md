@@ -2,7 +2,7 @@
 
 Type: grilling
 Status: open
-Blocked by: 03
+Blocked by: 03, 23
 
 ## Question
 
@@ -26,3 +26,9 @@ Output: one table of inputs, ready for sliders. Any real timings the user has go
 
 From [Model the cart swap](18-model-the-cart-swap.md): drop 30 s (10 to 90), collect 45 s (15 to 120), aisles per swap point 10 (4 to 40), all assumed. The user
 accepts assumed distributions as long as every number can be traced to its source; see [Design the core modelling module](22-design-the-core-modelling-module.md).
+
+From [Compose costs from actions](23-compose-costs-from-actions.md): values, spreads and certainty belong to actions, so this waits for the list of them.
+
+From [Compose costs from actions](23-compose-costs-from-actions.md): present task times are "designed" by the user, a source of its own beside assumed and measured. New
+starting numbers to review: pallet move 30 s + 1.5 s per ft; packing 5 s an item, doubled when awkward; the limits
+24 in, 3 times and 50.

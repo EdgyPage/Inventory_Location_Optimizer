@@ -94,3 +94,7 @@ spec must say so. Today's skew and today's store-first loading are comparisons.
 By [Model the system's limits and steady states](17-model-the-limits-and-steady-states.md): fulfillment shelf space is a seventh ratio; skew carries a second number (top 1% of items, about 21%
 of lines); stock gives every item the same number of orders; "emptier shelf" is two rules. The starred
 values stand.
+
+**Amended again 2026-12-23** by [Compose costs from actions](23-compose-costs-from-actions.md): the dock limit counts pallets, not seconds; unloading takes no modelled time, so
+the rule about one unload time falls away; and a crew cannot take needed pallets first. The ordinary load of 0.75
+is a ratio and stands. Door counts given in seconds do not.

@@ -28,3 +28,6 @@ plan, accept a change only when the recalculated total improves, try several pac
 starts: in one hard test, one-pack steps stopped about 80% worse than the best plan while reporting success.
 Never call a result the global best without a bound. The user's `Staffing_Optimizer` has the matching idea, a
 column giving everything one unit of demand costs.
+
+From [Compose costs from actions](23-compose-costs-from-actions.md): the choices are which trailer to work, which channel gets a shared item at packing, which bin, and later
+moves. Re-run the comparison of rules before relying on which choice matters most.

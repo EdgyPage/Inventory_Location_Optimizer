@@ -89,6 +89,8 @@ Redrawn from the first destination, which was built to test that claim.
   that's already built besides drifting in to guided grid search for the sake of grid search."
 - **The simulation is there to test the maths** (user's direction, 2026-12-23): predict with the calculator
   first, then run. A run may refute a formula, never tune it.
+- **Costs are to be composed from small actions** (user, 2026-12-23), so that tasks share parts and each part is
+  tracked. The data model is expected to be a larger share of the project than first planned.
 - **Every number must be traceable by code** (user, 2026-12-23): to its equation, its inputs, their sources and
   whether a run confirmed it, the same way every time. Assumptions are fine when the trace shows them.
 - **Where the formulas stand** ([stocktake](assets/formula-inventory.md)): of 44 needed, 5 are confirmed, all on
@@ -145,6 +147,9 @@ Redrawn from the first destination, which was built to test that claim.
 - [Design the core modelling module](issues/22-design-the-core-modelling-module.md): equation, model, report line,
   page; a number exists only with its trace; the simulator charges from the equations; old results need not
   match; an equations parser is built now.
+- [Compose costs from actions](issues/23-compose-costs-from-actions.md): eight actions build every task; times are
+  designed, not measured, and must agree with each other; pallets move as a group, packing depends on shape and
+  weight, unloading is not modelled; trailers empty last in, first out, so earlier policy comparisons need redoing.
 
 ## Not yet specified
 
