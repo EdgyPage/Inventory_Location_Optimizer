@@ -138,3 +138,10 @@ Settled with the user, 2026-12-23. Where an earlier section differs, this holds.
 - **A pick batch** is the whole day with one picker per aisle.
 - **No function is chosen here.** [Write the assignment functions as equations](24-write-the-assignment-functions-as-equations.md) comes first, then the choice of
   which to test. How much any rule saves is measured on the refactored code, not before.
+
+**Amended 2026-12-23:** same-day moves are gone. Once fulfillment has sold out, its orders are picked from the store's shelves in
+the next batches (user). As built: [the first piece](08-prototype-the-thin-slice.md).
+
+**Amended again 2026-12-23** (the user agreed to four recommendations): the store fills fulfillment's shortage the same day, and
+goods do also move, by the full cart, from what is left after the day's orders, to be picked from the next day. Moves have their
+own line of hours. As built: [the first piece](08-prototype-the-thin-slice.md).

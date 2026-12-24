@@ -110,3 +110,11 @@ make hours depend on worker counts, an exception to today's rule that the design
 Unfinished put-away now carries over ([the objective](03-define-the-whole-operation-objective.md)). So put-away gets a carried list
 like the yard's, and its wait adds to the dock's before goods reach the shelf. The loop still closes in one pass, but
 there is a second limit to test beside the dock: put-away hours a day must stay below putters times the day.
+
+**Amended 2026-12-23: no same-day moves.** User: "In cases where fufillment sells out but inventory is in the store, the pick shoud be directed to the store inventory in
+the next batches. i want to be able to utillize the larger store inventory before triggering a fulfillment reorder." The pick goes to the store's shelf instead of the goods going to
+fulfillment's, a day later, so moves and their line of hours fall away. As built: [the first piece](08-prototype-the-thin-slice.md). Stock has no labour of its own now.
+
+**Amended again 2026-12-23** (the user agreed to four recommendations): the store fills fulfillment's shortage the same day, and
+goods do also move, by the full cart, from what is left after the day's orders, to be picked from the next day. Moves have their
+own line of hours. As built: [the first piece](08-prototype-the-thin-slice.md).

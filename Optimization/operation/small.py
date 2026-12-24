@@ -4,7 +4,14 @@
 
 One goods type of the store (so carts fill, as they do at full size) and a set of fulfillment items
 that are often ordered together are cut from a generated catalogue.  Every item keeps its own size,
-weight, line quantity and share of demand; lines a day an item are declared.
+weight and line quantity.  Lines a day are declared, for each of a channel's own items.
+
+SIZE DECIDES WHAT BOTH CHANNELS SELL: every item that fits a fulfillment bin (`--shared none` for no such
+items).  The catalogue gives an item one channel and one demand, so its demand in the other is ASSUMED:
+a rank there drawn to go with its own rank as closely as `shared_popularity` says, and how often the
+other channel's own item of that rank is ordered.  Units on a line stay the item's own.  Each channel keeps
+its lines a day, now spread over more items.
+Items often ordered together in one channel are taken to be so in the other.
 
 EACH RUN GETS THE SAME orders, lead times and opening stock packs, in the same order.  Only the
 strategy differs.  THE OPENING STOCK IS PLACED BY THE NAIVE PUT IN EVERY RUN, because
@@ -27,6 +34,7 @@ import sys
 import time
 from collections import Counter, defaultdict, deque
 from concurrent.futures import ProcessPoolExecutor
+from statistics import NormalDist
 
 if __package__ in (None, ''):
     sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..')))
@@ -42,6 +50,7 @@ from Optimization.simconfig.models.load import AisleBook, Demand, Prices
 from Optimization.simconfig.tasks import channel_values
 from Warehouse.catalog.Affinity_Store import AffinityStore
 from Warehouse.catalog.Inventory_Builder import Inventory
+from Warehouse.catalog.Order import Order
 from Warehouse.inventory.inventory_common import binkey_of
 from Warehouse.kernel.regime import FULFILLMENT, regime_of
 from Warehouse.layout.Aisle_Dimensions import (FF_TIER_HEIGHTS, FULFILLMENT_AISLE_HEIGHT,
@@ -56,7 +65,8 @@ from Warehouse.picking.Workload_Builder import Batch, BatchConfig
 DEFAULTS = dict(store_items=300, ful_items=300, store_lines=0.02, ful_lines=0.126, days=40,
                 warm=10, seed=1, lines_cv=0.1, coverage_days=10.0, safety_days=2.0, floor_lines=2.0,
                 headroom=1.25, day_hours=10.0, packers=2, putters=2, pickers=3,
-                dock_load=0.75, opening='naive')
+                dock_load=0.75, opening='naive', shared='fits', shared_popularity=0.7,
+                store_keeps='level')
 #: Transit of a trailer in whole days; its mean, with the day to reach the shelf, is near today's 1.77.
 LEAD_DAYS = (1, 1, 2)
 HISTORY_DAYS = 400
@@ -104,6 +114,33 @@ def _linked(items: dict, affinity, wanted: int) -> list:
     return [out[s] for s in sorted(out)]
 
 
+def share_items(cut: dict, how: str, popularity: float) -> dict:
+    """`cut` with every item that fits both channels sold by both; the same for every run of a cut."""
+    if how not in ('fits', 'none') or not 0.0 <= popularity <= 1.0:
+        raise ValueError(f'shared must be fits or none, and its popularity 0 to 1, got {how!r}, {popularity!r}')
+    if how == 'none':
+        return cut
+    own, normal, rng = cut['orders'], NormalDist(), random.Random('shared items')
+    store_type = own['store'][0].storage_handle_config
+    orders = {}
+    for name, other, kind in (('store', 'fulfillment', store_type), ('fulfillment', 'store', (FULFILLMENT,) * 2)):
+        there = sorted(o.demand.relative_frequency for o in own[name])
+        theirs = sorted(own[other], key=lambda o: (o.demand.relative_frequency, o.sku))
+        new = []
+        for rank, o in enumerate(theirs):
+            z = popularity * normal.inv_cdf((rank + 0.5) / len(theirs)) + math.sqrt(1 - popularity ** 2) * rng.gauss(0, 1)
+            twin = Order.build(o.sku, *kind, o.length, o.width, o.height, o.weight,
+                               there[min(len(there) - 1, int(normal.cdf(z) * len(there)))],
+                               o.demand.quantity_rate, line=o.demand.line)
+            if viable_storage_units(twin, 1):
+                new.append(twin)
+        orders[name] = own[name] + sorted(new, key=lambda o: o.sku)
+    lift = {**cut['lift']['store'], **cut['lift']['fulfillment']}
+    sold = {name: {o.sku for o in os_} for name, os_ in orders.items()}
+    return {'orders': orders, 'lift': {name: {(i, j): v for (i, j), v in lift.items() if i in skus and j in skus}
+                                       for name, skus in sold.items()}}
+
+
 # ── demand ───────────────────────────────────────────────────────────────────────────────────
 
 def order_days(orders, lift, lines: float, cv: float, seed: int, days: int) -> list:
@@ -143,10 +180,12 @@ def build(cut: dict, strategy: Strategy, s: dict) -> tuple:
     """`(site, [demand of each day])` for one strategy."""
     Aisle.next_aisle_id = 1
     channels, script, volume = [], defaultdict(dict), 0.0
+    own = {name: len(orders) for name, orders in cut['orders'].items()}
+    cut = share_items(cut, s['shared'], s['shared_popularity'])
     lead = 1.0 + sum(LEAD_DAYS) / len(LEAD_DAYS)                # and the day it is put away
     for name, per_item in (('store', s['store_lines']), ('fulfillment', s['ful_lines'])):
         orders, lift = cut['orders'][name], cut['lift'][name]
-        lines = per_item * len(orders)
+        lines = per_item * own[name]
         draw = dict(orders=orders, lift=lift, lines=lines, cv=s['lines_cv'])
         demand = usual_rates(orders, order_days(**draw, seed=f'{s["seed"]}/{name}/before', days=HISTORY_DAYS))
         for d, day in enumerate(order_days(**draw, seed=f'{s["seed"]}/{name}', days=s['days'])):
@@ -181,7 +220,7 @@ def build(cut: dict, strategy: Strategy, s: dict) -> tuple:
     pallets = volume / POSITION_VOLUME + 0.5            # a day's goods, and the last pallet part full
     site = Site(channels, Receiving(dock_pallets=pallets / s['dock_load'], lead_days=lead_days),
                 packers=s['packers'], day_seconds=s['day_hours'] * 3600.0,
-                next_trailer=TRAILERS[strategy.trailer])
+                next_trailer=TRAILERS[strategy.trailer], store_keeps=s['store_keeps'])
     return site, [script[d] for d in range(s['days'])]
 
 
@@ -200,7 +239,8 @@ def run(cut: dict, strategy: Strategy, s: dict) -> dict:
         d = site.run_day(demand)
         rows.append({'hours': [[*k, h] for k, h in sorted(d.hours.by('dept', 'channel', 'action').items())],
                      'ordered': dict(d.ordered), 'missed': dict(d.missed), 'loads_put': dict(d.loads_put),
-                     'picked': dict(d.picked), 'picked_from_opening': dict(d.picked_from_opening),
+                     'picked': dict(d.picked), 'from_store': d.from_store, 'moved': d.moved,
+                     'picked_from_opening': dict(d.picked_from_opening),
                      'loads_left': d.loads_left, 'aisles_picked': dict(d.aisles_picked),
                      'busiest_aisle_h': {k: v / 3600 for k, v in d.busiest_aisle_s.items()},
                      'free_share': d.free_share, 'no_bin': d.no_bin,
@@ -210,6 +250,7 @@ def run(cut: dict, strategy: Strategy, s: dict) -> dict:
     return {'strategy': dataclasses.asdict(strategy), 'settings': s, 'days': rows, 'fill_seconds': filled,
             'aisles': {c.name: len(c.shelves.aisles) for c in site.channels},
             'bins': {c.name: c.shelves.n_bins for c in site.channels},
+            'items': {c.name: len(c.orders) for c in site.channels}, 'shared_items': len(site.stock.shared),
             'run_seconds': time.perf_counter() - t0}
 
 
@@ -226,6 +267,9 @@ def summary(result: dict) -> dict:
         out[c, '% from opening'] = 100.0 * sum(r['picked_from_opening'].get(c, 0) for r in rows) / max(
             1, sum(r['picked'].get(c, 0) for r in rows))
         out[c, 'aisles picked'] = sum(r['aisles_picked'].get(c, 0) for r in rows) / len(rows)
+    from_store = sum(r['from_store'] for r in rows)         # of all units picked for fulfillment's orders
+    out['fulfillment', '% from store'] = 100.0 * from_store / max(
+        1, from_store + sum(r['picked'].get('fulfillment', 0) for r in rows))
     return dict(out)
 
 
@@ -237,18 +281,20 @@ def table(results: list) -> str:
     rules = list(sums)
     lines = [f'{"":28}' + ''.join(f'{r:>10}' for r in rules)]
     for c in ('store', 'fulfillment'):
-        for what in ('packing', 'put-away', 'picking', 'cart swaps', 'handoffs'):
-            if what == 'handoffs' and not any(sums[r].get((c, what)) for r in rules):
+        for what in ('packing', 'put-away', 'picking', 'cart swaps', 'moves', 'handoffs'):
+            if what in ('moves', 'handoffs') and not any(sums[r].get((c, what)) for r in rules):
                 continue
             lines.append(f'{c + " " + what + " h/day":28}' + ''.join(
                 f'{sums[r].get((c, what), 0.0):10.2f}' for r in rules))
         for what in ('aisles picked', 'missed %', '% from opening'):
             lines.append(f'{c + " " + what:28}' + ''.join(f'{sums[r][c, what]:10.2f}' for r in rules))
+    lines.append(f'{"fulfillment % from store":28}' + ''.join(
+        f'{sums[r]["fulfillment", "% from store"]:10.2f}' for r in rules))
     if any(sums[r].get(('site', 'handoffs')) for r in rules):
         lines.append(f'{"site handoffs h/day":28}' + ''.join(
             f'{sums[r].get(("site", "handoffs"), 0.0):10.2f}' for r in rules))
     lines.append(f'{"total h/day":28}' + ''.join(
-        f'{sum(h for (_c, d), h in sums[r].items() if d not in ("missed %", "aisles picked", "% from opening")):10.2f}'
+        f'{sum(h for (_c, d), h in sums[r].items() if d != "aisles picked" and "%" not in d):10.2f}'
         for r in rules))
     return '\n'.join(lines)
 

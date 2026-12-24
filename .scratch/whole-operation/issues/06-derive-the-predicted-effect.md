@@ -156,3 +156,11 @@ between naive puts, which extends to palelts, vs optimized location binning is t
 - **Missing cost:** digging. Finding a particular item on a crowded cart takes longer, falling to nothing as the cart
   empties. It is not in any figure here.
 - Packing, picking and cart swaps stand for goods placed at random. Naive puts will change picking too.
+
+**Amended 2026-12-23: no same-day moves.** User: "In cases where fufillment sells out but inventory is in the store, the pick shoud be directed to the store inventory in
+the next batches. i want to be able to utillize the larger store inventory before triggering a fulfillment reorder." The pick goes to the store's shelf instead of the goods going to
+fulfillment's, a day later, so moves and their line of hours fall away. As built: [the first piece](08-prototype-the-thin-slice.md). The moves row of the hours table no longer describes the operation.
+
+**Amended again 2026-12-23** (the user agreed to four recommendations): the store fills fulfillment's shortage the same day, and
+goods do also move, by the full cart, from what is left after the day's orders, to be picked from the next day. Moves have their
+own line of hours. As built: [the first piece](08-prototype-the-thin-slice.md).

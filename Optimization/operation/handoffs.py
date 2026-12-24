@@ -1,10 +1,12 @@
 """handoffs.py -- what departments pass to one another, and what passing it costs.
 
-Departments never call each other.  Each takes a list from the one before and returns a list for the
+Departments never call each other, except through a choice handed to
+them (which bin, which channel).  Each takes a list from the one before and returns a list for the
 one after; `day.Site` carries them across, always in the same order:
 
     receiving  --landed-->   packing      `Landed`: a pallet off a trailer
     packing    --ready-->    put-away     `Load`: a pallet, or a full cart
+    picking    --ready-->    put-away     `Load`: a cart the store's picker filled for fulfillment
     put-away   --shelved-->  stock        `Shelved`: a pack in its bin
     stock      --picked-->   picking      `Take`: units to take from one bin
     stock      --restock-->  receiving    `Restock`: units to buy (an order, not goods: no cost)

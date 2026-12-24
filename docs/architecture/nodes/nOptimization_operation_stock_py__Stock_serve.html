@@ -14,9 +14,11 @@
 <h1><span class="kind kind-function">function</span> <code>serve</code></h1>
 <p class="meta">layer <span class="chip">optimization</span> · file <a href="../files/nOptimization_operation_stock_py.html"><code>Optimization/operation/stock.py</code></a></p>
 <div class="badges"><span class="badge orphan">orphan</span></div>
-<pre class="sig"><code>def serve(self, lines: Mapping) -&gt; Served</code></pre>
-<section class="doc">The day&#x27;s order lines `{sku: units}` and every debt, met from what can be picked.</section>
-<section class="rel"><h2>Callees <span class="count">(2)</span></h2><ul><li><a href="nOptimization_operation_handoffs_py__Take.html"><code>Take</code></a> <span class="dim">Optimization/operation/handoffs.py</span></li><li><a href="nOptimization_operation_stock_py__Served.html"><code>Served</code></a> <span class="dim">Optimization/operation/stock.py</span></li></ul></section><section class="rel"><h2>Callers <span class="count">(0)</span></h2></section>
+<pre class="sig"><code>def serve(self, lines: Mapping, *, elsewhere: Mapping | None=None, others: Mapping | None=None) -&gt; Served</code></pre>
+<section class="doc">The day&#x27;s order lines `{sku: units}` and every debt, met from what can be picked.
+`elsewhere`: units of them another channel&#x27;s shelves fill.  `others`: units picked here for
+another channel&#x27;s orders, on top of its own.</section>
+<section class="rel"><h2>Callees <span class="count">(3)</span></h2><ul><li><a href="nOptimization_operation_handoffs_py__Take.html"><code>Take</code></a> <span class="dim">Optimization/operation/handoffs.py</span></li><li><a href="nOptimization_operation_stock_py__Served.html"><code>Served</code></a> <span class="dim">Optimization/operation/stock.py</span></li><li><a href="nOptimization_operation_stock_py__Stock__pick.html"><code>_pick</code></a> <span class="dim">Optimization/operation/stock.py</span></li></ul></section><section class="rel"><h2>Callers <span class="count">(0)</span></h2></section>
 <p class="actions"><a class="btn" href="../explorer.html?focus=nOptimization_operation_stock_py__Stock_serve">Open in explorer ▸</a><a class="btn" rel="external" href="https://github.com/EdgyPage/Inventory_Location_Optimizer/blob/main/Optimization/operation/stock.py#:~:text=def%20serve">Source ↗</a></p>
 </article>
 </main>

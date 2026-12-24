@@ -16,9 +16,9 @@ receiving --landed--> packing --ready--> put-away --shelved--> stock --picked-->
 | `handoffs.py` | the lists themselves, the time each row is ready, and what passing one costs in labour and in time (0 for now) |
 | `strategy.py` | the three choices: which trailer, which bins, how picks are worked, and every named way of making each |
 | `receiving.py` | trailers on the road, the yard, the dock's limit |
-| `packing.py` | lots into packs, packs into pallets and full carts |
+| `packing.py` | lots given a channel and made into packs, packs into pallets and full carts |
 | `putaway.py` | bins chosen for each load, and the putters' day |
-| `stock.py` | what is on the shelves, owed, and to be bought |
+| `stock.py` | what is on the shelves and owed; for the site, what to buy, who gets it, and whose shelf fills an order |
 | `picking.py` | the pickers' aisles and cart |
 | `shelves.py` | bins: free, held, or full; used by stock |
 | `small.py` | a small warehouse cut from a generated catalogue, and the command that runs it |
@@ -29,7 +29,12 @@ within a day. Worker counts say when work is done, not what it costs.
 **To try a new strategy,** write one function and name it in its table in `strategy.py`. No department changes. The
 defaults are the naive operation: the first trailer to arrive, the naive put, and aisle by aisle.
 
-**A department never calls or imports another.** To add an effect between two of them, change the handoff.
+**An item both channels sell** has an order in each. It is bought for the site, gets its channel when it is packed
+(fulfillment first), and what fulfillment's shelf cannot fill is picked from the store's the same day, after the store's
+own orders. When fulfillment falls to its reorder point, what the store can spare also moves there, a full cart at a time.
+
+**A department never imports another or knows who is next.** Packing asks which channel gets a lot through a
+function it is handed, as put-away asks for its bins. To add an effect between two of them, change the handoff.
 
 What belongs here: the flow of goods and work through a day. What does not: a task's seconds
 (`simconfig/tasks.py`), which bin to use (`Warehouse/placement/`), or anything about a sweep, a database or a figure.

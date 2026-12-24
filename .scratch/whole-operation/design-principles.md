@@ -43,13 +43,26 @@ so a strategy can cost availability without costing an hour.
 
 **Departments work at the same time, on one clock.** A worker starts a job when they are free and the goods are ready.
 Pallets come off the dock evenly through the day (assumed). A bin emptied by today's picks can be used from tomorrow.
-Packers side by side fill the same carts, so their number decides which goods share a trip: the one place where a
-worker count moves hours, and only a little.
+Packers side by side fill the same carts, so their number decides which goods share a trip, and a move between
+channels must begin before the day ends: the two places where a worker count moves hours, and only a little.
 
 **What a day carries over:** packing not begun today waits for tomorrow, like put-away. Goods can be picked only once they are on the shelf. Put-away not finished today carries into
 tomorrow, so the number of putters can change what is missed. Goods shelved today are picked from tomorrow's round.
 Picking has no cutoff: the day's picks are all done and the finish time is reported. Every comparison uses the same
 worker counts, and the report states them.
+
+**Items both channels sell.** Every item that fits a fulfillment bin is sold by both. It is bought for the site, with no
+channel, and gets one when it is packed: fulfillment is filled to its level first and the store takes the rest. User: "i want to be able to utillize the larger
+store inventory before triggering a fulfillment reorder."
+
+- **A shortage is filled the same day.** What fulfillment's shelf cannot fill, the store's pickers pick from the store's shelf, at the
+  store's times, after the store's own orders.
+- **The site buys** an item when the store falls to its reorder point, or when both channels together fall to the sum of theirs.
+  It buys what the store is short of, and what fulfillment is short of beyond the store's spare. Fulfillment's spare never
+  counts for the store, which cannot sell it.
+- **A move is a cart.** When fulfillment falls to its reorder point and the store holds more than it keeps, a store picker loads an
+  empty put-away cart after the day's orders, and fulfillment's putters put it away. A unit is always in one place: only goods
+  nobody ordered today can move, only a full cart is loaded, and what is shelved today is picked from the next day.
 
 **Limits:** the dock's pallets a day; one item to a bin, and only free bins; one picker to an aisle; units in = units
 out, per item; neither channel worse than under the best department rule.

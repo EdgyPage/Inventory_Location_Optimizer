@@ -64,6 +64,12 @@ def _site(*channels, dock=100.0, lead=1, day=DAY, packers=1, next_trailer=first_
                 next_trailer=next_trailer)
 
 
+def _packing(goods, packers):
+    """`goods` is `{sku: Goods}`, each item sold by one channel."""
+    return Packing({sku: {g.values.name: g} for sku, g in goods.items()}, packers,
+                   lambda sku, units: {goods[sku].values.name: units})
+
+
 def _stocked(site):
     site.stock_up(random.Random(1))
     return site
@@ -99,11 +105,11 @@ def test_one_pallet_item_through_four_days():
 def test_small_goods_wait_for_a_full_cart():
     # A 12 in tote is 1,728 cu in and a pack by itself: 14 are 24,192 of a cart's 25,000, and the
     # fifteenth does not fit.  5 s to pack each.
-    packing, hours = Packing({1: Goods(_tote(1, 12), FF)}, 1), tasks.Hours()
-    assert packing.work([Landed(((1, 14),))], DAY, hours) == ([], 70.0) and packing.units() == {1: 14}
+    packing, hours = _packing({1: Goods(_tote(1, 12), FF)}, 1), tasks.Hours()
+    assert packing.work([Landed(((1, 14),))], DAY, hours) == ([], 70.0) and packing.on_carts('fulfillment') == {1: 14}
     (load,), done = packing.work([Landed(((1, 1),), at=100.0)], DAY, hours)
     assert (load.channel, len(load.units), load.at, done) == ('fulfillment', 14, 105.0, 105.0)
-    assert packing.units() == {1: 1}
+    assert packing.on_carts('fulfillment') == {1: 1} and packing.on_carts('store') == packing.unpacked() == {}
     assert hours.by('dept') == pytest.approx({'packing': 15 * 5 / 3600})
 
 
@@ -213,7 +219,7 @@ def test_packers_side_by_side_fill_a_cart_in_the_order_they_finish():
     goods = {i: Goods(_tote(i, 12), FF) for i in (1, 2)}
     pallets = [Landed(((1, 10),), 0.0), Landed(((2, 5),), 10.0)]
     for packers, at, done, on_top in ((1, 75.0, 75.0, 2), (2, 50.0, 50.0, 1)):
-        (load,), finish = Packing(goods, packers).work(pallets, DAY, tasks.Hours())
+        (load,), finish = _packing(goods, packers).work(pallets, DAY, tasks.Hours())
         assert (load.at, finish, load.units[0].order.sku) == (at, done, on_top)
 
 
@@ -253,7 +259,7 @@ def test_worker_counts_change_when_and_never_how_much():
 
 def test_a_bad_site_is_refused():
     c = _channel('store', [_cube(1)], {1: (1, 2)})
-    with pytest.raises(ValueError, match='one channel'):
+    with pytest.raises(ValueError, match='its own name'):
         _site(c, c)
     for crew in ('putter', 'picker'):
         with pytest.raises(ValueError, match=crew):
@@ -292,7 +298,7 @@ def test_an_idle_dock_saves_nothing_and_a_pallet_half_off_is_finished():
 
 def test_a_cart_leaves_when_it_is_full_and_not_when_the_lot_is_done():
     # 30 totes in one lot, 5 s each: the 15th does not fit the first cart, the 29th the second.
-    loads, done = Packing({1: Goods(_tote(1, 12), FF)}, 1).work([Landed(((1, 30),))], DAY, tasks.Hours())
+    loads, done = _packing({1: Goods(_tote(1, 12), FF)}, 1).work([Landed(((1, 30),))], DAY, tasks.Hours())
     assert [x.at for x in loads] == pytest.approx([75.0, 145.0]) and done == pytest.approx(150.0)
 
 
@@ -321,7 +327,7 @@ def test_what_yesterday_left_goes_first_and_is_ready_at_once():
     second, _n, finish = c.put_away.work(30.0, tasks.Hours())
     assert [s.unit.order.sku for s in second] == [2] and finish == pytest.approx(36.0)   # from 0, not 10
     # Packing the same way: two left from yesterday, landed late, come before today's.
-    p = Packing({i: Goods(_cube(i), STORE) for i in (1, 2, 3)}, 1)
+    p = _packing({i: Goods(_cube(i), STORE) for i in (1, 2, 3)}, 1)
     assert p.work([Landed(((1, 1),), 99.0), Landed(((2, 1),), 100.0)], 50.0, tasks.Hours()) == ([], 0.0)
     p.open_day()
     loads, _done = p.work([Landed(((3, 1),), 0.0)], 50.0, tasks.Hours())
@@ -356,7 +362,7 @@ def test_packing_takes_the_same_hours_whoever_does_it():
     pallets = [Landed(((i, 10 * i),), 7.0 * i) for i in goods]
     for packers in (1, 2, 5):
         hours = tasks.Hours()
-        Packing(goods, packers).work(pallets, DAY, hours)
+        _packing(goods, packers).work(pallets, DAY, hours)
         assert hours.total == pytest.approx(150 * 5 / 3600)
 
 
@@ -373,7 +379,7 @@ def _cut():
         'lift': {'store': {}, 'fulfillment': {(100, 101): 4.0, (102, 103): 4.0}}}
 
 
-SETTINGS = {**small.DEFAULTS, 'days': 8, 'warm': 2, 'store_lines': 0.1, 'ful_lines': 0.2}
+SETTINGS = {**small.DEFAULTS, 'shared': 'none', 'days': 8, 'warm': 2, 'store_lines': 0.1, 'ful_lines': 0.2}
 
 
 def test_every_rule_starts_from_the_same_building_unless_told_otherwise():
@@ -402,10 +408,12 @@ def test_goods_without_a_bin_are_placed_before_newer_goods():
     c.put_away.queue.clear()
     c.stock.receive([Shelved(fits, bins[0])])
     c.stock.open_day()
-    c.shelves.pick(bins[0], 1)                                      # and now that bin is free
+    c.shelves.pick(bins[0], 1)                                      # and that bin is free, from tomorrow
+    assert not any(c.shelves.free(newer)) and c.shelves.n_free == 1
+    c.stock.open_day()
     c.put_away.open_day()
     c.put_away.assign([Load('store', (newer,))])
-    assert [p.unit for _at, puts in c.put_away.queue for p in puts] == [waits]
+    assert [p.unit for q in c.put_away.queue for p in q.puts] == [waits]
     assert [load.units for load in c.put_away.no_bin] == [(newer,)]
 
 
@@ -452,11 +460,11 @@ def test_a_purchase_too_big_for_a_trailer_fills_the_next():
 
 def test_stock_buys_back_what_it_owes_too():
     c = _channel('store', [_cube(1)], {1: (1, 3)})
-    _stocked(_site(c))
+    site = _stocked(_site(c))
     c.stock.open_day()
     assert c.stock.serve({1: 5})[1:] == (5, 2, 3)                   # ordered, missed, from the opening
-    assert c.stock.reorder() == [Restock(1, 5, 48 ** 3)]            # 3 for the shelf and 2 owed
-    assert c.stock.reorder() == []                                  # it is on its way
+    assert site.stock.reorder() == [Restock(1, 5, 48 ** 3)]         # 3 for the shelf and 2 owed
+    assert site.stock.reorder() == []                               # it is on its way
 
 
 def test_both_rules_meet_the_same_goods_and_the_same_run_repeats():

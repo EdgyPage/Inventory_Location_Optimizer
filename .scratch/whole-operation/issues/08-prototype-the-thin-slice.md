@@ -132,4 +132,34 @@ bin choice cannot understate its own work. Six runs, three of them with goods ba
 emptied before the next, because swapping one half full has no cost to charge. No new strategy was written or compared.
 Goods with no free bin stay behind when their cart leaves, so nothing is dug out from under them. A pick plan that wants to
 know how long an aisle takes will need the pick trip as a list of events, as put-away has; add that with the first one.
-**Next:** items both channels sell, then one description of an experiment.
+
+**2026-12-23: items both channels sell.** Size decides: every item that fits a fulfillment bin has an order in both channels, each
+with its own packing, bins, times and levels. The site buys it, a pallet's lot tops off fulfillment first, and the store takes the
+rest. With no shared items, six runs came out exactly as before. The rules changed twice while this was being built:
+
+- User: "In cases where fufillment sells out but inventory is in the store, the pick shoud be directed to the store inventory in the
+  next batches. i want to be able to utillize the larger store inventory before triggering a fulfillment reorder."
+- Waiting for the next batch turned out to be most of what fulfillment missed: 454 of 462 missed units in three runs of 40 days
+  were on the store's shelves that day. The user then agreed that the store fills a shortage **the same day**, after its own orders.
+  Three runs of 60 days missed 13.
+- User: "Can we implement a same day move that doesn't conflict with its availability to be picked somewhere?" and "no cart to be
+  loaded in to". Built: a store picker loads an empty put-away cart once the day's orders are done, from what nobody ordered,
+  and only if it fills; fulfillment's putters put it away; it is picked from the next day. Hours are on the line `moves`.
+
+**What the store keeps decides whether anything moves.** The agreed rule moves only what the store has above its own level. That never
+happens (0 of 96,120 item-days), because a lot fills fulfillment first. The other setting, `store_keeps='point'`, moves what is above the
+store's reorder point, and defeats its purpose on a small site: for 242 of 267 shared items the level is one unit above the point,
+so every move (two runs of 60 days, 89 item moves) made the site buy that same night. The default stays `level`. It is an
+input to vary where the store holds many units between point and level.
+
+**Found in review and fixed:** a lot covered fulfillment's debt and the store's shelf then paid the same debt, so fulfillment stood above its
+level while the store ran dry and nothing was bought. The site now buys what the store itself is short of. A moved cart queued behind loads that
+were not ready yet while a putter stood idle; the day's loads are now put away in the order they are ready.
+
+**Assumed:** an item's demand in its second channel, since the catalogue gives it one (ranks go together at 0.7, as in the earlier
+models); fulfillment is topped off to its whole level, goods on the way included; one picker loads one cart after another;
+an aisle is entered again for a move. Because no cart is begun after the day's end, worker counts can change what moves.
+
+**To redo before checking a run against the formulas:** misses, stock and moves, which were written for the earlier rules.
+
+**Next:** one description of an experiment that always gives the same run.

@@ -6,7 +6,8 @@ more come off the dock, and a putter leaves with the first cart that is full.
 
 WORKERS SET WHEN, NEVER HOW MUCH.  A job takes the same seconds whoever does it and however many
 work beside them; those seconds are its labour.  Waiting for goods is not labour.  (Packers side by side
-do change which goods share a cart, and so which trips there are: see `packing`.)
+do change which goods share a cart, and so which trips there are: see `packing`.  And a move between
+channels is only begun before the day ends: see `day`.)
 """
 from __future__ import annotations
 

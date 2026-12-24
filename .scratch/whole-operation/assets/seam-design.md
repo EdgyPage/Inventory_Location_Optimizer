@@ -288,3 +288,6 @@ In my test the added hours matched hand arithmetic, with no department edited.
 - **Crowding cannot be confirmed** while the simulator allows one picker per aisle.
 - **Nobody knows how many seconds of each task are handoff.**
 - **Adding effects together may be wrong.** If crowding and waiting multiply, they need one joint term.
+
+**Amended 2026-12-23:** the day's order is now pick, then moves by the full cart, then reorder; the store fills fulfillment's shortage
+directly. See [the seam's ticket](../issues/19-design-the-seam-between-departments.md). The sections above are as first written.

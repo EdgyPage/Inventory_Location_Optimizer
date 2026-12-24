@@ -2,8 +2,7 @@
 
 A bin is FREE, HELD (chosen for a load still on its way) or FULL OF ONE ITEM.  Units in a bin can be
 picked from the day after they are put there: `put_away` stores them, `open_day` makes them pickable.
-A bin emptied by a pick can be chosen again from the next day: the day's loads have their bins before its
-picks are worked out.
+A bin emptied by a pick can be chosen again from the next day.
 """
 from __future__ import annotations
 
@@ -27,6 +26,7 @@ class Shelves:
         self.held: dict = {}                        # location -> the unit on its way there
         self._stock: dict = defaultdict(dict)       # sku -> {location: bin}, pickable
         self._today: list = []                      # put away since the day opened
+        self._emptied: list = []                    # bins emptied since the day opened
 
     def _add_free(self, b) -> None:
         self._free[binkey_of(b)].setdefault(b.location[0], {})[b.location] = b
@@ -48,7 +48,8 @@ class Shelves:
 
     @property
     def n_free(self) -> int:
-        return sum(len(shelf) for aisles in self._free.values() for shelf in aisles.values())
+        """Bins with nothing in them or on its way, those emptied today included."""
+        return len(self._emptied) + sum(len(shelf) for aisles in self._free.values() for shelf in aisles.values())
 
     def hold(self, unit, bin_) -> None:
         if binkey_of(bin_) not in self._suits(unit):
@@ -69,10 +70,16 @@ class Shelves:
         self._today.append(bin_)
 
     def open_day(self) -> None:
-        """What was put away yesterday can be picked."""
+        """What was put away yesterday can be picked, and what was emptied can be filled."""
+        for b in self._emptied:
+            self._add_free(b)
+        self._emptied = []
         for b in self._today:
             self._stock[b.storage.order.sku][b.location] = b
         self._today = []
+
+    def pickable(self, sku) -> int:
+        return sum(b.storage.quantity for b in self._stock.get(sku, {}).values())
 
     def take(self, sku, units: int) -> tuple:
         """`([(bin, units), ...], short)`: smallest quantity first, as the simulator drains."""
@@ -90,7 +97,7 @@ class Shelves:
             sku = unit.order.sku
             bin_.storage = None
             del self._stock[sku][bin_.location]
-            self._add_free(bin_)
+            self._emptied.append(bin_)
             self.book.remove(sku, bin_.location[0], bin_.x_phys)
 
     def units(self) -> dict:

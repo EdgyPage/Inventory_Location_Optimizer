@@ -82,3 +82,12 @@ simulationscan be used to test our mathematical models."
 **Amended 2026-12-23** by [Compose costs from actions](23-compose-costs-from-actions.md): the dock equation in seconds (E4), doors held (E5) and every rough comparison of
 unloading rules need redoing with a limit in pallets and trailers emptied last in, first out. Backlog, recovery,
 stock and shelf results do not depend on them.
+
+**Amended 2026-12-23: no same-day moves.** User: "In cases where fufillment sells out but inventory is in the store, the pick shoud be directed to the store inventory in
+the next batches. i want to be able to utillize the larger store inventory before triggering a fulfillment reorder." The pick goes to the store's shelf instead of the goods going to
+fulfillment's, a day later, so moves and their line of hours fall away. As built: [the first piece](08-prototype-the-thin-slice.md). The formulas for misses and stock still assume
+moves and a purchase for every unit taken; redo both before a run is checked against them.
+
+**Amended again 2026-12-23** (the user agreed to four recommendations): the store fills fulfillment's shortage the same day, and
+goods do also move, by the full cart, from what is left after the day's orders, to be picked from the next day. Moves have their
+own line of hours. As built: [the first piece](08-prototype-the-thin-slice.md).

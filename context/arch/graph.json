@@ -9246,12 +9246,42 @@
       "src": "Optimization/operation/day.py::Site.__init__"
     },
     {
+      "dst": "Optimization/operation/stock.py::SiteStock",
+      "kind": "calls",
+      "src": "Optimization/operation/day.py::Site.__init__"
+    },
+    {
+      "dst": "Optimization/operation/handoffs.py::hand_over",
+      "kind": "calls",
+      "src": "Optimization/operation/day.py::Site._move"
+    },
+    {
+      "dst": "Optimization/operation/packing.py::fill_carts",
+      "kind": "calls",
+      "src": "Optimization/operation/day.py::Site._move"
+    },
+    {
+      "dst": "Optimization/operation/packing.py::packs_of",
+      "kind": "calls",
+      "src": "Optimization/operation/day.py::Site._move"
+    },
+    {
+      "dst": "Optimization/operation/putaway.py::Queued",
+      "kind": "calls",
+      "src": "Optimization/operation/day.py::Site._move"
+    },
+    {
       "dst": "Optimization/operation/day.py::Day",
       "kind": "calls",
       "src": "Optimization/operation/day.py::Site.run_day"
     },
     {
       "dst": "Optimization/operation/day.py::Site._check_balance",
+      "kind": "calls",
+      "src": "Optimization/operation/day.py::Site.run_day"
+    },
+    {
+      "dst": "Optimization/operation/day.py::Site._move",
       "kind": "calls",
       "src": "Optimization/operation/day.py::Site.run_day"
     },
@@ -9301,12 +9331,17 @@
       "src": "Optimization/operation/packing.py::Packing.send_part_carts"
     },
     {
-      "dst": "Optimization/operation/handoffs.py::Load",
+      "dst": "Optimization/operation/packing.py::fill_carts",
       "kind": "calls",
       "src": "Optimization/operation/packing.py::Packing.stage"
     },
     {
       "dst": "Optimization/operation/clock.py::Crew",
+      "kind": "calls",
+      "src": "Optimization/operation/packing.py::Packing.work"
+    },
+    {
+      "dst": "Optimization/operation/packing.py::Packing._share",
       "kind": "calls",
       "src": "Optimization/operation/packing.py::Packing.work"
     },
@@ -9319,6 +9354,11 @@
       "dst": "Optimization/operation/packing.py::packs_of",
       "kind": "calls",
       "src": "Optimization/operation/packing.py::Packing.work"
+    },
+    {
+      "dst": "Optimization/operation/handoffs.py::Load",
+      "kind": "calls",
+      "src": "Optimization/operation/packing.py::fill_carts"
     },
     {
       "dst": "Warehouse/layout/Storage_Primitive.py::viable_storage_units",
@@ -9346,9 +9386,24 @@
       "src": "Optimization/operation/picking.py"
     },
     {
-      "dst": "Warehouse/kernel/cost_model.py::cart_step",
+      "dst": "Optimization/operation/picking.py::Picking._walk",
       "kind": "calls",
       "src": "Optimization/operation/picking.py::Picking._aisle"
+    },
+    {
+      "dst": "Warehouse/kernel/cost_model.py::cart_step",
+      "kind": "calls",
+      "src": "Optimization/operation/picking.py::Picking._swap"
+    },
+    {
+      "dst": "Optimization/operation/picking.py::Picking._check",
+      "kind": "calls",
+      "src": "Optimization/operation/picking.py::Picking.load"
+    },
+    {
+      "dst": "Optimization/operation/picking.py::Picking._walk",
+      "kind": "calls",
+      "src": "Optimization/operation/picking.py::Picking.load"
     },
     {
       "dst": "Optimization/operation/clock.py::Crew",
@@ -9406,12 +9461,12 @@
       "src": "Optimization/operation/putaway.py::PutAway._events"
     },
     {
-      "dst": "Optimization/operation/putaway.py::PutAway._check",
+      "dst": "Optimization/operation/putaway.py::PutAway.place",
       "kind": "calls",
       "src": "Optimization/operation/putaway.py::PutAway.assign"
     },
     {
-      "dst": "Warehouse/placement/naive.py::dug",
+      "dst": "Optimization/operation/putaway.py::Queued",
       "kind": "calls",
       "src": "Optimization/operation/putaway.py::PutAway.assign"
     },
@@ -9419,6 +9474,16 @@
       "dst": "Optimization/operation/putaway.py::PutAway.assign",
       "kind": "calls",
       "src": "Optimization/operation/putaway.py::PutAway.open_day"
+    },
+    {
+      "dst": "Optimization/operation/putaway.py::PutAway._check",
+      "kind": "calls",
+      "src": "Optimization/operation/putaway.py::PutAway.place"
+    },
+    {
+      "dst": "Warehouse/placement/naive.py::dug",
+      "kind": "calls",
+      "src": "Optimization/operation/putaway.py::PutAway.place"
     },
     {
       "dst": "Optimization/operation/clock.py::Crew",
@@ -9518,7 +9583,7 @@
     {
       "dst": "Optimization/operation/shelves.py::Shelves._add_free",
       "kind": "calls",
-      "src": "Optimization/operation/shelves.py::Shelves.pick"
+      "src": "Optimization/operation/shelves.py::Shelves.open_day"
     },
     {
       "dst": "Warehouse/picking/Workload_Builder.py::drain_sku",
@@ -9587,6 +9652,11 @@
     },
     {
       "dst": "Warehouse/catalog/Inventory_Builder.py",
+      "kind": "imports",
+      "src": "Optimization/operation/small.py"
+    },
+    {
+      "dst": "Warehouse/catalog/Order.py",
       "kind": "imports",
       "src": "Optimization/operation/small.py"
     },
@@ -9662,6 +9732,11 @@
     },
     {
       "dst": "Optimization/operation/small.py::order_days",
+      "kind": "calls",
+      "src": "Optimization/operation/small.py::build"
+    },
+    {
+      "dst": "Optimization/operation/small.py::share_items",
       "kind": "calls",
       "src": "Optimization/operation/small.py::build"
     },
@@ -9801,6 +9876,16 @@
       "src": "Optimization/operation/small.py::run"
     },
     {
+      "dst": "Warehouse/catalog/Order.py::Order.build",
+      "kind": "calls",
+      "src": "Optimization/operation/small.py::share_items"
+    },
+    {
+      "dst": "Warehouse/layout/Storage_Primitive.py::viable_storage_units",
+      "kind": "calls",
+      "src": "Optimization/operation/small.py::share_items"
+    },
+    {
       "dst": "Optimization/operation/small.py::summary",
       "kind": "calls",
       "src": "Optimization/operation/small.py::table"
@@ -9821,9 +9906,44 @@
       "src": "Optimization/operation/stock.py"
     },
     {
+      "dst": "Optimization/operation/stock.py::top_off",
+      "kind": "calls",
+      "src": "Optimization/operation/stock.py::SiteStock._split"
+    },
+    {
       "dst": "Optimization/operation/handoffs.py::Restock",
       "kind": "calls",
-      "src": "Optimization/operation/stock.py::Stock.reorder"
+      "src": "Optimization/operation/stock.py::SiteStock.reorder"
+    },
+    {
+      "dst": "Optimization/operation/stock.py::SiteStock._split",
+      "kind": "calls",
+      "src": "Optimization/operation/stock.py::SiteStock.reorder"
+    },
+    {
+      "dst": "Optimization/operation/stock.py::SiteStock.coming",
+      "kind": "calls",
+      "src": "Optimization/operation/stock.py::SiteStock.reorder"
+    },
+    {
+      "dst": "Optimization/operation/stock.py::SiteStock._from_store",
+      "kind": "calls",
+      "src": "Optimization/operation/stock.py::SiteStock.serve"
+    },
+    {
+      "dst": "Optimization/operation/stock.py::SiteStock._split",
+      "kind": "calls",
+      "src": "Optimization/operation/stock.py::SiteStock.share"
+    },
+    {
+      "dst": "Optimization/operation/stock.py::SiteStock._split",
+      "kind": "calls",
+      "src": "Optimization/operation/stock.py::SiteStock.to_move"
+    },
+    {
+      "dst": "Optimization/operation/stock.py::SiteStock.coming",
+      "kind": "calls",
+      "src": "Optimization/operation/stock.py::SiteStock.to_move"
     },
     {
       "dst": "Optimization/operation/handoffs.py::Take",
@@ -9834,6 +9954,21 @@
       "dst": "Optimization/operation/stock.py::Served",
       "kind": "calls",
       "src": "Optimization/operation/stock.py::Stock.serve"
+    },
+    {
+      "dst": "Optimization/operation/stock.py::Stock._pick",
+      "kind": "calls",
+      "src": "Optimization/operation/stock.py::Stock.serve"
+    },
+    {
+      "dst": "Optimization/operation/handoffs.py::Take",
+      "kind": "calls",
+      "src": "Optimization/operation/stock.py::Stock.take_out"
+    },
+    {
+      "dst": "Optimization/operation/stock.py::Stock._pick",
+      "kind": "calls",
+      "src": "Optimization/operation/stock.py::Stock.take_out"
     },
     {
       "dst": "Warehouse/picking/Workload_Builder.py",
@@ -38307,6 +38442,14 @@
     },
     {
       "file": "Optimization/operation/day.py",
+      "id": "Optimization/operation/day.py::Site._move",
+      "kind": "function",
+      "module": "Optimization/operation/day.py",
+      "name": "_move",
+      "public": false
+    },
+    {
+      "file": "Optimization/operation/day.py",
       "id": "Optimization/operation/day.py::Site.run_day",
       "kind": "function",
       "module": "Optimization/operation/day.py",
@@ -38411,6 +38554,22 @@
     },
     {
       "file": "Optimization/operation/packing.py",
+      "id": "Optimization/operation/packing.py::Packing._share",
+      "kind": "function",
+      "module": "Optimization/operation/packing.py",
+      "name": "_share",
+      "public": false
+    },
+    {
+      "file": "Optimization/operation/packing.py",
+      "id": "Optimization/operation/packing.py::Packing.on_carts",
+      "kind": "function",
+      "module": "Optimization/operation/packing.py",
+      "name": "on_carts",
+      "public": true
+    },
+    {
+      "file": "Optimization/operation/packing.py",
       "id": "Optimization/operation/packing.py::Packing.open_day",
       "kind": "function",
       "module": "Optimization/operation/packing.py",
@@ -38435,10 +38594,10 @@
     },
     {
       "file": "Optimization/operation/packing.py",
-      "id": "Optimization/operation/packing.py::Packing.units",
+      "id": "Optimization/operation/packing.py::Packing.unpacked",
       "kind": "function",
       "module": "Optimization/operation/packing.py",
-      "name": "units",
+      "name": "unpacked",
       "public": true
     },
     {
@@ -38447,6 +38606,14 @@
       "kind": "function",
       "module": "Optimization/operation/packing.py",
       "name": "work",
+      "public": true
+    },
+    {
+      "file": "Optimization/operation/packing.py",
+      "id": "Optimization/operation/packing.py::fill_carts",
+      "kind": "function",
+      "module": "Optimization/operation/packing.py",
+      "name": "fill_carts",
       "public": true
     },
     {
@@ -38512,6 +38679,30 @@
       "module": "Optimization/operation/picking.py",
       "name": "_check",
       "public": false
+    },
+    {
+      "file": "Optimization/operation/picking.py",
+      "id": "Optimization/operation/picking.py::Picking._swap",
+      "kind": "function",
+      "module": "Optimization/operation/picking.py",
+      "name": "_swap",
+      "public": false
+    },
+    {
+      "file": "Optimization/operation/picking.py",
+      "id": "Optimization/operation/picking.py::Picking._walk",
+      "kind": "function",
+      "module": "Optimization/operation/picking.py",
+      "name": "_walk",
+      "public": false
+    },
+    {
+      "file": "Optimization/operation/picking.py",
+      "id": "Optimization/operation/picking.py::Picking.load",
+      "kind": "function",
+      "module": "Optimization/operation/picking.py",
+      "name": "load",
+      "public": true
     },
     {
       "file": "Optimization/operation/picking.py",
@@ -38587,6 +38778,14 @@
     },
     {
       "file": "Optimization/operation/putaway.py",
+      "id": "Optimization/operation/putaway.py::PutAway.place",
+      "kind": "function",
+      "module": "Optimization/operation/putaway.py",
+      "name": "place",
+      "public": true
+    },
+    {
+      "file": "Optimization/operation/putaway.py",
       "id": "Optimization/operation/putaway.py::PutAway.units",
       "kind": "function",
       "module": "Optimization/operation/putaway.py",
@@ -38599,6 +38798,14 @@
       "kind": "function",
       "module": "Optimization/operation/putaway.py",
       "name": "work",
+      "public": true
+    },
+    {
+      "file": "Optimization/operation/putaway.py",
+      "id": "Optimization/operation/putaway.py::Queued",
+      "kind": "class",
+      "module": "Optimization/operation/putaway.py",
+      "name": "Queued",
       "public": true
     },
     {
@@ -38763,6 +38970,14 @@
     },
     {
       "file": "Optimization/operation/shelves.py",
+      "id": "Optimization/operation/shelves.py::Shelves.pickable",
+      "kind": "function",
+      "module": "Optimization/operation/shelves.py",
+      "name": "pickable",
+      "public": true
+    },
+    {
+      "file": "Optimization/operation/shelves.py",
       "id": "Optimization/operation/shelves.py::Shelves.put_away",
       "kind": "function",
       "module": "Optimization/operation/shelves.py",
@@ -38899,6 +39114,14 @@
     },
     {
       "file": "Optimization/operation/small.py",
+      "id": "Optimization/operation/small.py::share_items",
+      "kind": "function",
+      "module": "Optimization/operation/small.py",
+      "name": "share_items",
+      "public": true
+    },
+    {
+      "file": "Optimization/operation/small.py",
       "id": "Optimization/operation/small.py::summary",
       "kind": "function",
       "module": "Optimization/operation/small.py",
@@ -38931,10 +39154,106 @@
     },
     {
       "file": "Optimization/operation/stock.py",
+      "id": "Optimization/operation/stock.py::FIRST",
+      "kind": "const",
+      "module": "Optimization/operation/stock.py",
+      "name": "FIRST",
+      "public": true
+    },
+    {
+      "file": "Optimization/operation/stock.py",
       "id": "Optimization/operation/stock.py::Served",
       "kind": "class",
       "module": "Optimization/operation/stock.py",
       "name": "Served",
+      "public": true
+    },
+    {
+      "file": "Optimization/operation/stock.py",
+      "id": "Optimization/operation/stock.py::SiteStock",
+      "kind": "class",
+      "module": "Optimization/operation/stock.py",
+      "name": "SiteStock",
+      "public": true
+    },
+    {
+      "file": "Optimization/operation/stock.py",
+      "id": "Optimization/operation/stock.py::SiteStock.__init__",
+      "kind": "function",
+      "module": "Optimization/operation/stock.py",
+      "name": "__init__",
+      "public": false
+    },
+    {
+      "file": "Optimization/operation/stock.py",
+      "id": "Optimization/operation/stock.py::SiteStock._from_store",
+      "kind": "function",
+      "module": "Optimization/operation/stock.py",
+      "name": "_from_store",
+      "public": false
+    },
+    {
+      "file": "Optimization/operation/stock.py",
+      "id": "Optimization/operation/stock.py::SiteStock._split",
+      "kind": "function",
+      "module": "Optimization/operation/stock.py",
+      "name": "_split",
+      "public": false
+    },
+    {
+      "file": "Optimization/operation/stock.py",
+      "id": "Optimization/operation/stock.py::SiteStock.coming",
+      "kind": "function",
+      "module": "Optimization/operation/stock.py",
+      "name": "coming",
+      "public": true
+    },
+    {
+      "file": "Optimization/operation/stock.py",
+      "id": "Optimization/operation/stock.py::SiteStock.move",
+      "kind": "function",
+      "module": "Optimization/operation/stock.py",
+      "name": "move",
+      "public": true
+    },
+    {
+      "file": "Optimization/operation/stock.py",
+      "id": "Optimization/operation/stock.py::SiteStock.open_with",
+      "kind": "function",
+      "module": "Optimization/operation/stock.py",
+      "name": "open_with",
+      "public": true
+    },
+    {
+      "file": "Optimization/operation/stock.py",
+      "id": "Optimization/operation/stock.py::SiteStock.reorder",
+      "kind": "function",
+      "module": "Optimization/operation/stock.py",
+      "name": "reorder",
+      "public": true
+    },
+    {
+      "file": "Optimization/operation/stock.py",
+      "id": "Optimization/operation/stock.py::SiteStock.serve",
+      "kind": "function",
+      "module": "Optimization/operation/stock.py",
+      "name": "serve",
+      "public": true
+    },
+    {
+      "file": "Optimization/operation/stock.py",
+      "id": "Optimization/operation/stock.py::SiteStock.share",
+      "kind": "function",
+      "module": "Optimization/operation/stock.py",
+      "name": "share",
+      "public": true
+    },
+    {
+      "file": "Optimization/operation/stock.py",
+      "id": "Optimization/operation/stock.py::SiteStock.to_move",
+      "kind": "function",
+      "module": "Optimization/operation/stock.py",
+      "name": "to_move",
       "public": true
     },
     {
@@ -38955,6 +39274,14 @@
     },
     {
       "file": "Optimization/operation/stock.py",
+      "id": "Optimization/operation/stock.py::Stock._pick",
+      "kind": "function",
+      "module": "Optimization/operation/stock.py",
+      "name": "_pick",
+      "public": false
+    },
+    {
+      "file": "Optimization/operation/stock.py",
       "id": "Optimization/operation/stock.py::Stock.open_day",
       "kind": "function",
       "module": "Optimization/operation/stock.py",
@@ -38971,18 +39298,34 @@
     },
     {
       "file": "Optimization/operation/stock.py",
-      "id": "Optimization/operation/stock.py::Stock.reorder",
-      "kind": "function",
-      "module": "Optimization/operation/stock.py",
-      "name": "reorder",
-      "public": true
-    },
-    {
-      "file": "Optimization/operation/stock.py",
       "id": "Optimization/operation/stock.py::Stock.serve",
       "kind": "function",
       "module": "Optimization/operation/stock.py",
       "name": "serve",
+      "public": true
+    },
+    {
+      "file": "Optimization/operation/stock.py",
+      "id": "Optimization/operation/stock.py::Stock.stands_at",
+      "kind": "function",
+      "module": "Optimization/operation/stock.py",
+      "name": "stands_at",
+      "public": true
+    },
+    {
+      "file": "Optimization/operation/stock.py",
+      "id": "Optimization/operation/stock.py::Stock.take_out",
+      "kind": "function",
+      "module": "Optimization/operation/stock.py",
+      "name": "take_out",
+      "public": true
+    },
+    {
+      "file": "Optimization/operation/stock.py",
+      "id": "Optimization/operation/stock.py::top_off",
+      "kind": "function",
+      "module": "Optimization/operation/stock.py",
+      "name": "top_off",
       "public": true
     },
     {

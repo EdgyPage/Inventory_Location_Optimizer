@@ -4,7 +4,9 @@ Takes `Take`s and works them aisle by aisle, one picker to an aisle, each aisle 
 ORDER, of aisles and of picks within one, is the strategy's to say.  The picker free soonest takes the
 next aisle, and all the day's picks are done however late that is.  An aisle is begun when all its picks
 are there.  One cart runs on from aisle to aisle and from day to day, whoever picks, and is changed at
-the first pick that does not fit: so the number of pickers moves no hours.
+the first pick that does not fit: so the number of pickers moves no hours of picking.
+
+A picker can also `load` a cart with goods bound for the other channel, once the day's orders are done.
 """
 from __future__ import annotations
 
@@ -52,6 +54,16 @@ class Picking:
             busiest = max(busiest, seconds)
         return Picked(len(aisles), busiest, crew.finish)
 
+    def load(self, takes: Sequence[Take], start: float, hours: Hours) -> float:
+        """One picker takes these off the shelves onto an empty cart, on the strategy's round, and leaves it
+        for an empty one: a cart swap where they stop.  All on the line `moves`.  Returns when it is done."""
+        aisles, y = [list(picks) for picks in self.plan(list(takes), self.values)], 0.0
+        self._check(aisles, takes)
+        for picks in aisles:
+            seconds, y = self._walk(picks, hours, 'moves')
+            start += seconds
+        return start + hours.charge('moves', self.values, SWAP, walked=self.swap_inches, lifted=2.0 * y)
+
     def _check(self, aisles: list, takes: Sequence) -> None:
         """Every pick once, every aisle once, and nobody turning back in a one-way aisle."""
         name = self.values.name
@@ -65,14 +77,22 @@ class Picking:
             raise ValueError(f'{name}: the pick plan turns back in a one-way aisle')
 
     def _aisle(self, picks: list, hours: Hours) -> float:
+        return self._walk(picks, hours, 'picking', self._swap)[0]
+
+    def _swap(self, volume: float, y: float, hours: Hours) -> float:
+        """Put `volume` on the running cart, at `y`; the seconds of changing it first, if it does not fit."""
+        swapped, self._cart_left = cart_step(volume, self._cart_left, self.values['cart'])
+        return hours.charge('cart swaps', self.values, SWAP, walked=self.swap_inches, lifted=2.0 * y) if swapped else 0.0
+
+    def _walk(self, picks: list, hours: Hours, dept: str, swap: Callable | None = None) -> tuple:
+        """`(seconds, height of the last pick)` for one aisle."""
         x, y, spent, values, lane = 0.0, 0.0, 0.0, self.values, self.values.lane
         for o, b, n, _at in picks:
-            spent += hours.charge('picking', values, PICK, walked=abs(b.x_phys - x),
+            spent += hours.charge(dept, values, PICK, walked=abs(b.x_phys - x),
                                   lifted=abs(b.y_phys - y), y=b.y_phys, q=n, w=o.weight, vol=o.volume())
             x, y = b.x_phys, b.y_phys
-            swapped, self._cart_left = cart_step(o.volume() * n, self._cart_left, values['cart'])
-            if swapped:
-                spent += hours.charge('cart swaps', values, SWAP, walked=self.swap_inches, lifted=2.0 * y)
+            if swap:
+                spent += swap(o.volume() * n, y, hours)
         if lane:
-            spent += hours.charge('picking', values, WAY_OUT, walked=lane - x, lifted=y)
-        return spent
+            spent += hours.charge(dept, values, WAY_OUT, walked=lane - x, lifted=y)
+        return spent, y

@@ -17,11 +17,13 @@
 <pre class="sig"><code>Optimization.operation.handoffs</code></pre>
 <section class="doc">handoffs.py -- what departments pass to one another, and what passing it costs.
 
-Departments never call each other.  Each takes a list from the one before and returns a list for the
+Departments never call each other, except through a choice handed to
+them (which bin, which channel).  Each takes a list from the one before and returns a list for the
 one after; `day.Site` carries them across, always in the same order:
 
     receiving  --landed--&gt;   packing      `Landed`: a pallet off a trailer
     packing    --ready--&gt;    put-away     `Load`: a pallet, or a full cart
+    picking    --ready--&gt;    put-away     `Load`: a cart the store&#x27;s picker filled for fulfillment
     put-away   --shelved--&gt;  stock        `Shelved`: a pack in its bin
     stock      --picked--&gt;   picking      `Take`: units to take from one bin
     stock      --restock--&gt;  receiving    `Restock`: units to buy (an order, not goods: no cost)
