@@ -1,40 +1,54 @@
 """putaway.py -- one channel's loads given bins, then carried to them.
 
 Takes `Load`s and returns what was `Shelved`.  A load has its bins chosen and held the moment it is
-ready, by the channel's assignment function, and is put away in that order.  Goods with no free bin
+ready, by the channel's assignment function, and is put away in that order.  WHAT MUST BE DUG FOR is
+worked out here from the order of the cart and of the trip, whatever the function says.  Goods with no free bin
 wait and are tried again before anything newer.  The putter free soonest takes the next load as soon
 as it is ready; none is started after the day's end, and what is not started waits for tomorrow.
 """
 from __future__ import annotations
 
 from collections import defaultdict
-from typing import Callable, Sequence
+from typing import Callable, Mapping, Sequence
 
 from Optimization.operation.clock import Crew
 from Optimization.operation.handoffs import Load, Shelved
 from Optimization.simconfig.models.put import stops_of, trip_events
 from Optimization.simconfig.tasks import PUT_PALLET, Hours, Values
+from Warehouse.placement.naive import dug
 
 
 class PutAway:
-    """`choose(units)` returns the load's `Put`s and holds their bins."""
+    """`choose(units)` returns a `Put` for every unit, in the order they are made, and holds their bins;
+    `held` is the channel's `{location: unit}`."""
 
-    def __init__(self, choose: Callable, values: Values, putters: int):
+    def __init__(self, choose: Callable, held: Mapping, values: Values, putters: int):
         if putters < 1:
             raise ValueError(f'{values.name}: needs at least one putter')
-        self.choose, self.values, self.putters = choose, values, putters
+        self.choose, self.held, self.values, self.putters = choose, held, values, putters
         self.queue: list = []               # loads whose bins are held: (ready at, `Put`s)
         self.no_bin: list = []              # `Load`s, or what is left of one
 
     def assign(self, loads: Sequence[Load]) -> None:
         for load in loads:
-            puts = self.choose(list(load.units))
-            placed = [p for p in puts if p.bin is not None]
+            before = len(self.held)
+            puts = list(self.choose(list(load.units)))
+            self._check(load, puts, before)
+            placed = dug(load.units, ((p.unit, p.bin) for p in puts if p.bin is not None))
             left = tuple(p.unit for p in puts if p.bin is None)
             if placed:
                 self.queue.append((load.at, placed))
             if left:
                 self.no_bin.append(load._replace(units=left))
+
+    def _check(self, load: Load, puts: list, before: int) -> None:
+        """Every unit answered for once, and just the bins it was given held for it."""
+        if sorted(id(p.unit) for p in puts) != sorted(map(id, load.units)):
+            raise ValueError(f'{self.values.name}: the bin choice must answer for every unit of the load exactly once')
+        placed = [p for p in puts if p.bin is not None]
+        if (len(self.held) != before + len(placed)
+                or any(self.held.get(p.bin.location) is not p.unit for p in placed)):
+            raise ValueError(f'{self.values.name}: the bin choice must hold just the bins it gives')
 
     def open_day(self) -> None:
         """What yesterday left is ready at once, and goods with no bin are tried again."""

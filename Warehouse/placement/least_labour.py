@@ -29,7 +29,7 @@ import heapq
 from itertools import islice
 from typing import Any, Callable, NamedTuple, Sequence
 
-from Warehouse.placement.naive import Free, Put, Reach, naive_put, nearest_by_level
+from Warehouse.placement.naive import dug, Free, naive_put, nearest_by_level, Put, Reach
 
 #: How far a change looks: the cheapest aisles for a pack (or for an aisle's worth of packs) beside
 #: those already on the trip, and the bins tried for a pack in each.  Wider finds more and takes longer.
@@ -77,8 +77,7 @@ class _Ranked:
 
 class Plan(NamedTuple):
     puts: list              # in the order they are made; units with nowhere to go last, with no bin
-    seconds: float          # putter and picker, for the packs that found a bin; one that did not
-                            # still lies on top of others, but its bulk is not in the digging
+    seconds: float          # putter and picker, for the packs that found a bin; the rest stay behind
     naive_seconds: float    # the same for the naive put
 
 
@@ -165,14 +164,8 @@ def _sequence(where: dict, load: Sequence) -> list:
     for u in load:
         if id(u) in where:
             aisles.setdefault(where[id(u)].location[0], []).append(u)
-    puts, gone, top = [], set(), 0          # a pack with no bin stays on the cart, on top of others
-    for group in aisles.values():
-        for u in sorted(group, key=lambda u: where[id(u)].location):
-            while top < len(load) and id(load[top]) in gone:
-                top += 1
-            puts.append(Put(u, where[id(u)], needed=u is not load[top]))
-            gone.add(id(u))
-    return puts
+    return dug(load, ((u, where[id(u)]) for group in aisles.values()
+                      for u in sorted(group, key=lambda u: where[id(u)].location)))
 
 
 class _Cost:

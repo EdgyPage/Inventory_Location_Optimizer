@@ -103,10 +103,8 @@ class Prices:
 
     PAYS = {'alone': alone_chance, 'share': fair_share}
 
-    def __init__(self, values: Values, book: AisleBook, opening: str = 'alone'):
-        if opening not in self.PAYS:
-            raise ValueError(f'opening must be one of {sorted(self.PAYS)}, got {opening!r}')
-        self.values, self.book, self._pays = values, book, self.PAYS[opening]
+    def __init__(self, values: Values, book: AisleBook):
+        self.values, self.book = values, book
 
     @staticmethod
     def _pallet(unit) -> bool:
@@ -137,9 +135,11 @@ class Prices:
             return self.reach(puts[0].unit, puts[0].bin, 0.0, 0.0)
         return cart_trip(stops_of(puts), self.values).seconds
 
-    def picking(self, unit, bin_) -> float:
+    def picking(self, unit, bin_, opening: str = 'alone') -> float:
+        """The picker's seconds `unit` will cause from this bin until it is empty.  `opening` says who
+        pays for opening the aisle, one of `PAYS`."""
         o, aisle = unit.order, bin_.location[0]
-        alone, reach = self.book.visit(o.sku, aisle, bin_.x_phys, self._pays)
+        alone, reach = self.book.visit(o.sku, aisle, bin_.x_phys, self.PAYS[opening])
         return pack_picking(self.values, x=bin_.x_phys, y=bin_.y_phys, units=unit.quantity,
                             line=self.book.demand[o.sku].units, weight=o.weight, volume=o.volume(), alone=alone,
                             reach=0.0 if self.values.lane else reach).seconds

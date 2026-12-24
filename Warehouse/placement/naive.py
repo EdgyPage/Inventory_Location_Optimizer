@@ -45,6 +45,22 @@ Reach = Callable[[Any, Any, float, float], float]
 Free = Callable[[Any], Sequence[Mapping[int, Iterable]]]
 
 
+def dug(load: Sequence, trip: Iterable) -> list:
+    """`trip`, the `(unit, bin)`s of a load in the order they are made, as `Put`s: a pack is dug for
+    unless it is on top of what is still on the cart.  Goods with no bin are not on it: they stay
+    behind, so nothing is dug out from under them."""
+    trip = list(trip)
+    going = {id(unit) for unit, _bin in trip}
+    cart = [id(u) for u in load if id(u) in going]
+    puts, gone, top = [], set(), 0
+    for unit, bin_ in trip:
+        while cart[top] in gone:
+            top += 1
+        puts.append(Put(unit, bin_, needed=id(unit) != cart[top]))
+        gone.add(id(unit))
+    return puts
+
+
 def with_room(sizes: Sequence[Mapping]) -> Mapping:
     """The smallest size that has a free bin, or nothing."""
     return next((aisles for aisles in sizes if aisles), {})
@@ -69,6 +85,7 @@ def naive_put(load: Sequence, free: Free, hold: Callable[[Any, Any], None],
     """
     if way not in WAYS:
         raise ValueError(f'way must be one of {WAYS}, got {way!r}')
+    load = list(load)
     cart, puts, homeless = list(load), [], []
     aisle, x, y = None, 0.0, 0.0
 
@@ -98,6 +115,6 @@ def naive_put(load: Sequence, free: Free, hold: Callable[[Any, Any], None],
             homeless.append(Put(unit, None))
             continue
         hold(unit, bin_)
-        puts.append(Put(unit, bin_, needed=at > 0))
+        puts.append((unit, bin_))
         aisle, x, y = bin_.location[0], bin_.x_phys, bin_.y_phys
-    return puts + homeless
+    return dug(load, puts) + homeless

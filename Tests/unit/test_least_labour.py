@@ -262,12 +262,12 @@ def test_a_larger_bin_is_used_when_the_smaller_ones_run_out_and_not_before():
     assert alone.puts[0].bin.location == (1, 1, 1)
 
 
-def test_a_pack_with_no_bin_still_lies_on_top_of_the_others():
-    # four equal bays in one aisle, so nothing can be improved; packs 2 and 3 are under homeless 1
+def test_a_pack_with_no_bin_stays_behind_and_nothing_is_dug_out_from_under_it():
+    # four equal bays in one aisle, so nothing can be improved; 1 has no bin, so the cart leaves without it
     prices = Prices(FF, AisleBook({i: Demand(0.3, 1.0) for i in range(4)}))
     load = [_unit(0), _unit(1, size='b'), _unit(2), _unit(3)]
     p = _plan(load, {'a': [_bin(1, b, 1) for b in range(1, 5)], 'b': []}, prices)
-    assert [(q.unit.order.sku, q.needed) for q in p.puts if q.bin] == [(0, False), (2, True), (3, True)]
+    assert [(q.unit.order.sku, q.needed) for q in p.puts if q.bin] == [(0, False), (2, False), (3, False)]
     assert p.seconds == p.naive_seconds
 
 

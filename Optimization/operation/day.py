@@ -20,6 +20,9 @@ A department sees only what it is handed.  Every second of work goes to one `tas
 of workers says when it is done, and so what is done today, never what it costs.  The day ends by
 counting every item's units across the departments against what was ever bought.
 
+THREE CHOICES ARE THE STRATEGY'S (`strategy`): which trailer, which bins, how picks are worked.  Each is
+a function handed in here.
+
 NOT HERE YET: items both channels sell (each item belongs to one channel), so no channel choice at
 packing and no moves between channels.
 """
@@ -36,21 +39,22 @@ from Optimization.operation.putaway import PutAway
 from Optimization.operation.receiving import Receiving
 from Optimization.operation.shelves import Shelves
 from Optimization.operation.stock import Stock
+from Optimization.operation.strategy import aisle_by_aisle, first_to_arrive
 from Optimization.simconfig.models.load import Prices
 from Optimization.simconfig.tasks import Hours
 
 
 class Channel:
     """One channel's own departments: put-away, stock and picking.  `choose(units, channel)` is its
-    assignment function."""
+    assignment function, `plan(takes, values)` how its picks are worked."""
 
     def __init__(self, name: str, orders: dict, levels: dict, shelves: Shelves, prices: Prices,
-                 choose: Callable, putters: int, pickers: int):
+                 choose: Callable, putters: int, pickers: int, plan: Callable = aisle_by_aisle):
         self.name, self.orders, self.shelves, self.prices = name, orders, shelves, prices
         self.values = prices.values
-        self.put_away = PutAway(lambda units: choose(units, self), self.values, putters)
+        self.put_away = PutAway(lambda units: choose(units, self), shelves.held, self.values, putters)
         self.stock = Stock(orders, levels, shelves)
-        self.picking = Picking(self.values, float(shelves.aisles[0].aisle_width), pickers)
+        self.picking = Picking(plan, self.values, float(shelves.aisles[0].aisle_width), pickers)
 
     def units(self) -> dict:
         """`{sku: units}` in this channel's hands, on a shelf or not."""
@@ -83,11 +87,13 @@ class Day:
 
 
 class Site:
-    """Receiving and packing serve the whole site; the other departments belong to a channel."""
+    """Receiving and packing serve the whole site; the other departments belong to a channel.
+    `next_trailer(yard, landed, site)` is which trailer to empty next."""
 
     def __init__(self, channels: Sequence[Channel], receiving: Receiving, *, packers: int,
-                 day_seconds: float):
+                 day_seconds: float, next_trailer: Callable = first_to_arrive):
         self.channels, self.receiving, self.day_seconds = list(channels), receiving, day_seconds
+        self.next_trailer = next_trailer
         if len({sku for c in self.channels for sku in c.orders}) < sum(len(c.orders) for c in self.channels):
             raise ValueError('an item belongs to one channel')
         self.packing = Packing({sku: Goods(o, c.values) for c in self.channels
@@ -129,7 +135,8 @@ class Site:
             c.stock.open_day()
             c.put_away.open_day()
 
-        landed = hand_over('landed', self.receiving.unload(self.day, until), self.values, hours)
+        landed = self.receiving.unload(self.day, until, lambda yard, off: self.next_trailer(yard, off, self))
+        landed = hand_over('landed', landed, self.values, hours)
         out.pallets_unloaded, out.pallets_in_yard = len(landed), self.receiving.pallets_in_yard
 
         loads, out.finish_s['packing'] = self.packing.work(landed, until, hours)

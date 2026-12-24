@@ -1103,7 +1103,6 @@ files:
     purpose: "Cuts a small warehouse from a generated catalogue and compares assignment functions on the same orders, trailers and naive opening layout (CLI)."
     layer: "optimization"
     key_symbols:
-      - {name: "RULES", file: "Optimization/operation/small.py", kind: "const"}
       - {name: "DEFAULTS", file: "Optimization/operation/small.py", kind: "const"}
       - {name: "LEAD_DAYS", file: "Optimization/operation/small.py", kind: "const"}
       - {name: "HISTORY_DAYS", file: "Optimization/operation/small.py", kind: "const"}
@@ -1111,11 +1110,11 @@ files:
       - {name: "order_days", file: "Optimization/operation/small.py", kind: "function"}
       - {name: "usual_rates", file: "Optimization/operation/small.py", kind: "function"}
       - {name: "build_aisles", file: "Optimization/operation/small.py", kind: "function"}
-      - {name: "chooser", file: "Optimization/operation/small.py", kind: "function"}
       - {name: "build", file: "Optimization/operation/small.py", kind: "function"}
       - {name: "run", file: "Optimization/operation/small.py", kind: "function"}
       - {name: "summary", file: "Optimization/operation/small.py", kind: "function"}
       - {name: "table", file: "Optimization/operation/small.py", kind: "function"}
+      - {name: "read_args", file: "Optimization/operation/small.py", kind: "function"}
       - {name: "main", file: "Optimization/operation/small.py", kind: "function"}
     notes: ""
   "Optimization/operation/stock.py":
@@ -1124,6 +1123,20 @@ files:
     key_symbols:
       - {name: "Served", file: "Optimization/operation/stock.py", kind: "class"}
       - {name: "Stock", file: "Optimization/operation/stock.py", kind: "class"}
+    notes: ""
+  "Optimization/operation/strategy.py":
+    purpose: "The three choices a strategy makes (which trailer, which bins, how picks are worked) and every named way of making each."
+    layer: "optimization"
+    key_symbols:
+      - {name: "first_to_arrive", file: "Optimization/operation/strategy.py", kind: "function"}
+      - {name: "naive", file: "Optimization/operation/strategy.py", kind: "function"}
+      - {name: "lowest_total", file: "Optimization/operation/strategy.py", kind: "function"}
+      - {name: "lowest_total_shared", file: "Optimization/operation/strategy.py", kind: "function"}
+      - {name: "aisle_by_aisle", file: "Optimization/operation/strategy.py", kind: "function"}
+      - {name: "TRAILERS", file: "Optimization/operation/strategy.py", kind: "const"}
+      - {name: "BINS", file: "Optimization/operation/strategy.py", kind: "const"}
+      - {name: "PICKS", file: "Optimization/operation/strategy.py", kind: "const"}
+      - {name: "Strategy", file: "Optimization/operation/strategy.py", kind: "class"}
     notes: ""
   "Optimization/persistence/Picking_Data.py":
     purpose: "CSV + SQLite persistence for a run's picks, batch/task stats, keyframes, and scores."
@@ -5586,7 +5599,7 @@ files:
       - {name: "test_a_cart_plan_lies_between_the_best_possible_and_the_naive_put", file: "Tests/unit/test_least_labour.py", kind: "function"}
       - {name: "test_the_same_load_always_gets_the_same_plan", file: "Tests/unit/test_least_labour.py", kind: "function"}
       - {name: "test_a_larger_bin_is_used_when_the_smaller_ones_run_out_and_not_before", file: "Tests/unit/test_least_labour.py", kind: "function"}
-      - {name: "test_a_pack_with_no_bin_still_lies_on_top_of_the_others", file: "Tests/unit/test_least_labour.py", kind: "function"}
+      - {name: "test_a_pack_with_no_bin_stays_behind_and_nothing_is_dug_out_from_under_it", file: "Tests/unit/test_least_labour.py", kind: "function"}
       - {name: "test_a_new_aisle_is_found_however_many_are_already_on_the_trip", file: "Tests/unit/test_least_labour.py", kind: "function"}
       - {name: "test_the_extra_walk_past_other_stops_reaches_the_price", file: "Tests/unit/test_least_labour.py", kind: "function"}
       - {name: "test_what_does_not_fit_is_returned_without_a_bin", file: "Tests/unit/test_least_labour.py", kind: "function"}
@@ -5779,6 +5792,7 @@ files:
       - {name: "STORE", file: "Tests/unit/test_operation_day.py", kind: "const"}
       - {name: "FF", file: "Tests/unit/test_operation_day.py", kind: "const"}
       - {name: "DAY", file: "Tests/unit/test_operation_day.py", kind: "const"}
+      - {name: "FIRST", file: "Tests/unit/test_operation_day.py", kind: "const"}
       - {name: "test_one_pallet_item_through_four_days", file: "Tests/unit/test_operation_day.py", kind: "function"}
       - {name: "test_small_goods_wait_for_a_full_cart", file: "Tests/unit/test_operation_day.py", kind: "function"}
       - {name: "test_picks_share_an_aisle_and_the_way_out", file: "Tests/unit/test_operation_day.py", kind: "function"}
@@ -5810,6 +5824,25 @@ files:
       - {name: "test_stock_buys_back_what_it_owes_too", file: "Tests/unit/test_operation_day.py", kind: "function"}
       - {name: "test_both_rules_meet_the_same_goods_and_the_same_run_repeats", file: "Tests/unit/test_operation_day.py", kind: "function"}
       - {name: "test_the_rates_a_rule_knows_are_not_the_days_it_is_run_on", file: "Tests/unit/test_operation_day.py", kind: "function"}
+      - {name: "test_another_trailer_can_be_chosen_and_is_emptied_before_the_next", file: "Tests/unit/test_operation_day.py", kind: "function"}
+      - {name: "test_a_trailer_is_chosen_only_when_the_dock_is_free_and_knowing_what_is_off", file: "Tests/unit/test_operation_day.py", kind: "function"}
+      - {name: "test_a_trailer_that_is_not_there_is_refused", file: "Tests/unit/test_operation_day.py", kind: "function"}
+      - {name: "test_the_site_asks_its_strategy_which_trailer", file: "Tests/unit/test_operation_day.py", kind: "function"}
+      - {name: "test_the_order_of_aisles_is_the_strategys", file: "Tests/unit/test_operation_day.py", kind: "function"}
+      - {name: "test_a_pick_plan_cannot_lose_repeat_split_or_turn_back", file: "Tests/unit/test_operation_day.py", kind: "function"}
+      - {name: "test_two_picks_from_one_bin_are_never_quietly_merged", file: "Tests/unit/test_operation_day.py", kind: "function"}
+      - {name: "test_a_strategy_is_three_names", file: "Tests/unit/test_operation_day.py", kind: "function"}
+      - {name: "test_the_usual_trailer_is_the_one_that_came_first", file: "Tests/unit/test_operation_day.py", kind: "function"}
+      - {name: "test_the_site_tells_the_trailer_choice_what_is_already_off", file: "Tests/unit/test_operation_day.py", kind: "function"}
+      - {name: "test_aisle_by_aisle_goes_up_one_bay_and_down_the_next", file: "Tests/unit/test_operation_day.py", kind: "function"}
+      - {name: "test_the_picker_walks_the_plan_and_may_turn_back_where_the_aisle_is_two_way", file: "Tests/unit/test_operation_day.py", kind: "function"}
+      - {name: "test_an_aisle_waits_for_the_last_of_its_picks", file: "Tests/unit/test_operation_day.py", kind: "function"}
+      - {name: "test_a_cart_runs_on_from_one_aisle_to_the_next", file: "Tests/unit/test_operation_day.py", kind: "function"}
+      - {name: "test_a_bin_choice_cannot_lose_goods_or_bins", file: "Tests/unit/test_operation_day.py", kind: "function"}
+      - {name: "test_a_bin_must_suit_the_goods", file: "Tests/unit/test_operation_day.py", kind: "function"}
+      - {name: "test_digging_is_worked_out_and_not_taken_from_the_bin_choice", file: "Tests/unit/test_operation_day.py", kind: "function"}
+      - {name: "test_the_lowest_total_rules_differ_in_who_opens_an_aisle_and_know_its_direction", file: "Tests/unit/test_operation_day.py", kind: "function"}
+      - {name: "test_the_command_line_names_the_strategies", file: "Tests/unit/test_operation_day.py", kind: "function"}
     notes: ""
   "Tests/unit/test_operations_actors.py":
     purpose: "who does the work, and the two id spaces."
@@ -8248,6 +8281,7 @@ files:
     key_symbols:
       - {name: "WAYS", file: "Warehouse/placement/naive.py", kind: "const"}
       - {name: "Put", file: "Warehouse/placement/naive.py", kind: "class"}
+      - {name: "dug", file: "Warehouse/placement/naive.py", kind: "function"}
       - {name: "with_room", file: "Warehouse/placement/naive.py", kind: "function"}
       - {name: "nearest_by_level", file: "Warehouse/placement/naive.py", kind: "function"}
       - {name: "naive_put", file: "Warehouse/placement/naive.py", kind: "function"}

@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Optimization.operation.strategy · ILO code map</title>
+<link rel="stylesheet" href="../assets/arch.css">
+</head><body>
+<header class="topbar">
+  <a class="title" href="../index.html">ILO code map</a>
+  <nav><a href="../explorer.html">Explorer</a> · <a href="../layers.html">Layers</a> · <a href="../catalog.html">Files</a> · <a href="../inefficiency.html">Inefficiency</a></nav>
+</header>
+<main>
+<article class="node" id="nOptimization_operation_strategy_py" data-id="Optimization/operation/strategy.py">
+<nav class="crumbs"><a href="../layers.html">optimization</a> <span class="sep">›</span> <span class="here"><code>Optimization/operation/strategy.py</code></span></nav>
+<h1><span class="kind kind-module">module</span> <code>Optimization.operation.strategy</code></h1>
+<p class="meta">layer <span class="chip">optimization</span> · file <a href="../files/nOptimization_operation_strategy_py.html"><code>Optimization/operation/strategy.py</code></a></p>
+
+<pre class="sig"><code>Optimization.operation.strategy</code></pre>
+<section class="doc">strategy.py -- the three choices a strategy makes, and every named way of making each.
+
+    trailer   which trailer to empty next         TRAILERS   (yard, landed, site)  -&gt; a trailer in the yard
+    bins      which bin each pack of a load gets  BINS       (packs, channel)      -&gt; `Put`s, bins held
+    picks     how the day&#x27;s picks are worked      PICKS      (takes, values)       -&gt; [[Take, ...], ...]
+
+A CHOICE IS A PLAIN FUNCTION, and the department that calls it knows nothing else about it.  It may
+look at whatever it is given: the `site` or `channel` as it stands at that moment, or for picks only
+the day&#x27;s `Take`s and the task times, since the site by then holds the day&#x27;s later put-aways.  Orders
+still to come are in none of these.  It must leave all of it as it found it, except that a bin choice
+holds the bins it gives.  The departments check what comes back (`receiving`, `putaway`, `picking`), so
+a choice can be poor but it cannot lose goods, unload what is not there, send two pickers down one
+aisle, or say how long its own work takes.
+
+TO ADD ONE, write the function and name it in its table.  `Strategy` holds names and not functions, so
+it can be printed, saved with a result, and sent to another process.</section>
+<section class="rel"><h2>Imports <span class="count">(3)</span></h2><ul><li><a href="nWarehouse_picking_Workload_Builder_py.html"><code>Warehouse.picking.Workload_Builder</code></a> <span class="dim">Warehouse/picking/Workload_Builder.py</span></li><li><a href="nWarehouse_placement_least_labour_py.html"><code>Warehouse.placement.least_labour</code></a> <span class="dim">Warehouse/placement/least_labour.py</span></li><li><a href="nWarehouse_placement_naive_py.html"><code>Warehouse.placement.naive</code></a> <span class="dim">Warehouse/placement/naive.py</span></li></ul></section><section class="rel"><h2>Imported by <span class="count">(2)</span></h2><ul><li><a href="nOptimization_operation_day_py.html"><code>Optimization.operation.day</code></a> <span class="dim">Optimization/operation/day.py</span></li><li><a href="nOptimization_operation_small_py.html"><code>Optimization.operation.small</code></a> <span class="dim">Optimization/operation/small.py</span></li></ul></section><section class="rel"><h2>Defines <span class="count">(10)</span></h2><ul><li><a href="nOptimization_operation_strategy_py__BINS.html"><code>BINS</code></a> <span class="dim">Optimization/operation/strategy.py</span></li><li><a href="nOptimization_operation_strategy_py__PICKS.html"><code>PICKS</code></a> <span class="dim">Optimization/operation/strategy.py</span></li><li><a href="nOptimization_operation_strategy_py__Strategy.html"><code>Strategy</code></a> <span class="dim">Optimization/operation/strategy.py</span></li><li><a href="nOptimization_operation_strategy_py__TRAILERS.html"><code>TRAILERS</code></a> <span class="dim">Optimization/operation/strategy.py</span></li><li><a href="nOptimization_operation_strategy_py__Strategy___post_init__.html"><code>__post_init__</code></a> <span class="dim">Optimization/operation/strategy.py</span></li><li><a href="nOptimization_operation_strategy_py__aisle_by_aisle.html"><code>aisle_by_aisle</code></a> <span class="dim">Optimization/operation/strategy.py</span></li><li><a href="nOptimization_operation_strategy_py__first_to_arrive.html"><code>first_to_arrive</code></a> <span class="dim">Optimization/operation/strategy.py</span></li><li><a href="nOptimization_operation_strategy_py__lowest_total.html"><code>lowest_total</code></a> <span class="dim">Optimization/operation/strategy.py</span></li><li><a href="nOptimization_operation_strategy_py__lowest_total_shared.html"><code>lowest_total_shared</code></a> <span class="dim">Optimization/operation/strategy.py</span></li><li><a href="nOptimization_operation_strategy_py__naive.html"><code>naive</code></a> <span class="dim">Optimization/operation/strategy.py</span></li></ul></section>
+<p class="actions"><a class="btn" href="../explorer.html?focus=nOptimization_operation_strategy_py">Open in explorer ▸</a><a class="btn" rel="external" href="https://github.com/EdgyPage/Inventory_Location_Optimizer/blob/main/Optimization/operation/strategy.py">Source ↗</a></p>
+</article>
+</main>
+</body></html>

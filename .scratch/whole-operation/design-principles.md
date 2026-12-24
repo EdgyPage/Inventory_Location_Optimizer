@@ -25,6 +25,8 @@ User: "there is some optimization equation here taking shape bewteen item availa
 and aligning those hours to an organized unloading, putting, and picking stratefy."
 
 **Choose** a strategy with three parts: which trailer to unload, which bin each load gets, and how picks are worked.
+Each part is a function named in `Optimization/operation/strategy.py`. A trailer once begun is emptied before the next.
+Each aisle is walked once a day, and the strategy orders the aisles and the picks within one.
 
 **Minimize, in this order:**
 
@@ -44,7 +46,7 @@ Pallets come off the dock evenly through the day (assumed). A bin emptied by tod
 Packers side by side fill the same carts, so their number decides which goods share a trip: the one place where a
 worker count moves hours, and only a little.
 
-**What a day carries over:** packing not begun today waits for tomorrow, like put-away. goods can be picked only once they are on the shelf. Put-away not finished today carries into
+**What a day carries over:** packing not begun today waits for tomorrow, like put-away. Goods can be picked only once they are on the shelf. Put-away not finished today carries into
 tomorrow, so the number of putters can change what is missed. Goods shelved today are picked from tomorrow's round.
 Picking has no cutoff: the day's picks are all done and the finish time is reported. Every comparison uses the same
 worker counts, and the report states them.

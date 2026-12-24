@@ -4,6 +4,7 @@
   handoffs  those lists, each row with the time it is ready, and what passing one costs
   clock     workers side by side on the one clock every department shares
   receiving, packing, putaway, stock, picking    the departments, none of which knows another
+  strategy  the three choices a strategy makes, and every named way of making each
   shelves   the bins, what is in them, and which are free
   small     a small warehouse to run it on, and the comparison of assignment functions (a CLI)
 

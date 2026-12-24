@@ -9,13 +9,14 @@ import random
 import pytest
 
 from Optimization.config.channels import fulfillment_pick_config
-from Optimization.operation import small
+from Optimization.operation import small, strategy
 from Optimization.operation.day import Channel, Site
 from Optimization.operation.clock import Crew
 from Optimization.operation.handoffs import Landed, Load, Restock, Shelved, Take, hand_over
 from Optimization.operation.packing import Goods, Packing
 from Optimization.operation.receiving import Receiving
 from Optimization.operation.shelves import Shelves
+from Optimization.operation.strategy import BINS, PICKS, TRAILERS, Strategy, aisle_by_aisle, first_to_arrive
 from Optimization.simconfig import tasks
 from Optimization.simconfig.configs.store import store
 from Optimization.simconfig.models.load import AisleBook, Demand, Prices
@@ -31,6 +32,7 @@ STORE = tasks.channel_values(PickConfig(**{k: v for k, v in store().items() if k
                              'store').but(cw=0.0, cv=0.0)
 FF = tasks.channel_values(fulfillment_pick_config(), 'fulfillment', lane=2400.0).but(cw=0.0, cv=0.0)
 DAY = 36_000.0
+FIRST = lambda yard, landed: first_to_arrive(yard, landed, None)
 
 
 def _cube(sku, side=48):
@@ -42,7 +44,8 @@ def _tote(sku, side=6):
     return Order.build(sku, FULFILLMENT, FULFILLMENT, side, side, side, 1, 0.5, 1)
 
 
-def _channel(name, orders, levels, *, rule='naive', putters=1, pickers=1, aisles=1, size='ff_small', values=None):
+def _channel(name, orders, levels, *, rule='naive', putters=1, pickers=1, aisles=1, size='ff_small', values=None,
+             plan=aisle_by_aisle):
     Aisle.next_aisle_id = 1
     if name == 'store':
         built = [Aisle('extra_large', 'conveyable', 'food', 'pallet', 2400, 480) for _ in range(aisles)]
@@ -53,11 +56,12 @@ def _channel(name, orders, levels, *, rule='naive', putters=1, pickers=1, aisles
         values = values or FF
     book = AisleBook({o.sku: Demand(0.5, 1.0) for o in orders})
     return Channel(name, {o.sku: o for o in orders}, levels, Shelves(built, book), Prices(values, book),
-                   small.chooser(rule), putters, pickers)
+                   BINS[rule], putters, pickers, plan)
 
 
-def _site(*channels, dock=100.0, lead=1, day=DAY, packers=1):
-    return Site(channels, Receiving(dock_pallets=dock, lead_days=lambda n: lead), packers=packers, day_seconds=day)
+def _site(*channels, dock=100.0, lead=1, day=DAY, packers=1, next_trailer=first_to_arrive):
+    return Site(channels, Receiving(dock_pallets=dock, lead_days=lambda n: lead), packers=packers, day_seconds=day,
+                next_trailer=next_trailer)
 
 
 def _stocked(site):
@@ -124,8 +128,8 @@ def test_a_trailer_empties_last_in_first_out_within_the_dock_limit():
     site.run_day({'store': {o.sku: 1 for o in items}})              # five pallets, loaded 1 to 5
     seen, unload = [], site.receiving.unload
 
-    def watched(day, day_seconds):
-        landed = unload(day, day_seconds)
+    def watched(*args):
+        landed = unload(*args)
         seen.extend(sku for pallet in landed for sku, _units in pallet.lots)
         return landed
     site.receiving.unload = watched
@@ -236,7 +240,7 @@ def test_worker_counts_change_when_and_never_how_much():
     misses; only the finish times move.  One packer, since more would fill carts in another order."""
     cut, seen = _cut(), []
     for putters, pickers in ((1, 1), (3, 7)):
-        r = small.run(cut, 'naive', {**SETTINGS, 'putters': putters, 'pickers': pickers, 'packers': 1,
+        r = small.run(cut, Strategy(), {**SETTINGS, 'putters': putters, 'pickers': pickers, 'packers': 1,
                                      'day_hours': 48.0})
         assert all(not any(d['loads_left'].values()) and not d['pallets_unpacked'] for d in r['days'][:-1])
         seen.append(r['days'])
@@ -272,7 +276,7 @@ def test_an_idle_dock_saves_nothing_and_a_pallet_half_off_is_finished():
         r = Receiving(dock_pallets=rate, lead_days=lambda n: 1)
         out = []
         for day in range(1, 7):
-            out.append([p.at for p in r.unload(day, 100.0)])
+            out.append([p.at for p in r.unload(day, 100.0, FIRST)])
             r.send([Restock('a', sent.get(day, 0), 48 ** 3)] if day in sent else [], day)
         return out
     # 0.8 a day, one pallet arriving on day 3: 80 of its 100 parts are off that day, the rest by 25 s.
@@ -283,7 +287,7 @@ def test_an_idle_dock_saves_nothing_and_a_pallet_half_off_is_finished():
     # Ten days at 1.2 with goods always there are exactly 12 pallets, whatever the rounding.
     r = Receiving(dock_pallets=1.2, lead_days=lambda n: 1)
     r.send([Restock('a', 20, 48 ** 3)], 0)
-    assert sum(len(r.unload(day, 100.0)) for day in range(1, 11)) == 12
+    assert sum(len(r.unload(day, 100.0, FIRST)) for day in range(1, 11)) == 12
 
 
 def test_a_cart_leaves_when_it_is_full_and_not_when_the_lot_is_done():
@@ -377,8 +381,8 @@ def test_every_rule_starts_from_the_same_building_unless_told_otherwise():
 
     def layout(rule, opening):
         s = {**SETTINGS, 'opening': opening}
-        site, _script = small.build(cut, rule, s)
-        site.stock_up(random.Random(1), small.chooser('naive') if opening == 'naive' else None)
+        site, _script = small.build(cut, Strategy(bins=rule), s)
+        site.stock_up(random.Random(1), BINS['naive'] if opening == 'naive' else None)
         return [sorted((sku, at) for sku, shelf in ((b.storage.order.sku, b.location) for b in c.shelves._today)
                        for at in [shelf]) for c in site.channels]
     assert layout('naive', 'naive') == layout('least', 'naive') == layout('share', 'naive')
@@ -435,15 +439,15 @@ def test_receiving_works_alone():
     r = Receiving(dock_pallets=1.0, lead_days=lambda n: 2)
     r.send([Restock('a', 1, 48 ** 3), Restock('b', 2, 48 ** 3 // 2)], day=5)
     assert r.units() == {'a': 1, 'b': 2}
-    assert r.unload(6, DAY) == []
-    assert r.unload(7, DAY) == [Landed((('b', 2),), at=DAY)] and r.pallets_in_yard == 1
-    assert r.unload(8, DAY) == [Landed((('a', 1),), at=DAY)] and r.units() == {}
+    assert r.unload(6, DAY, FIRST) == []
+    assert r.unload(7, DAY, FIRST) == [Landed((('b', 2),), at=DAY)] and r.pallets_in_yard == 1
+    assert r.unload(8, DAY, FIRST) == [Landed((('a', 1),), at=DAY)] and r.units() == {}
 
 
 def test_a_purchase_too_big_for_a_trailer_fills_the_next():
     r = Receiving(dock_pallets=100.0, lead_days=lambda n: 1 + n)     # the second a day later
     r.send([Restock('a', 30, 48 ** 3)], day=0)                       # a trailer holds 26 pallets
-    assert [len(r.unload(d, DAY)) for d in (1, 2)] == [26, 4]
+    assert [len(r.unload(d, DAY, FIRST)) for d in (1, 2)] == [26, 4]
 
 
 def test_stock_buys_back_what_it_owes_too():
@@ -457,7 +461,7 @@ def test_stock_buys_back_what_it_owes_too():
 
 def test_both_rules_meet_the_same_goods_and_the_same_run_repeats():
     cut = _cut()
-    naive, least, again = (small.run(cut, r, SETTINGS) for r in ('naive', 'least', 'least'))
+    naive, least, again = (small.run(cut, Strategy(bins=r), SETTINGS) for r in ('naive', 'least', 'least'))
     assert again['days'] == least['days']
     for a, b in zip(naive['days'], least['days']):
         assert a['ordered'] == b['ordered'] and a['pallets_unloaded'] == b['pallets_unloaded']
@@ -471,8 +475,282 @@ def test_both_rules_meet_the_same_goods_and_the_same_run_repeats():
 
 def test_the_rates_a_rule_knows_are_not_the_days_it_is_run_on():
     cut = _cut()
-    site, script = small.build(cut, 'naive', SETTINGS)
+    site, script = small.build(cut, Strategy(), SETTINGS)
     known = site.channels[1].prices.book.demand
     counts = {s: sum(s in day['fulfillment'] for day in script) / len(script) for s in known}
     assert any(abs(known[s].lines - counts[s]) > 0.05 for s in known)
     assert sum(d.lines for d in known.values()) == pytest.approx(0.2 * 40, rel=0.15)
+
+
+# ── the strategy's three choices ─────────────────────────────────────────────────────────────
+
+def _yard(rate, *trailers):
+    """Trailers arriving on days 1, 2, ...; each named item is a pallet of its own."""
+    r = Receiving(dock_pallets=rate, lead_days=lambda n: 1 + n)
+    for skus in trailers:
+        r.send([Restock(sku, 1, 48 ** 3) for sku in skus], day=0)
+    return r
+
+
+def test_another_trailer_can_be_chosen_and_is_emptied_before_the_next():
+    def days(choose, rate=2.0):
+        r = _yard(rate, 'abc', 'def', 'ghi')
+        return [''.join(p.lots[0][0] for p in r.unload(day, 100.0, choose)) for day in range(1, 7)]
+    newest = lambda yard, landed: yard[-1]
+    assert days(FIRST) == ['cb', 'af', 'ed', 'ih', 'g', '']
+    # Day 2 finishes the trailer begun on day 1, though a newer one is there; then the newest each time.
+    assert days(newest) == ['cb', 'af', 'ed', 'ih', 'g', '']
+    r = _yard(3.0, 'abc', 'def', 'ghi')
+    seen = [r.unload(3, 100.0, newest) for _ in range(3)]
+    assert [''.join(p.lots[0][0] for p in day) for day in seen] == ['ihg', 'fed', 'cba']
+
+
+def test_a_trailer_is_chosen_only_when_the_dock_is_free_and_knowing_what_is_off():
+    asked = []
+
+    def choose(yard, landed):
+        asked.append((len(yard), [p.lots[0][0] for p in landed]))
+        return yard[-1]
+    r = _yard(2.5, 'ab', 'cd')
+    r.unload(2, 100.0, choose)
+    # 'd' and 'c' come off; the half pallet of dock time left is begun on the other trailer today.
+    assert asked == [(2, []), (1, ['d', 'c'])] and r.at_dock is r.yard[0]
+    r.road.append((3, 9, _yard(1.0, 'z').road[0][2]))
+    assert [p.lots[0][0] for p in r.unload(3, 100.0, choose)] == ['b', 'a', 'z']
+    assert asked[2:] == [(1, ['b', 'a'])]
+
+
+def test_a_trailer_that_is_not_there_is_refused():
+    r = _yard(1.0, 'a', 'b')
+    with pytest.raises(ValueError, match='not in the yard'):
+        r.unload(1, 100.0, lambda yard, landed: r.road[0][2])
+    with pytest.raises(ValueError, match='not in the yard'):
+        r.unload(1, 100.0, lambda yard, landed: None)
+
+
+def test_the_site_asks_its_strategy_which_trailer():
+    # A pallet of each item is sent on day 1 and on day 2, a trailer each day, one pallet off a day.
+    asked = []
+
+    def newest(yard, landed, site):
+        asked.append((site.day, len(yard)))
+        return yard[-1]
+    c = _channel('store', [_cube(1), _cube(2)], {1: (1, 2), 2: (1, 2)})
+    leads = iter((2, 1))
+    site = Site([c], Receiving(dock_pallets=1.0, lead_days=lambda n: next(leads)), packers=1,
+                day_seconds=DAY, next_trailer=newest)
+    _stocked(site)
+    site.run_day({'store': {1: 1}})
+    site.run_day({'store': {2: 1}})
+    site.run_day({})                                                # both here: the second is taken
+    assert asked == [(3, 2)] and site.receiving.units() == {1: 1}
+
+
+def _three_aisles(plan, orders=None):
+    orders = orders or [_tote(1)]
+    c = _channel('fulfillment', orders, {o.sku: (0, 1) for o in orders}, aisles=3, plan=plan)
+    return c, [Take(c.orders[1], b, 1) for a in c.shelves.aisles for b in (a.bins[0], a.bins[-1])]
+
+
+def test_the_order_of_aisles_is_the_strategys():
+    # Goods for the first aisle are ready last: one picker who starts there waits for them.
+    ready = lambda takes: [t._replace(at=500.0) for t in takes[:2]] + takes[2:]
+    last_first = lambda takes, values: aisle_by_aisle(takes, values)[::-1]
+    finish, hours = {}, {}
+    for name, plan in (('usual', aisle_by_aisle), ('last first', last_first)):
+        c, takes = _three_aisles(plan)
+        hours[name] = tasks.Hours()
+        finish[name] = c.picking.work(ready(takes), hours[name]).finish_s
+    assert finish['last first'] < finish['usual'] - 200.0
+    assert hours['usual'].total == pytest.approx(hours['last first'].total)
+
+
+def test_a_pick_plan_cannot_lose_repeat_split_or_turn_back():
+    usual = lambda takes, values: aisle_by_aisle(takes, values)
+    c, takes = _three_aisles(usual)
+    assert c.picking.work(takes, tasks.Hours()).aisles == 3 and c.picking.work([], tasks.Hours()).aisles == 0
+    for bad, why in (
+            (lambda ts, c: usual(ts, c)[1:], 'exactly once'),
+            (lambda ts, c: usual(ts, c) + usual(ts, c)[:1], 'exactly once'),
+            (lambda ts, c: usual(ts, c) + [[]], 'one list for each aisle'),
+            (lambda ts, c: [[t] for t in ts], 'one list for each aisle'),
+            (lambda ts, c: [list(ts)], 'one list for each aisle'),
+            (lambda ts, c: [ts[:3], ts[3:4], ts[4:]], 'one list for each aisle'),    # as many lists as aisles
+            (lambda ts, c: [a[::-1] for a in usual(ts, c)], 'turns back')):
+        c, takes = _three_aisles(bad)
+        hours = tasks.Hours()
+        with pytest.raises(ValueError, match=why):
+            c.picking.work(takes, hours)
+        assert hours.total == 0.0                                   # refused before a second is charged
+
+
+def test_two_picks_from_one_bin_are_never_quietly_merged():
+    c, takes = _three_aisles(aisle_by_aisle)
+    with pytest.raises(ValueError, match='exactly once'):
+        c.picking.work([*takes, takes[0]._replace(units=2)], tasks.Hours())
+
+
+def test_a_strategy_is_three_names(monkeypatch):
+    assert Strategy() == Strategy('first to arrive', 'naive', 'aisle by aisle')
+    for what in ('trailer', 'bins', 'picks'):
+        with pytest.raises(ValueError, match=f'{what} must be one of'):
+            Strategy(**{what: 'nearest star'})
+    # A choice added to a table reaches the run by its name, and the units still balance every day.
+    calls = {'newest': 0, 'backwards': 0}
+
+    def newest(yard, landed, site):
+        calls['newest'] += 1
+        return yard[-1]
+
+    def backwards(takes, values):
+        calls['backwards'] += 1
+        return aisle_by_aisle(takes, values)[::-1]
+    monkeypatch.setitem(TRAILERS, 'newest', newest)
+    monkeypatch.setitem(PICKS, 'backwards', backwards)
+    cut = _cut()
+    other = small.run(cut, Strategy('newest', 'naive', 'backwards'), SETTINGS)
+    assert other['strategy'] == {'trailer': 'newest', 'bins': 'naive', 'picks': 'backwards'}
+    assert calls['newest'] and calls['backwards'] == 2 * SETTINGS['days']
+    with pytest.raises(ValueError, match='more than their bins'):
+        small.table([other, small.run(cut, Strategy(), SETTINGS)])
+
+
+def test_the_usual_trailer_is_the_one_that_came_first():
+    # One pallet a day.  On day 3 the second trailer has waited a day and the third has just come.
+    r = _yard(1.0, 'ab', 'cd', 'ef')
+    assert ''.join(r.unload(day, 100.0, FIRST)[0].lots[0][0] for day in range(1, 7)) == 'badcfe'
+
+
+def test_the_site_tells_the_trailer_choice_what_is_already_off():
+    asked = []
+
+    def choose(yard, landed, site):
+        asked.append((site.day, len(yard), len(landed)))
+        return yard[0]
+    c = _channel('store', [_cube(1), _cube(2)], {1: (1, 2), 2: (1, 2)})
+    leads = iter((2, 1))
+    site = Site([c], Receiving(dock_pallets=5.0, lead_days=lambda n: next(leads)), packers=1,
+                day_seconds=DAY, next_trailer=choose)
+    _stocked(site)
+    for demand in ({'store': {1: 1}}, {'store': {2: 1}}, {}):
+        site.run_day(demand)
+    assert asked == [(3, 2, 0), (3, 1, 1)]
+
+
+def test_aisle_by_aisle_goes_up_one_bay_and_down_the_next():
+    c = _channel('fulfillment', [_tote(1)], {1: (0, 1)}, aisles=2)
+    first, second = c.shelves.aisles
+    at = lambda aisle, bay, level: next(b for b in aisle.bins if b.location[1:3] == (bay, level))
+    want = [at(first, 1, 1), at(first, 1, 3), at(first, 4, 3), at(first, 4, 1), at(second, 1, 2), at(second, 2, 2)]
+    takes = [Take(c.orders[1], want[i], 1) for i in (5, 3, 1, 4, 2, 0)]
+    assert [t.bin.location for picks in aisle_by_aisle(takes, FF) for t in picks] == [b.location for b in want]
+
+
+def test_the_picker_walks_the_plan_and_may_turn_back_where_the_aisle_is_two_way():
+    # Near, far, middle, then a bay further on, at 3 ft/s, all on the lowest level.
+    c = _channel('store', [_cube(1)], {1: (1, 2)}, plan=lambda takes, values: [takes])
+    near, *_, mid, on, _b, _c, far = sorted((b for b in c.shelves.aisles[0].bins if b.location[2] == 1), key=lambda b: b.x_phys)[:9]
+    hours = tasks.Hours()
+    c.picking.work([Take(c.orders[1], b, 1) for b in (near, far, mid, on)], hours)
+    walked = near.x_phys + (far.x_phys - near.x_phys) + (far.x_phys - mid.x_phys) + (on.x_phys - mid.x_phys)
+    assert hours.by('dept', 'action')['picking', 'walk'] == pytest.approx(walked / 36.0 / 3600)
+    assert near.x_phys < mid.x_phys < on.x_phys < far.x_phys
+
+
+def test_an_aisle_waits_for_the_last_of_its_picks():
+    c, takes = _three_aisles(aisle_by_aisle)
+    ready = c.picking.work(takes[:2], tasks.Hours()).finish_s
+    takes[1] = takes[1]._replace(at=500.0)
+    assert c.picking.work(takes[:2], tasks.Hours()).finish_s == pytest.approx(500.0 + ready)
+
+
+def test_a_cart_runs_on_from_one_aisle_to_the_next():
+    c, takes = _three_aisles(aisle_by_aisle)
+    c.picking._cart_left = 3.5 * c.orders[1].volume()                # full at the fourth of six picks
+    hours = tasks.Hours()
+    c.picking.work(takes, hours)
+    one = tasks.Hours()
+    c.picking._cart_left = 0.0
+    c.picking.work(takes[3:4], one)                                 # the same pick, swapping there
+    assert hours.by('dept')['cart swaps'] == pytest.approx(one.by('dept')['cart swaps'])
+
+
+# ── a bin choice is checked too ──────────────────────────────────────────────────────────────
+
+def _cart_of(c, skus):
+    return Load('fulfillment', tuple(viable_storage_units(c.orders[s], 1)[0] for s in skus))
+
+
+def test_a_bin_choice_cannot_lose_goods_or_bins():
+    real = BINS['naive']
+
+    def hoard(packs, c):
+        puts = real(packs, c)
+        (open_bins,) = c.shelves.free(packs[0])[0].values()
+        c.shelves.hold(packs[0], next(iter(open_bins)))
+        return puts
+
+    def swapped(packs, c):
+        a, b, *rest = real(packs, c)
+        return [a._replace(bin=b.bin), b._replace(bin=a.bin), *rest]
+    for bad, why in ((lambda p, c: real(p, c)[1:], 'exactly once'),
+                     (lambda p, c: (lambda puts: puts + puts[:1])(real(p, c)), 'exactly once'),
+                     (lambda p, c: [real(p, c)[0]] * len(p), 'exactly once'),
+                     (lambda p, c: [q._replace(bin=None) for q in real(p, c)], 'just the bins'),
+                     (hoard, 'just the bins'), (swapped, 'just the bins')):
+        c = _channel('fulfillment', [_tote(1), _tote(2)], {})
+        c.put_away.choose = lambda units, c=c, bad=bad: bad(units, c)
+        with pytest.raises(ValueError, match=why):
+            c.put_away.assign([_cart_of(c, (1, 2))])
+        assert c.put_away.queue == [] and c.put_away.no_bin == []
+
+
+def test_a_bin_must_suit_the_goods():
+    c = _channel('fulfillment', [_tote(1), _tote(2, 14)], {}, size='ff_small')
+    big = viable_storage_units(c.orders[2], 1)[0]
+    assert not any(c.shelves.free(big))
+    with pytest.raises(ValueError, match='does not suit'):
+        c.shelves.hold(big, c.shelves.aisles[0].bins[0])
+
+
+def test_digging_is_worked_out_and_not_taken_from_the_bin_choice():
+    def seconds(choose):
+        c = _channel('fulfillment', [_tote(i) for i in (1, 2, 3)], {})
+        c.put_away.choose = lambda units: choose(units, c)
+        c.put_away.assign([_cart_of(c, (1, 2, 3))])
+        hours = tasks.Hours()
+        c.put_away.work(DAY, hours)
+        return hours.by('action').get('digging', 0.0)
+    bottom_first = lambda packs, c: BINS['naive'](packs[::-1], c)
+    lying = lambda packs, c: [p._replace(needed=False) for p in bottom_first(packs, c)]
+    # Off the top nothing is dug for.  From the bottom, two are, whatever the rule says of itself.
+    assert seconds(BINS['naive']) == 0.0
+    assert seconds(lying) == seconds(bottom_first) > 0.0
+
+
+def test_the_lowest_total_rules_differ_in_who_opens_an_aisle_and_know_its_direction(monkeypatch):
+    seen = []
+    real = strategy.least_labour
+
+    def watched(load, free, hold, reach, picking, *args, **kw):
+        plan = real(load, free, hold, reach, picking, *args, **kw)
+        seen.append((kw['one_way'], picking(load[0], plan.puts[0].bin)))
+        return plan
+    monkeypatch.setattr(strategy, 'least_labour', watched)
+    for rule in ('least', 'share'):
+        c = _channel('fulfillment', [_tote(1), _tote(2)], {}, rule=rule)
+        c.shelves.hold(_cart_of(c, (2,)).units[0], c.shelves.aisles[0].bins[0])     # company in the aisle
+        c.put_away.assign([_cart_of(c, (1,))])
+    c = _channel('store', [_cube(1)], {}, rule='least')
+    c.put_away.assign([Load('store', (viable_storage_units(c.orders[1], 1)[0],))])
+    (ff, alone), (_ff, share), (store_way, _s) = seen
+    assert ff is True and store_way is False and alone != share
+
+
+def test_the_command_line_names_the_strategies(monkeypatch):
+    monkeypatch.setitem(TRAILERS, 'newest', first_to_arrive)
+    monkeypatch.setitem(PICKS, 'backwards', aisle_by_aisle)
+    _a, s, runs = small.read_args(['--profile', 'x', '--bins', 'naive', 'share', 'naive', '--trailer', 'newest',
+                                   '--picks', 'backwards', '--days', '20'])
+    assert runs == [Strategy('newest', b, 'backwards') for b in ('naive', 'share')] and s['days'] == 20
+    assert small.read_args(['--profile', 'x'])[2] == [Strategy(bins=b) for b in BINS]

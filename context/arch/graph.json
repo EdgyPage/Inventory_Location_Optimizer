@@ -9206,6 +9206,11 @@
       "src": "Optimization/operation/day.py"
     },
     {
+      "dst": "Optimization/operation/strategy.py",
+      "kind": "imports",
+      "src": "Optimization/operation/day.py"
+    },
+    {
       "dst": "Optimization/simconfig/models/load.py",
       "kind": "imports",
       "src": "Optimization/operation/day.py"
@@ -9341,17 +9346,7 @@
       "src": "Optimization/operation/picking.py"
     },
     {
-      "dst": "Warehouse/picking/Workload_Builder.py",
-      "kind": "imports",
-      "src": "Optimization/operation/picking.py"
-    },
-    {
       "dst": "Warehouse/kernel/cost_model.py::cart_step",
-      "kind": "calls",
-      "src": "Optimization/operation/picking.py::Picking._aisle"
-    },
-    {
-      "dst": "Warehouse/picking/Workload_Builder.py::_plan_aisle_path",
       "kind": "calls",
       "src": "Optimization/operation/picking.py::Picking._aisle"
     },
@@ -9367,6 +9362,11 @@
     },
     {
       "dst": "Optimization/operation/picking.py::Picking._aisle",
+      "kind": "calls",
+      "src": "Optimization/operation/picking.py::Picking.work"
+    },
+    {
+      "dst": "Optimization/operation/picking.py::Picking._check",
       "kind": "calls",
       "src": "Optimization/operation/picking.py::Picking.work"
     },
@@ -9391,6 +9391,11 @@
       "src": "Optimization/operation/putaway.py"
     },
     {
+      "dst": "Warehouse/placement/naive.py",
+      "kind": "imports",
+      "src": "Optimization/operation/putaway.py"
+    },
+    {
       "dst": "Optimization/simconfig/models/put.py::stops_of",
       "kind": "calls",
       "src": "Optimization/operation/putaway.py::PutAway._events"
@@ -9399,6 +9404,16 @@
       "dst": "Optimization/simconfig/models/put.py::trip_events",
       "kind": "calls",
       "src": "Optimization/operation/putaway.py::PutAway._events"
+    },
+    {
+      "dst": "Optimization/operation/putaway.py::PutAway._check",
+      "kind": "calls",
+      "src": "Optimization/operation/putaway.py::PutAway.assign"
+    },
+    {
+      "dst": "Warehouse/placement/naive.py::dug",
+      "kind": "calls",
+      "src": "Optimization/operation/putaway.py::PutAway.assign"
     },
     {
       "dst": "Optimization/operation/putaway.py::PutAway.assign",
@@ -9446,6 +9461,11 @@
       "src": "Optimization/operation/receiving.py::Receiving.unload"
     },
     {
+      "dst": "Optimization/operation/receiving.py::Receiving._trailer",
+      "kind": "calls",
+      "src": "Optimization/operation/receiving.py::Receiving.unload"
+    },
+    {
       "dst": "Optimization/simconfig/models/load.py",
       "kind": "imports",
       "src": "Optimization/operation/shelves.py"
@@ -9473,12 +9493,22 @@
     {
       "dst": "Warehouse/inventory/inventory_common.py::binkey_of",
       "kind": "calls",
-      "src": "Optimization/operation/shelves.py::Shelves.free"
+      "src": "Optimization/operation/shelves.py::Shelves._suits"
     },
     {
       "dst": "Warehouse/inventory/inventory_common.py::tier_ranks_for",
       "kind": "calls",
+      "src": "Optimization/operation/shelves.py::Shelves._suits"
+    },
+    {
+      "dst": "Optimization/operation/shelves.py::Shelves._suits",
+      "kind": "calls",
       "src": "Optimization/operation/shelves.py::Shelves.free"
+    },
+    {
+      "dst": "Optimization/operation/shelves.py::Shelves._suits",
+      "kind": "calls",
+      "src": "Optimization/operation/shelves.py::Shelves.hold"
     },
     {
       "dst": "Warehouse/inventory/inventory_common.py::binkey_of",
@@ -9523,6 +9553,11 @@
     {
       "dst": "Optimization/operation/small.py::main",
       "kind": "calls",
+      "src": "Optimization/operation/small.py"
+    },
+    {
+      "dst": "Optimization/operation/strategy.py",
+      "kind": "imports",
       "src": "Optimization/operation/small.py"
     },
     {
@@ -9596,16 +9631,6 @@
       "src": "Optimization/operation/small.py"
     },
     {
-      "dst": "Warehouse/placement/least_labour.py",
-      "kind": "imports",
-      "src": "Optimization/operation/small.py"
-    },
-    {
-      "dst": "Warehouse/placement/naive.py",
-      "kind": "imports",
-      "src": "Optimization/operation/small.py"
-    },
-    {
       "dst": "Optimization/config/channels.py::fulfillment_pick_config",
       "kind": "calls",
       "src": "Optimization/operation/small.py::build"
@@ -9632,11 +9657,6 @@
     },
     {
       "dst": "Optimization/operation/small.py::build_aisles",
-      "kind": "calls",
-      "src": "Optimization/operation/small.py::build"
-    },
-    {
-      "dst": "Optimization/operation/small.py::chooser",
       "kind": "calls",
       "src": "Optimization/operation/small.py::build"
     },
@@ -9716,16 +9736,6 @@
       "src": "Optimization/operation/small.py::build_aisles.aisle"
     },
     {
-      "dst": "Warehouse/placement/least_labour.py::least_labour",
-      "kind": "calls",
-      "src": "Optimization/operation/small.py::chooser.choose"
-    },
-    {
-      "dst": "Warehouse/placement/naive.py::naive_put",
-      "kind": "calls",
-      "src": "Optimization/operation/small.py::chooser.choose"
-    },
-    {
       "dst": "Optimization/operation/small.py::_linked",
       "kind": "calls",
       "src": "Optimization/operation/small.py::cut_catalogue"
@@ -9747,6 +9757,11 @@
     },
     {
       "dst": "Optimization/operation/small.py::cut_catalogue",
+      "kind": "calls",
+      "src": "Optimization/operation/small.py::main"
+    },
+    {
+      "dst": "Optimization/operation/small.py::read_args",
       "kind": "calls",
       "src": "Optimization/operation/small.py::main"
     },
@@ -9776,12 +9791,12 @@
       "src": "Optimization/operation/small.py::order_days"
     },
     {
-      "dst": "Optimization/operation/small.py::build",
+      "dst": "Optimization/operation/strategy.py::Strategy",
       "kind": "calls",
-      "src": "Optimization/operation/small.py::run"
+      "src": "Optimization/operation/small.py::read_args"
     },
     {
-      "dst": "Optimization/operation/small.py::chooser",
+      "dst": "Optimization/operation/small.py::build",
       "kind": "calls",
       "src": "Optimization/operation/small.py::run"
     },
@@ -9819,6 +9834,66 @@
       "dst": "Optimization/operation/stock.py::Served",
       "kind": "calls",
       "src": "Optimization/operation/stock.py::Stock.serve"
+    },
+    {
+      "dst": "Warehouse/picking/Workload_Builder.py",
+      "kind": "imports",
+      "src": "Optimization/operation/strategy.py"
+    },
+    {
+      "dst": "Warehouse/placement/least_labour.py",
+      "kind": "imports",
+      "src": "Optimization/operation/strategy.py"
+    },
+    {
+      "dst": "Warehouse/placement/naive.py",
+      "kind": "imports",
+      "src": "Optimization/operation/strategy.py"
+    },
+    {
+      "dst": "Optimization/operation/strategy.py::lowest_total",
+      "kind": "ref",
+      "src": "Optimization/operation/strategy.py::BINS"
+    },
+    {
+      "dst": "Optimization/operation/strategy.py::lowest_total_shared",
+      "kind": "ref",
+      "src": "Optimization/operation/strategy.py::BINS"
+    },
+    {
+      "dst": "Optimization/operation/strategy.py::naive",
+      "kind": "ref",
+      "src": "Optimization/operation/strategy.py::BINS"
+    },
+    {
+      "dst": "Optimization/operation/strategy.py::aisle_by_aisle",
+      "kind": "ref",
+      "src": "Optimization/operation/strategy.py::PICKS"
+    },
+    {
+      "dst": "Optimization/operation/strategy.py::first_to_arrive",
+      "kind": "ref",
+      "src": "Optimization/operation/strategy.py::TRAILERS"
+    },
+    {
+      "dst": "Warehouse/picking/Workload_Builder.py::_plan_aisle_path",
+      "kind": "calls",
+      "src": "Optimization/operation/strategy.py::aisle_by_aisle"
+    },
+    {
+      "dst": "Warehouse/placement/least_labour.py::least_labour",
+      "kind": "calls",
+      "src": "Optimization/operation/strategy.py::lowest_total"
+    },
+    {
+      "dst": "Optimization/operation/strategy.py::lowest_total",
+      "kind": "calls",
+      "src": "Optimization/operation/strategy.py::lowest_total_shared"
+    },
+    {
+      "dst": "Warehouse/placement/naive.py::naive_put",
+      "kind": "calls",
+      "src": "Optimization/operation/strategy.py::naive"
     },
     {
       "dst": "Optimization/persistence/Picking_Data.py::_batch_frame_sql",
@@ -25801,7 +25876,7 @@
       "src": "Warehouse/placement/least_labour.py::_improve"
     },
     {
-      "dst": "Warehouse/placement/naive.py::Put",
+      "dst": "Warehouse/placement/naive.py::dug",
       "kind": "calls",
       "src": "Warehouse/placement/least_labour.py::_sequence"
     },
@@ -25842,6 +25917,16 @@
     },
     {
       "dst": "Warehouse/placement/naive.py::Put",
+      "kind": "calls",
+      "src": "Warehouse/placement/naive.py::dug"
+    },
+    {
+      "dst": "Warehouse/placement/naive.py::Put",
+      "kind": "calls",
+      "src": "Warehouse/placement/naive.py::naive_put"
+    },
+    {
+      "dst": "Warehouse/placement/naive.py::dug",
       "kind": "calls",
       "src": "Warehouse/placement/naive.py::naive_put"
     },
@@ -38422,6 +38507,14 @@
     },
     {
       "file": "Optimization/operation/picking.py",
+      "id": "Optimization/operation/picking.py::Picking._check",
+      "kind": "function",
+      "module": "Optimization/operation/picking.py",
+      "name": "_check",
+      "public": false
+    },
+    {
+      "file": "Optimization/operation/picking.py",
       "id": "Optimization/operation/picking.py::Picking.work",
       "kind": "function",
       "module": "Optimization/operation/picking.py",
@@ -38458,6 +38551,14 @@
       "kind": "function",
       "module": "Optimization/operation/putaway.py",
       "name": "__init__",
+      "public": false
+    },
+    {
+      "file": "Optimization/operation/putaway.py",
+      "id": "Optimization/operation/putaway.py::PutAway._check",
+      "kind": "function",
+      "module": "Optimization/operation/putaway.py",
+      "name": "_check",
       "public": false
     },
     {
@@ -38534,6 +38635,14 @@
     },
     {
       "file": "Optimization/operation/receiving.py",
+      "id": "Optimization/operation/receiving.py::Receiving._trailer",
+      "kind": "function",
+      "module": "Optimization/operation/receiving.py",
+      "name": "_trailer",
+      "public": false
+    },
+    {
+      "file": "Optimization/operation/receiving.py",
       "id": "Optimization/operation/receiving.py::Receiving.pallets_in_yard",
       "kind": "function",
       "module": "Optimization/operation/receiving.py",
@@ -38606,18 +38715,18 @@
     },
     {
       "file": "Optimization/operation/shelves.py",
+      "id": "Optimization/operation/shelves.py::Shelves._suits",
+      "kind": "function",
+      "module": "Optimization/operation/shelves.py",
+      "name": "_suits",
+      "public": false
+    },
+    {
+      "file": "Optimization/operation/shelves.py",
       "id": "Optimization/operation/shelves.py::Shelves.free",
       "kind": "function",
       "module": "Optimization/operation/shelves.py",
       "name": "free",
-      "public": true
-    },
-    {
-      "file": "Optimization/operation/shelves.py",
-      "id": "Optimization/operation/shelves.py::Shelves.free.by_aisle",
-      "kind": "function",
-      "module": "Optimization/operation/shelves.py",
-      "name": "by_aisle",
       "public": true
     },
     {
@@ -38710,14 +38819,6 @@
     },
     {
       "file": "Optimization/operation/small.py",
-      "id": "Optimization/operation/small.py::RULES",
-      "kind": "const",
-      "module": "Optimization/operation/small.py",
-      "name": "RULES",
-      "public": true
-    },
-    {
-      "file": "Optimization/operation/small.py",
       "id": "Optimization/operation/small.py::_linked",
       "kind": "function",
       "module": "Optimization/operation/small.py",
@@ -38758,22 +38859,6 @@
     },
     {
       "file": "Optimization/operation/small.py",
-      "id": "Optimization/operation/small.py::chooser",
-      "kind": "function",
-      "module": "Optimization/operation/small.py",
-      "name": "chooser",
-      "public": true
-    },
-    {
-      "file": "Optimization/operation/small.py",
-      "id": "Optimization/operation/small.py::chooser.choose",
-      "kind": "function",
-      "module": "Optimization/operation/small.py",
-      "name": "choose",
-      "public": true
-    },
-    {
-      "file": "Optimization/operation/small.py",
       "id": "Optimization/operation/small.py::cut_catalogue",
       "kind": "function",
       "module": "Optimization/operation/small.py",
@@ -38794,6 +38879,14 @@
       "kind": "function",
       "module": "Optimization/operation/small.py",
       "name": "order_days",
+      "public": true
+    },
+    {
+      "file": "Optimization/operation/small.py",
+      "id": "Optimization/operation/small.py::read_args",
+      "kind": "function",
+      "module": "Optimization/operation/small.py",
+      "name": "read_args",
       "public": true
     },
     {
@@ -38890,6 +38983,94 @@
       "kind": "function",
       "module": "Optimization/operation/stock.py",
       "name": "serve",
+      "public": true
+    },
+    {
+      "file": "Optimization/operation/strategy.py",
+      "id": "Optimization/operation/strategy.py",
+      "kind": "module",
+      "module": "Optimization/operation/strategy.py",
+      "name": "Optimization.operation.strategy",
+      "public": true
+    },
+    {
+      "file": "Optimization/operation/strategy.py",
+      "id": "Optimization/operation/strategy.py::BINS",
+      "kind": "const",
+      "module": "Optimization/operation/strategy.py",
+      "name": "BINS",
+      "public": true
+    },
+    {
+      "file": "Optimization/operation/strategy.py",
+      "id": "Optimization/operation/strategy.py::PICKS",
+      "kind": "const",
+      "module": "Optimization/operation/strategy.py",
+      "name": "PICKS",
+      "public": true
+    },
+    {
+      "file": "Optimization/operation/strategy.py",
+      "id": "Optimization/operation/strategy.py::Strategy",
+      "kind": "class",
+      "module": "Optimization/operation/strategy.py",
+      "name": "Strategy",
+      "public": true
+    },
+    {
+      "file": "Optimization/operation/strategy.py",
+      "id": "Optimization/operation/strategy.py::Strategy.__post_init__",
+      "kind": "function",
+      "module": "Optimization/operation/strategy.py",
+      "name": "__post_init__",
+      "public": false
+    },
+    {
+      "file": "Optimization/operation/strategy.py",
+      "id": "Optimization/operation/strategy.py::TRAILERS",
+      "kind": "const",
+      "module": "Optimization/operation/strategy.py",
+      "name": "TRAILERS",
+      "public": true
+    },
+    {
+      "file": "Optimization/operation/strategy.py",
+      "id": "Optimization/operation/strategy.py::aisle_by_aisle",
+      "kind": "function",
+      "module": "Optimization/operation/strategy.py",
+      "name": "aisle_by_aisle",
+      "public": true
+    },
+    {
+      "file": "Optimization/operation/strategy.py",
+      "id": "Optimization/operation/strategy.py::first_to_arrive",
+      "kind": "function",
+      "module": "Optimization/operation/strategy.py",
+      "name": "first_to_arrive",
+      "public": true
+    },
+    {
+      "file": "Optimization/operation/strategy.py",
+      "id": "Optimization/operation/strategy.py::lowest_total",
+      "kind": "function",
+      "module": "Optimization/operation/strategy.py",
+      "name": "lowest_total",
+      "public": true
+    },
+    {
+      "file": "Optimization/operation/strategy.py",
+      "id": "Optimization/operation/strategy.py::lowest_total_shared",
+      "kind": "function",
+      "module": "Optimization/operation/strategy.py",
+      "name": "lowest_total_shared",
+      "public": true
+    },
+    {
+      "file": "Optimization/operation/strategy.py",
+      "id": "Optimization/operation/strategy.py::naive",
+      "kind": "function",
+      "module": "Optimization/operation/strategy.py",
+      "name": "naive",
       "public": true
     },
     {
@@ -61786,6 +61967,14 @@
       "kind": "const",
       "module": "Warehouse/placement/naive.py",
       "name": "WAYS",
+      "public": true
+    },
+    {
+      "file": "Warehouse/placement/naive.py",
+      "id": "Warehouse/placement/naive.py::dug",
+      "kind": "function",
+      "module": "Warehouse/placement/naive.py",
+      "name": "dug",
       "public": true
     },
     {

@@ -24,7 +24,7 @@ class Shelves:
             for b in a.bins:
                 self._add_free(b)
         self.n_bins = sum(len(a.bins) for a in self.aisles)
-        self._held: dict = {}                       # location -> unit
+        self.held: dict = {}                        # location -> the unit on its way there
         self._stock: dict = defaultdict(dict)       # sku -> {location: bin}, pickable
         self._today: list = []                      # put away since the day opened
 
@@ -35,31 +35,35 @@ class Shelves:
 
     def free(self, unit) -> list:
         """The free bins that suit `unit` as `{aisle: bins}`, one a size, smallest size first."""
-        def by_aisle(size):
-            return {a: shelf.values() for a, shelf in self._free[handling, category, size, kind].items()}
+        return [{a: shelf.values() for a, shelf in self._free[key].items()} for key in self._suits(unit)]
 
+    @staticmethod
+    def _suits(unit) -> list:
+        """The kinds of bin `unit` may have, smallest first."""
         handling, category, size, kind = binkey_of(unit)
         if kind == 'singleton':
-            return [by_aisle(size)]
+            return [(handling, category, size, kind)]
         ranks, sizes = tier_ranks_for(kind)
-        return [by_aisle(s) for s in reversed(sizes) if ranks[s] >= ranks[size]]
+        return [(handling, category, s, kind) for s in reversed(sizes) if ranks[s] >= ranks[size]]
 
     @property
     def n_free(self) -> int:
         return sum(len(shelf) for aisles in self._free.values() for shelf in aisles.values())
 
     def hold(self, unit, bin_) -> None:
+        if binkey_of(bin_) not in self._suits(unit):
+            raise ValueError(f'bin {bin_.location} does not suit item {unit.order.sku}')
         aisles = self._free[binkey_of(bin_)]
         del aisles[bin_.location[0]][bin_.location]
         if not aisles[bin_.location[0]]:
             del aisles[bin_.location[0]]
-        self._held[bin_.location] = unit
+        self.held[bin_.location] = unit
         self.book.add(unit.order.sku, bin_.location[0], bin_.x_phys)
 
     # ── stock ────────────────────────────────────────────────────────────────────────────────
 
     def put_away(self, unit, bin_) -> None:
-        if self._held.pop(bin_.location, None) is not unit:
+        if self.held.pop(bin_.location, None) is not unit:
             raise ValueError(f'bin {bin_.location} was not held for this unit')
         bin_.storage = unit
         self._today.append(bin_)
@@ -97,6 +101,6 @@ class Shelves:
                 out[b.storage.order.sku] += b.storage.quantity
         for b in self._today:
             out[b.storage.order.sku] += b.storage.quantity
-        for u in self._held.values():
+        for u in self.held.values():
             out[u.order.sku] += u.quantity
         return out

@@ -123,3 +123,13 @@ side; each row handed over says when it is ready. Packers can now fall behind, w
 above. Handoffs can take time as well as labour, both 0 for now. Pallets land evenly through the day, assumed because
 unloading time is not modelled. One reviewer rebuilt about 27,700 times and counts from scratch and matched them all;
 their findings at the edges (an idle dock saving up time, a cart leaving only when its whole lot was packed) are fixed.
+
+**2026-12-23: the strategy's three choices are plug-ins,** `strategy.py`. Which trailer to empty next and how picks are worked
+now have a slot each, beside the bins. A strategy is three names, and the defaults are the naive operation. The
+departments refuse a choice that loses goods or a pick, holds a bin it does not give, uses a bin that does not suit, splits
+an aisle, turns back in a one-way aisle, or names a trailer that is not there. Put-away works out the digging itself, so a
+bin choice cannot understate its own work. Six runs, three of them with goods backing up, came out exactly as before. Assumed: a trailer once begun is
+emptied before the next, because swapping one half full has no cost to charge. No new strategy was written or compared.
+Goods with no free bin stay behind when their cart leaves, so nothing is dug out from under them. A pick plan that wants to
+know how long an aisle takes will need the pick trip as a list of events, as put-away has; add that with the first one.
+**Next:** items both channels sell, then one description of an experiment.

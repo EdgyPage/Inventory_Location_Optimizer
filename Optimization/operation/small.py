@@ -6,8 +6,8 @@ One goods type of the store (so carts fill, as they do at full size) and a set o
 that are often ordered together are cut from a generated catalogue.  Every item keeps its own size,
 weight, line quantity and share of demand; lines a day an item are declared.
 
-EACH RUN GETS THE SAME orders, trailers, lead times and opening stock packs, in the same order.  Only
-the assignment function differs.  THE OPENING STOCK IS PLACED BY THE NAIVE PUT IN EVERY RUN, because
+EACH RUN GETS THE SAME orders, lead times and opening stock packs, in the same order.  Only the
+strategy differs.  THE OPENING STOCK IS PLACED BY THE NAIVE PUT IN EVERY RUN, because
 filling the building costs nothing here: a run that opened with its own layout would be paid for
 work nobody did (`--opening own` does that, to see it).  A layout changes only as goods turn over, so
 the report says how much was still picked from the opening stock.  The first days are left out.
@@ -18,6 +18,7 @@ are not the ones it is run on, and which items are ordered together.
 from __future__ import annotations
 
 import argparse
+import dataclasses
 import json
 import math
 import os
@@ -34,6 +35,7 @@ from Optimization.config.channels import fulfillment_pick_config
 from Optimization.operation.day import Channel, Site
 from Optimization.operation.receiving import Receiving
 from Optimization.operation.shelves import Shelves
+from Optimization.operation.strategy import BINS, PICKS, TRAILERS, Strategy
 from Optimization.simconfig.configs.store import store
 from Optimization.simconfig.coverage import line_floor, pipeline_qty, stock_levels
 from Optimization.simconfig.models.load import AisleBook, Demand, Prices
@@ -49,12 +51,7 @@ from Warehouse.layout.Aisle_Storage import Aisle
 from Warehouse.layout.Storage_Primitive import viable_storage_units
 from Warehouse.picking.Pick import PickConfig
 from Warehouse.picking.Workload_Builder import Batch, BatchConfig
-from Warehouse.placement.least_labour import least_labour
-from Warehouse.placement.naive import naive_put
 
-RULES = ('naive', 'least', 'share')
-"""`least` and `share` both take the lowest putter plus picker seconds.  They differ in who pays for
-opening an aisle: the pack that would be alone in it, or every line in it evenly (`models.load`)."""
 #: Every number here is assumed or settled in `.scratch/whole-operation`, and can be set by a flag.
 DEFAULTS = dict(store_items=300, ful_items=300, store_lines=0.02, ful_lines=0.126, days=40,
                 warm=10, seed=1, lines_cv=0.1, coverage_days=10.0, safety_days=2.0, floor_lines=2.0,
@@ -142,22 +139,8 @@ def build_aisles(packs: list, headroom: float) -> list:
     return out
 
 
-def chooser(rule: str):
-    """`choose(load, channel)` for `Channel`."""
-    if rule not in RULES:
-        raise ValueError(f'rule must be one of {RULES}, got {rule!r}')
-
-    def choose(load, c):
-        shelves, p, one_way = c.shelves, c.prices, bool(c.values.lane)
-        if rule == 'naive':
-            return naive_put(load, shelves.free, shelves.hold, p.reach, one_way=one_way)
-        return least_labour(load, shelves.free, shelves.hold, p.reach, p.picking, p.trip, p.digging,
-                            one_way=one_way).puts
-    return choose
-
-
-def build(cut: dict, rule: str, s: dict) -> tuple:
-    """`(site, [demand of each day])` for one assignment function."""
+def build(cut: dict, strategy: Strategy, s: dict) -> tuple:
+    """`(site, [demand of each day])` for one strategy."""
     Aisle.next_aisle_id = 1
     channels, script, volume = [], defaultdict(dict), 0.0
     lead = 1.0 + sum(LEAD_DAYS) / len(LEAD_DAYS)                # and the day it is put away
@@ -185,8 +168,8 @@ def build(cut: dict, rule: str, s: dict) -> tuple:
         both = {**lift, **{(j, i): v for (i, j), v in lift.items()}}
         book = AisleBook(demand, lambda a, b, both=both: both.get((a, b), 1.0))
         channels.append(Channel(name, {o.sku: o for o in orders}, levels, Shelves(aisles, book),
-                                Prices(values, book, 'share' if rule == 'share' else 'alone'),
-                                chooser(rule), s['putters'], s['pickers']))
+                                Prices(values, book), BINS[strategy.bins], s['putters'], s['pickers'],
+                                PICKS[strategy.picks]))
     leads = random.Random(f'{s["seed"]}/leads')
     drawn: list = []
 
@@ -197,19 +180,20 @@ def build(cut: dict, rule: str, s: dict) -> tuple:
     from Inbound.trailer import POSITION_VOLUME
     pallets = volume / POSITION_VOLUME + 0.5            # a day's goods, and the last pallet part full
     site = Site(channels, Receiving(dock_pallets=pallets / s['dock_load'], lead_days=lead_days),
-                packers=s['packers'], day_seconds=s['day_hours'] * 3600.0)
+                packers=s['packers'], day_seconds=s['day_hours'] * 3600.0,
+                next_trailer=TRAILERS[strategy.trailer])
     return site, [script[d] for d in range(s['days'])]
 
 
 # ── running it ───────────────────────────────────────────────────────────────────────────────
 
-def run(cut: dict, rule: str, s: dict) -> dict:
-    """One assignment function through every day; plain numbers, one row a day."""
+def run(cut: dict, strategy: Strategy, s: dict) -> dict:
+    """One strategy through every day; plain numbers, one row a day."""
     t0 = time.perf_counter()
-    site, script = build(cut, rule, s)
+    site, script = build(cut, strategy, s)
     if s['opening'] not in ('naive', 'own'):
         raise ValueError(f"opening must be naive or own, got {s['opening']!r}")
-    site.stock_up(random.Random(f'{s["seed"]}/stock'), chooser('naive') if s['opening'] == 'naive' else None)
+    site.stock_up(random.Random(f'{s["seed"]}/stock'), BINS['naive'] if s['opening'] == 'naive' else None)
     filled = time.perf_counter() - t0
     rows = []
     for demand in script:
@@ -223,7 +207,7 @@ def run(cut: dict, rule: str, s: dict) -> dict:
                      'finish_h': {k: v / 3600 for k, v in d.finish_s.items()},
                      'pallets_unpacked': d.pallets_unpacked, 'pallets_unloaded': d.pallets_unloaded,
                      'pallets_in_yard': d.pallets_in_yard})
-    return {'rule': rule, 'settings': s, 'days': rows, 'fill_seconds': filled,
+    return {'strategy': dataclasses.asdict(strategy), 'settings': s, 'days': rows, 'fill_seconds': filled,
             'aisles': {c.name: len(c.shelves.aisles) for c in site.channels},
             'bins': {c.name: c.shelves.n_bins for c in site.channels},
             'run_seconds': time.perf_counter() - t0}
@@ -246,8 +230,11 @@ def summary(result: dict) -> dict:
 
 
 def table(results: list) -> str:
-    sums = {r['rule']: summary(r) for r in results}
-    rules = [r['rule'] for r in results]
+    """One column for each assignment function; the runs must differ in nothing else."""
+    if len({(r['strategy']['trailer'], r['strategy']['picks']) for r in results}) > 1:
+        raise ValueError('these runs differ in more than their bins')
+    sums = {r['strategy']['bins']: summary(r) for r in results}
+    rules = list(sums)
     lines = [f'{"":28}' + ''.join(f'{r:>10}' for r in rules)]
     for c in ('store', 'fulfillment'):
         for what in ('packing', 'put-away', 'picking', 'cart swaps', 'handoffs'):
@@ -266,10 +253,13 @@ def table(results: list) -> str:
     return '\n'.join(lines)
 
 
-def main(argv=None) -> int:
+def read_args(argv=None) -> tuple:
+    """`(arguments, settings, [Strategy of each run])`."""
     ap = argparse.ArgumentParser(description=__doc__.split('\n')[0])
     ap.add_argument('--profile', required=True, help='a generated profile: inventory/ and affinity/ inside')
-    ap.add_argument('--rules', nargs='+', default=list(RULES), choices=RULES)
+    ap.add_argument('--bins', nargs='+', default=list(BINS), choices=BINS, help='one run for each')
+    ap.add_argument('--trailer', default=Strategy.trailer, choices=TRAILERS)
+    ap.add_argument('--picks', default=Strategy.picks, choices=PICKS)
     ap.add_argument('--out', help='write every day of every run here as JSON')
     for k, v in DEFAULTS.items():
         ap.add_argument('--' + k.replace('_', '-'), type=type(v), default=v)
@@ -277,9 +267,14 @@ def main(argv=None) -> int:
     s = {k: a[k] for k in DEFAULTS}
     if not 0 <= s['warm'] < s['days']:
         ap.error('--warm must leave at least one day')
+    return a, s, [Strategy(a['trailer'], b, a['picks']) for b in dict.fromkeys(a['bins'])]
+
+
+def main(argv=None) -> int:
+    a, s, runs = read_args(argv)
     cut = cut_catalogue(a['profile'], s['store_items'], s['ful_items'])
-    with ProcessPoolExecutor(len(a['rules'])) as pool:
-        results = list(pool.map(run, [cut] * len(a['rules']), a['rules'], [s] * len(a['rules'])))
+    with ProcessPoolExecutor(len(runs)) as pool:
+        results = list(pool.map(run, [cut] * len(runs), runs, [s] * len(runs)))
     print(table(results))
     if a['out']:
         with open(a['out'], 'w', encoding='utf-8') as f:
