@@ -56,8 +56,9 @@ it a demand in each. Fulfillment's order lines are small, 1 to 2 units, and many
 channel, and gets one when it is packed: fulfillment is filled to its level first and the store takes the rest. User: "i want to be able to utillize the larger
 store inventory before triggering a fulfillment reorder."
 
-- **Sold in both is not stocked in both** (agreed, not built yet). Fulfillment stocks an item only where one filled bin saves more picking time
-  than it costs to fill ([the rule](issues/26-choose-which-items-fulfillment-stocks.md)).
+- **Sold in both is not stocked in both.** Fulfillment stocks an item only where one filled bin saves more picking time, walks and cart
+  changes included, than it costs to fill ([the rule](issues/26-choose-which-items-fulfillment-stocks.md)). The store holds the stock of both
+  for the rest.
 - **A shortage is filled the same day.** What fulfillment's shelf cannot fill, the store's pickers pick from the store's shelf, at the
   store's times, after the store's own orders.
 - **The site buys** an item when the store falls to its reorder point, or when both channels together fall to the sum of theirs.

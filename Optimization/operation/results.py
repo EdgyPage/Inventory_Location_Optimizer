@@ -39,6 +39,7 @@ from typing import NamedTuple, Sequence
 import numpy
 
 from Optimization.operation.experiment import Experiment, Run
+from Optimization.operation.small import DEPARTMENTS, table
 from Optimization.simconfig.equation_python import compile_model
 from Optimization.simconfig.equation_text import parse_model
 from Schema.fingerprint import update_files
@@ -280,8 +281,6 @@ COUNTS = {
 }
 
 
-#: Every department a line of the summary can be about.
-DEPARTMENTS = ('packing', 'put-away', 'picking', 'cart swaps', 'moves', 'handoffs')
 #: What every report ends with.
 KNOW = ("Hours are rebuilt from each run's own events and equations.  A run tests how often a task happens, not how long\n"
         'it takes: each time is an input, with its source.  Units missed, aisles and shares are counted by the run, and\n'
@@ -313,6 +312,23 @@ def trace(record: dict, channel: str, what: str) -> str:
         parts = _hours(record)
         return '\n'.join([*out, f'all total = {sum(parts.values()):.4g} h/day, over {span}', '',
                           *(f'    {" ".join(k):28} {h:.4g}' for k, h in sorted(parts.items())), '', 'Each can be traced by its name.'])
+    if (channel, what) == ('fulfillment', 'items stocked') and 'stocking' in record:
+        s = record['stocking']
+        out += [f'fulfillment items stocked = {s["stocked"]}', f'of {s["sold"]} it sells', '']
+        if s['worth']:
+            space = record['settings']['ful_space']
+            out += [f"stocks 'worth', ful_space {space:g}: an item stays where a filled bin saves picking time beyond what it costs to fill,",
+                    'worked out again until all that are left do; and by most saved for a bin a day where the space is short.',
+                    'An item left out has the figures of the round it left in.', '',
+                    '    item    stocked  a filled bin saves  bins filled a day  bins it takes up  saved for each a day']
+            rows = sorted(s['worth'], key=lambda r: (r[2] * r[4] / r[3], r[0]))
+            shown = rows if len(rows) <= 10 else rows[:5] + rows[-5:]
+            out += [f'    {sku:<8}{"yes" if yes else "no":9}{f"{saves:.1f} s":<20}{fills:<19.3g}{bins:<18}{saves * fills / bins:.3g} s'
+                    for sku, yes, saves, bins, fills in shown]
+            out += [f'    ({len(rows) - 10} between them are in the file)'] if len(rows) > 10 else []
+        else:
+            out.append('Every item it sells: ' + ('no item is sold by both.' if not record['shared_items'] else "stocks is 'all'."))
+        return '\n'.join([*out, '', 'Chosen before the first day, from times estimated with the task equations and the building.'])
     if what in COUNTS:
         if channel not in record['items'] or (what == '% from store' and channel != 'fulfillment'):
             raise ValueError(f'{channel} {what}: is not a line of the summary')
@@ -362,7 +378,6 @@ def _hours(record: dict) -> dict:
 
 def tables(runs: Sequence[dict]) -> str:
     """The runs' summary, a table for each seed and each trailer and pick rule."""
-    from Optimization.operation.small import table
     groups: dict = {}
     for r in runs:
         groups.setdefault((r['settings']['seed'], r['strategy']['trailer'], r['strategy']['picks']), []).append(r)

@@ -9706,6 +9706,11 @@
       "src": "Optimization/operation/picking.py"
     },
     {
+      "dst": "Optimization/simconfig/models/pick.py",
+      "kind": "imports",
+      "src": "Optimization/operation/picking.py"
+    },
+    {
       "dst": "Optimization/simconfig/tasks.py",
       "kind": "imports",
       "src": "Optimization/operation/picking.py"
@@ -9714,6 +9719,11 @@
       "dst": "Warehouse/kernel/cost_model.py",
       "kind": "imports",
       "src": "Optimization/operation/picking.py"
+    },
+    {
+      "dst": "Optimization/simconfig/models/pick.py::swap_inches",
+      "kind": "calls",
+      "src": "Optimization/operation/picking.py::Picking.__init__"
     },
     {
       "dst": "Optimization/operation/picking.py::Picking._walk",
@@ -10176,6 +10186,11 @@
       "src": "Optimization/operation/small.py"
     },
     {
+      "dst": "Optimization/operation/stocking.py",
+      "kind": "imports",
+      "src": "Optimization/operation/small.py"
+    },
+    {
       "dst": "Optimization/operation/strategy.py",
       "kind": "imports",
       "src": "Optimization/operation/small.py"
@@ -10241,6 +10256,111 @@
       "src": "Optimization/operation/small.py"
     },
     {
+      "dst": "Optimization/operation/small.py::_Plan.rate",
+      "kind": "calls",
+      "src": "Optimization/operation/small.py::_Plan.level"
+    },
+    {
+      "dst": "Optimization/simconfig/coverage.py::line_floor",
+      "kind": "calls",
+      "src": "Optimization/operation/small.py::_Plan.level"
+    },
+    {
+      "dst": "Optimization/simconfig/coverage.py::pipeline_qty",
+      "kind": "calls",
+      "src": "Optimization/operation/small.py::_Plan.level"
+    },
+    {
+      "dst": "Optimization/simconfig/coverage.py::stock_levels",
+      "kind": "calls",
+      "src": "Optimization/operation/small.py::_Plan.level"
+    },
+    {
+      "dst": "Optimization/operation/small.py::_Plan.level",
+      "kind": "calls",
+      "src": "Optimization/operation/small.py::_Plan.lot"
+    },
+    {
+      "dst": "Optimization/operation/small.py::_Plan.rate",
+      "kind": "calls",
+      "src": "Optimization/operation/small.py::_Plan.lot"
+    },
+    {
+      "dst": "Optimization/operation/small.py::_Plan.stored",
+      "kind": "calls",
+      "src": "Optimization/operation/small.py::_Plan.lot"
+    },
+    {
+      "dst": "Optimization/operation/stocking.py::Lot",
+      "kind": "calls",
+      "src": "Optimization/operation/small.py::_Plan.lot"
+    },
+    {
+      "dst": "Warehouse/inventory/inventory_common.py::binkey_of",
+      "kind": "ref",
+      "src": "Optimization/operation/small.py::_Plan.lot"
+    },
+    {
+      "dst": "Warehouse/layout/Storage_Primitive.py::viable_storage_units",
+      "kind": "calls",
+      "src": "Optimization/operation/small.py::_Plan.lot"
+    },
+    {
+      "dst": "Optimization/operation/small.py::_Plan.lot",
+      "kind": "calls",
+      "src": "Optimization/operation/small.py::_Plan.lots"
+    },
+    {
+      "dst": "Optimization/operation/small.py::build_aisles",
+      "kind": "calls",
+      "src": "Optimization/operation/small.py::_Plan.racks"
+    },
+    {
+      "dst": "Optimization/operation/stocking.py::Rack",
+      "kind": "calls",
+      "src": "Optimization/operation/small.py::_Plan.racks"
+    },
+    {
+      "dst": "Optimization/operation/small.py::_Plan.lot",
+      "kind": "calls",
+      "src": "Optimization/operation/small.py::_Plan.stocking"
+    },
+    {
+      "dst": "Optimization/operation/stocking.py::Choice",
+      "kind": "calls",
+      "src": "Optimization/operation/small.py::_Plan.stocking"
+    },
+    {
+      "dst": "Optimization/operation/stocking.py::choose",
+      "kind": "calls",
+      "src": "Optimization/operation/small.py::_Plan.stocking"
+    },
+    {
+      "dst": "Optimization/simconfig/configs/store.py::store",
+      "kind": "ref",
+      "src": "Optimization/operation/small.py::_Plan.stocking"
+    },
+    {
+      "dst": "Optimization/operation/small.py::_Plan.lot",
+      "kind": "calls",
+      "src": "Optimization/operation/small.py::_Plan.stocking.store"
+    },
+    {
+      "dst": "Optimization/operation/small.py::_Plan.lots",
+      "kind": "calls",
+      "src": "Optimization/operation/small.py::_Plan.stocking.store"
+    },
+    {
+      "dst": "Optimization/operation/small.py::_Plan.level",
+      "kind": "calls",
+      "src": "Optimization/operation/small.py::_Plan.stored"
+    },
+    {
+      "dst": "Warehouse/layout/Storage_Primitive.py::viable_storage_units",
+      "kind": "calls",
+      "src": "Optimization/operation/small.py::_Plan.stored"
+    },
+    {
       "dst": "Optimization/simconfig/tasks.py::Input",
       "kind": "calls",
       "src": "Optimization/operation/small.py::_inputs"
@@ -10271,6 +10391,11 @@
       "src": "Optimization/operation/small.py::build"
     },
     {
+      "dst": "Optimization/operation/small.py::_Plan",
+      "kind": "calls",
+      "src": "Optimization/operation/small.py::build"
+    },
+    {
       "dst": "Optimization/operation/small.py::build_aisles",
       "kind": "calls",
       "src": "Optimization/operation/small.py::build"
@@ -10286,21 +10411,6 @@
       "src": "Optimization/operation/small.py::build"
     },
     {
-      "dst": "Optimization/simconfig/coverage.py::line_floor",
-      "kind": "calls",
-      "src": "Optimization/operation/small.py::build"
-    },
-    {
-      "dst": "Optimization/simconfig/coverage.py::pipeline_qty",
-      "kind": "calls",
-      "src": "Optimization/operation/small.py::build"
-    },
-    {
-      "dst": "Optimization/simconfig/coverage.py::stock_levels",
-      "kind": "calls",
-      "src": "Optimization/operation/small.py::build"
-    },
-    {
       "dst": "Optimization/simconfig/models/load.py::AisleBook",
       "kind": "calls",
       "src": "Optimization/operation/small.py::build"
@@ -10311,14 +10421,14 @@
       "src": "Optimization/operation/small.py::build"
     },
     {
-      "dst": "Warehouse/layout/Storage_Primitive.py::viable_storage_units",
+      "dst": "Warehouse/inventory/inventory_common.py::binkey_of",
       "kind": "calls",
       "src": "Optimization/operation/small.py::build"
     },
     {
-      "dst": "Warehouse/inventory/inventory_common.py::binkey_of",
+      "dst": "Warehouse/layout/Aisle_Dimensions.py::aisle_width_for",
       "kind": "calls",
-      "src": "Optimization/operation/small.py::build_aisles"
+      "src": "Optimization/operation/small.py::build"
     },
     {
       "dst": "Warehouse/layout/Aisle_Dimensions.py::aisle_height_for",
@@ -10436,12 +10546,22 @@
       "src": "Optimization/operation/stock.py"
     },
     {
+      "dst": "Optimization/operation/stock.py::SiteStock._keepers",
+      "kind": "calls",
+      "src": "Optimization/operation/stock.py::SiteStock._split"
+    },
+    {
       "dst": "Optimization/operation/stock.py::top_off",
       "kind": "calls",
       "src": "Optimization/operation/stock.py::SiteStock._split"
     },
     {
       "dst": "Optimization/operation/handoffs.py::Restock",
+      "kind": "calls",
+      "src": "Optimization/operation/stock.py::SiteStock.reorder"
+    },
+    {
+      "dst": "Optimization/operation/stock.py::SiteStock._keepers",
       "kind": "calls",
       "src": "Optimization/operation/stock.py::SiteStock.reorder"
     },
@@ -10499,6 +10619,96 @@
       "dst": "Optimization/operation/stock.py::Stock._pick",
       "kind": "calls",
       "src": "Optimization/operation/stock.py::Stock.take_out"
+    },
+    {
+      "dst": "Optimization/simconfig/models/pick.py",
+      "kind": "imports",
+      "src": "Optimization/operation/stocking.py"
+    },
+    {
+      "dst": "Optimization/simconfig/tasks.py",
+      "kind": "imports",
+      "src": "Optimization/operation/stocking.py"
+    },
+    {
+      "dst": "Optimization/operation/stocking.py::Shelf._stops_of",
+      "kind": "calls",
+      "src": "Optimization/operation/stocking.py::Shelf.__init__"
+    },
+    {
+      "dst": "Optimization/operation/stocking.py::_together",
+      "kind": "calls",
+      "src": "Optimization/operation/stocking.py::Shelf.__init__"
+    },
+    {
+      "dst": "Optimization/operation/stocking.py::Shelf._visits",
+      "kind": "calls",
+      "src": "Optimization/operation/stocking.py::Shelf._stops_of"
+    },
+    {
+      "dst": "Optimization/operation/stocking.py::Shelf._stops_of",
+      "kind": "calls",
+      "src": "Optimization/operation/stocking.py::Shelf.pick"
+    },
+    {
+      "dst": "Optimization/operation/stocking.py::Shelf._visits",
+      "kind": "calls",
+      "src": "Optimization/operation/stocking.py::Shelf.pick"
+    },
+    {
+      "dst": "Optimization/operation/stocking.py::_farthest",
+      "kind": "calls",
+      "src": "Optimization/operation/stocking.py::Shelf.pick"
+    },
+    {
+      "dst": "Optimization/operation/stocking.py::_gap",
+      "kind": "calls",
+      "src": "Optimization/operation/stocking.py::Shelf.pick"
+    },
+    {
+      "dst": "Optimization/operation/stocking.py::_mean",
+      "kind": "calls",
+      "src": "Optimization/operation/stocking.py::Shelf.pick"
+    },
+    {
+      "dst": "Optimization/simconfig/models/pick.py::fair_share",
+      "kind": "calls",
+      "src": "Optimization/operation/stocking.py::Shelf.pick"
+    },
+    {
+      "dst": "Optimization/simconfig/models/pick.py::swap_inches",
+      "kind": "calls",
+      "src": "Optimization/operation/stocking.py::Shelf.pick"
+    },
+    {
+      "dst": "Optimization/operation/stocking.py::_gap",
+      "kind": "calls",
+      "src": "Optimization/operation/stocking.py::Shelf.put"
+    },
+    {
+      "dst": "Optimization/operation/stocking.py::_mean",
+      "kind": "calls",
+      "src": "Optimization/operation/stocking.py::Shelf.put"
+    },
+    {
+      "dst": "Optimization/simconfig/models/pick.py::fair_share",
+      "kind": "calls",
+      "src": "Optimization/operation/stocking.py::_farthest"
+    },
+    {
+      "dst": "Optimization/operation/stocking.py::_mean",
+      "kind": "calls",
+      "src": "Optimization/operation/stocking.py::_gap"
+    },
+    {
+      "dst": "Optimization/operation/stocking.py::Choice",
+      "kind": "calls",
+      "src": "Optimization/operation/stocking.py::choose"
+    },
+    {
+      "dst": "Optimization/operation/stocking.py::Shelf",
+      "kind": "calls",
+      "src": "Optimization/operation/stocking.py::choose"
     },
     {
       "dst": "Warehouse/picking/Workload_Builder.py",
@@ -39876,14 +40086,6 @@
     },
     {
       "file": "Optimization/operation/results.py",
-      "id": "Optimization/operation/results.py::DEPARTMENTS",
-      "kind": "const",
-      "module": "Optimization/operation/results.py",
-      "name": "DEPARTMENTS",
-      "public": true
-    },
-    {
-      "file": "Optimization/operation/results.py",
       "id": "Optimization/operation/results.py::FORMAT",
       "kind": "const",
       "module": "Optimization/operation/results.py",
@@ -40252,6 +40454,94 @@
     },
     {
       "file": "Optimization/operation/small.py",
+      "id": "Optimization/operation/small.py::DEPARTMENTS",
+      "kind": "const",
+      "module": "Optimization/operation/small.py",
+      "name": "DEPARTMENTS",
+      "public": true
+    },
+    {
+      "file": "Optimization/operation/small.py",
+      "id": "Optimization/operation/small.py::_Plan",
+      "kind": "class",
+      "module": "Optimization/operation/small.py",
+      "name": "_Plan",
+      "public": false
+    },
+    {
+      "file": "Optimization/operation/small.py",
+      "id": "Optimization/operation/small.py::_Plan.__init__",
+      "kind": "function",
+      "module": "Optimization/operation/small.py",
+      "name": "__init__",
+      "public": false
+    },
+    {
+      "file": "Optimization/operation/small.py",
+      "id": "Optimization/operation/small.py::_Plan.level",
+      "kind": "function",
+      "module": "Optimization/operation/small.py",
+      "name": "level",
+      "public": true
+    },
+    {
+      "file": "Optimization/operation/small.py",
+      "id": "Optimization/operation/small.py::_Plan.lot",
+      "kind": "function",
+      "module": "Optimization/operation/small.py",
+      "name": "lot",
+      "public": true
+    },
+    {
+      "file": "Optimization/operation/small.py",
+      "id": "Optimization/operation/small.py::_Plan.lots",
+      "kind": "function",
+      "module": "Optimization/operation/small.py",
+      "name": "lots",
+      "public": true
+    },
+    {
+      "file": "Optimization/operation/small.py",
+      "id": "Optimization/operation/small.py::_Plan.racks",
+      "kind": "function",
+      "module": "Optimization/operation/small.py",
+      "name": "racks",
+      "public": true
+    },
+    {
+      "file": "Optimization/operation/small.py",
+      "id": "Optimization/operation/small.py::_Plan.rate",
+      "kind": "function",
+      "module": "Optimization/operation/small.py",
+      "name": "rate",
+      "public": true
+    },
+    {
+      "file": "Optimization/operation/small.py",
+      "id": "Optimization/operation/small.py::_Plan.stocking",
+      "kind": "function",
+      "module": "Optimization/operation/small.py",
+      "name": "stocking",
+      "public": true
+    },
+    {
+      "file": "Optimization/operation/small.py",
+      "id": "Optimization/operation/small.py::_Plan.stocking.store",
+      "kind": "function",
+      "module": "Optimization/operation/small.py",
+      "name": "store",
+      "public": true
+    },
+    {
+      "file": "Optimization/operation/small.py",
+      "id": "Optimization/operation/small.py::_Plan.stored",
+      "kind": "function",
+      "module": "Optimization/operation/small.py",
+      "name": "stored",
+      "public": true
+    },
+    {
+      "file": "Optimization/operation/small.py",
       "id": "Optimization/operation/small.py::_cell",
       "kind": "function",
       "module": "Optimization/operation/small.py",
@@ -40428,6 +40718,14 @@
     },
     {
       "file": "Optimization/operation/stock.py",
+      "id": "Optimization/operation/stock.py::SiteStock._keepers",
+      "kind": "function",
+      "module": "Optimization/operation/stock.py",
+      "name": "_keepers",
+      "public": false
+    },
+    {
+      "file": "Optimization/operation/stock.py",
       "id": "Optimization/operation/stock.py::SiteStock._split",
       "kind": "function",
       "module": "Optimization/operation/stock.py",
@@ -40560,6 +40858,126 @@
       "kind": "function",
       "module": "Optimization/operation/stock.py",
       "name": "top_off",
+      "public": true
+    },
+    {
+      "file": "Optimization/operation/stocking.py",
+      "id": "Optimization/operation/stocking.py",
+      "kind": "module",
+      "module": "Optimization/operation/stocking.py",
+      "name": "Optimization.operation.stocking",
+      "public": true
+    },
+    {
+      "file": "Optimization/operation/stocking.py",
+      "id": "Optimization/operation/stocking.py::Choice",
+      "kind": "class",
+      "module": "Optimization/operation/stocking.py",
+      "name": "Choice",
+      "public": true
+    },
+    {
+      "file": "Optimization/operation/stocking.py",
+      "id": "Optimization/operation/stocking.py::Lot",
+      "kind": "class",
+      "module": "Optimization/operation/stocking.py",
+      "name": "Lot",
+      "public": true
+    },
+    {
+      "file": "Optimization/operation/stocking.py",
+      "id": "Optimization/operation/stocking.py::Rack",
+      "kind": "class",
+      "module": "Optimization/operation/stocking.py",
+      "name": "Rack",
+      "public": true
+    },
+    {
+      "file": "Optimization/operation/stocking.py",
+      "id": "Optimization/operation/stocking.py::Shelf",
+      "kind": "class",
+      "module": "Optimization/operation/stocking.py",
+      "name": "Shelf",
+      "public": true
+    },
+    {
+      "file": "Optimization/operation/stocking.py",
+      "id": "Optimization/operation/stocking.py::Shelf.__init__",
+      "kind": "function",
+      "module": "Optimization/operation/stocking.py",
+      "name": "__init__",
+      "public": false
+    },
+    {
+      "file": "Optimization/operation/stocking.py",
+      "id": "Optimization/operation/stocking.py::Shelf._stops_of",
+      "kind": "function",
+      "module": "Optimization/operation/stocking.py",
+      "name": "_stops_of",
+      "public": false
+    },
+    {
+      "file": "Optimization/operation/stocking.py",
+      "id": "Optimization/operation/stocking.py::Shelf._visits",
+      "kind": "function",
+      "module": "Optimization/operation/stocking.py",
+      "name": "_visits",
+      "public": false
+    },
+    {
+      "file": "Optimization/operation/stocking.py",
+      "id": "Optimization/operation/stocking.py::Shelf.pick",
+      "kind": "function",
+      "module": "Optimization/operation/stocking.py",
+      "name": "pick",
+      "public": true
+    },
+    {
+      "file": "Optimization/operation/stocking.py",
+      "id": "Optimization/operation/stocking.py::Shelf.put",
+      "kind": "function",
+      "module": "Optimization/operation/stocking.py",
+      "name": "put",
+      "public": true
+    },
+    {
+      "file": "Optimization/operation/stocking.py",
+      "id": "Optimization/operation/stocking.py::_farthest",
+      "kind": "function",
+      "module": "Optimization/operation/stocking.py",
+      "name": "_farthest",
+      "public": false
+    },
+    {
+      "file": "Optimization/operation/stocking.py",
+      "id": "Optimization/operation/stocking.py::_gap",
+      "kind": "function",
+      "module": "Optimization/operation/stocking.py",
+      "name": "_gap",
+      "public": false
+    },
+    {
+      "file": "Optimization/operation/stocking.py",
+      "id": "Optimization/operation/stocking.py::_mean",
+      "kind": "function",
+      "module": "Optimization/operation/stocking.py",
+      "name": "_mean",
+      "public": false
+    },
+    {
+      "file": "Optimization/operation/stocking.py",
+      "id": "Optimization/operation/stocking.py::_together",
+      "kind": "function",
+      "module": "Optimization/operation/stocking.py",
+      "name": "_together",
+      "public": false
+    },
+    {
+      "file": "Optimization/operation/stocking.py",
+      "id": "Optimization/operation/stocking.py::choose",
+      "kind": "function",
+      "module": "Optimization/operation/stocking.py",
+      "name": "choose",
       "public": true
     },
     {
@@ -47728,6 +48146,14 @@
       "kind": "function",
       "module": "Optimization/simconfig/models/pick.py",
       "name": "placement",
+      "public": true
+    },
+    {
+      "file": "Optimization/simconfig/models/pick.py",
+      "id": "Optimization/simconfig/models/pick.py::swap_inches",
+      "kind": "function",
+      "module": "Optimization/simconfig/models/pick.py",
+      "name": "swap_inches",
       "public": true
     },
     {

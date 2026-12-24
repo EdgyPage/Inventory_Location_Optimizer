@@ -214,6 +214,14 @@ def alone_chance(other_lines: float) -> float:
     return math.exp(-other_lines)
 
 
+def swap_inches(values: Values, aisle_length: float) -> float:
+    """Inches walked to change a cart, from an aisle of `aisle_length` inches to the point `swap_group` aisles
+    share and back: nobody turns back in a one-way aisle."""
+    spacing, lane = values['spacing_ft'], values.lane / 12.0
+    point = values['swap_group'] * spacing / 2.0
+    return 12.0 * (2 * lane + point + spacing ** 2 / point if lane else aisle_length / 12.0 + point)
+
+
 def pack_picking(values: Values, *, x: float, y: float, units: float, line: float,
                  weight: float, volume: float, alone: float, reach: float = 0.0,
                  climb: float | None = None) -> PackPicking:

@@ -68,7 +68,7 @@ class Channel:
         self.values = prices.values
         self.put_away = PutAway(lambda units: choose(units, self), shelves.held, self.values, putters)
         self.stock = Stock(orders, levels, shelves)
-        self.picking = Picking(plan, self.values, float(shelves.aisles[0].aisle_width), pickers)
+        self.picking = Picking(plan, self.values, float(shelves.aisles[0].aisle_width) if shelves.aisles else 0.0, pickers)
 
     def units(self) -> dict:
         """`{sku: units}` past packing: with no bin yet, on their way to one, or in one."""
@@ -181,7 +181,7 @@ class Site:
             shelved, out.loads_put[c.name], out.finish_s[f'{c.name} put-away'] = c.put_away.work(until, hours)
             c.stock.receive(hand_over('shelved', shelved, c.values, hours))
             out.loads_left[c.name] = len(c.put_away.queue)
-            out.free_share[c.name] = c.shelves.n_free / c.shelves.n_bins
+            out.free_share[c.name] = c.shelves.n_free / c.shelves.n_bins if c.shelves.n_bins else 0.0
             out.no_bin[c.name] = sum(len(load.units) for load in c.put_away.no_bin)
 
         self.receiving.send(self.stock.reorder(), self.day)

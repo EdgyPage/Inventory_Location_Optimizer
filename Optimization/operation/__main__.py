@@ -64,7 +64,7 @@ def _args(argv):
         p.add_argument('folder')
         if name == 'trace':
             p.add_argument('channel', help="store, fulfillment, site, or 'all' for the total")
-            p.add_argument('what', help=f"one of {', '.join((*results.DEPARTMENTS, *results.COUNTS))}, or 'total'".replace('%', '%%'))
+            p.add_argument('what', help=f"one of {', '.join((*results.DEPARTMENTS, *results.COUNTS, 'items stocked'))}, or 'total'".replace('%', '%%'))
             p.add_argument('--seed', type=int, help='the first described, if left out')
             for choice in ('bins', 'trailer', 'picks'):
                 p.add_argument('--' + choice, help='the first described, if left out')

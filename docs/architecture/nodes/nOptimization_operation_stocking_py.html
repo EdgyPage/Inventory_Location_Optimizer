@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Optimization.operation.stocking · ILO code map</title>
+<link rel="stylesheet" href="../assets/arch.css">
+</head><body>
+<header class="topbar">
+  <a class="title" href="../index.html">ILO code map</a>
+  <nav><a href="../explorer.html">Explorer</a> · <a href="../layers.html">Layers</a> · <a href="../catalog.html">Files</a> · <a href="../inefficiency.html">Inefficiency</a></nav>
+</header>
+<main>
+<article class="node" id="nOptimization_operation_stocking_py" data-id="Optimization/operation/stocking.py">
+<nav class="crumbs"><a href="../layers.html">optimization</a> <span class="sep">›</span> <span class="here"><code>Optimization/operation/stocking.py</code></span></nav>
+<h1><span class="kind kind-module">module</span> <code>Optimization.operation.stocking</code></h1>
+<p class="meta">layer <span class="chip">optimization</span> · file <a href="../files/nOptimization_operation_stocking_py.html"><code>Optimization/operation/stocking.py</code></a></p>
+
+<pre class="sig"><code>Optimization.operation.stocking</code></pre>
+<section class="doc">stocking.py -- which of the items both channels sell fulfillment keeps on its shelves.
+
+SOLD IN BOTH IS NOT STOCKED IN BOTH.  An item fulfillment does not stock has its fulfillment orders picked from
+the store&#x27;s shelves, which then hold as much as the two would have between them: leaving an item to the store
+must not cost availability.
+
+THE RULE.  An item belongs in fulfillment where one filled bin saves more picking than it costs to fill:
+
+    saved by a filled bin  =  units in it x (seconds to pick one in the store - in fulfillment)
+                              - (seconds to fill the bin - to put the same units away in the store)
+
+A pick has its walk, its part of opening the aisle, and its part of changing carts; a put its part of the cart&#x27;s
+trip; and either the handoffs that are priced.  Where fulfillment may hold fewer bins than all of these need (`space`), they go to the items that save
+the most for each bin a day.
+
+IT FEEDS ON ITSELF.  Every item that leaves makes the walks in fulfillment dearer for the rest and those in the
+store cheaper.  So it starts with every item, drops the worse half of those that do not pay, and works it out
+again until all that are left do.  What was dropped does not come back.
+
+THE TIMES ARE ESTIMATED BEFOREHAND, from the task equations and the building, never from a run.  ASSUMED: goods
+lie evenly along the aisles and up the shelves; picks fall on aisles at random; goods come in lots of what was
+sold between two purchases; a cart holds goods of every bin size as they come, and nothing is dug for; a
+fulfillment order picked in the store is a visit of its own.
+Checked against three runs of the small site, not fitted to them.  In fulfillment, hours of picking with cart changes
+came 4 to 7% high and of putting 3 to 10% high.  In the store both came 8 to 20% low where it picks little, mostly
+because it also picks what runs out in fulfillment, and 3 to 16% high where it picks much.</section>
+<section class="rel"><h2>Imports <span class="count">(2)</span></h2><ul><li><a href="nOptimization_simconfig_models_pick_py.html"><code>Optimization.simconfig.models.pick</code></a> <span class="dim">Optimization/simconfig/models/pick.py</span></li><li><a href="nOptimization_simconfig_tasks_py.html"><code>Optimization.simconfig.tasks</code></a> <span class="dim">Optimization/simconfig/tasks.py</span></li></ul></section><section class="rel"><h2>Imported by <span class="count">(1)</span></h2><ul><li><a href="nOptimization_operation_small_py.html"><code>Optimization.operation.small</code></a> <span class="dim">Optimization/operation/small.py</span></li></ul></section><section class="rel"><h2>Defines <span class="count">(14)</span></h2><ul><li><a href="nOptimization_operation_stocking_py__Choice.html"><code>Choice</code></a> <span class="dim">Optimization/operation/stocking.py</span></li><li><a href="nOptimization_operation_stocking_py__Lot.html"><code>Lot</code></a> <span class="dim">Optimization/operation/stocking.py</span></li><li><a href="nOptimization_operation_stocking_py__Rack.html"><code>Rack</code></a> <span class="dim">Optimization/operation/stocking.py</span></li><li><a href="nOptimization_operation_stocking_py__Shelf.html"><code>Shelf</code></a> <span class="dim">Optimization/operation/stocking.py</span></li><li><a href="nOptimization_operation_stocking_py__Shelf___init__.html"><code>__init__</code></a> <span class="dim">Optimization/operation/stocking.py</span></li><li><a href="nOptimization_operation_stocking_py___farthest.html"><code>_farthest</code></a> <span class="dim">Optimization/operation/stocking.py</span></li><li><a href="nOptimization_operation_stocking_py___gap.html"><code>_gap</code></a> <span class="dim">Optimization/operation/stocking.py</span></li><li><a href="nOptimization_operation_stocking_py___mean.html"><code>_mean</code></a> <span class="dim">Optimization/operation/stocking.py</span></li><li><a href="nOptimization_operation_stocking_py__Shelf__stops_of.html"><code>_stops_of</code></a> <span class="dim">Optimization/operation/stocking.py</span></li><li><a href="nOptimization_operation_stocking_py___together.html"><code>_together</code></a> <span class="dim">Optimization/operation/stocking.py</span></li><li><a href="nOptimization_operation_stocking_py__Shelf__visits.html"><code>_visits</code></a> <span class="dim">Optimization/operation/stocking.py</span></li><li><a href="nOptimization_operation_stocking_py__choose.html"><code>choose</code></a> <span class="dim">Optimization/operation/stocking.py</span></li><li><a href="nOptimization_operation_stocking_py__Shelf_pick.html"><code>pick</code></a> <span class="dim">Optimization/operation/stocking.py</span></li><li><a href="nOptimization_operation_stocking_py__Shelf_put.html"><code>put</code></a> <span class="dim">Optimization/operation/stocking.py</span></li></ul></section>
+<p class="actions"><a class="btn" href="../explorer.html?focus=nOptimization_operation_stocking_py">Open in explorer ▸</a><a class="btn" rel="external" href="https://github.com/EdgyPage/Inventory_Location_Optimizer/blob/main/Optimization/operation/stocking.py">Source ↗</a></p>
+</article>
+</main>
+</body></html>

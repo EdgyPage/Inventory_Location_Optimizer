@@ -10173,7 +10173,7 @@
     },
     "Optimization/operation/__init__.py": {
       "decorators": [],
-      "doc": "operation -- the whole warehouse run day by day, every second charged from `simconfig.tasks`.\n\n  day       the order of a day: carries each department's list to the next\n  handoffs  those lists, each row with the time it is ready, and what passing one costs\n  clock     workers side by side on the one clock every department shares\n  receiving, packing, putaway, stock, picking    the departments, none of which knows another\n  strategy  the three choices a strategy makes, and every named way of making each\n  shelves   the bins, what is in them, and which are free\n  orders    what customers order, day by day\n  small     a small warehouse to run it on\n  experiment  one complete description of an experiment, which always gives the same runs\n  results   the saved runs, each with its inputs, equations and code version: all a report may read\n  __main__  the commands: write, check, run, report, trace, verify\n\nThis is the first working path of `.scratch/whole-operation/`.  It uses the engine's own catalogue,\norder sampler, packing rules, trailers and bins, and none of its clocks, crews or cost functions.",
+      "doc": "operation -- the whole warehouse run day by day, every second charged from `simconfig.tasks`.\n\n  day       the order of a day: carries each department's list to the next\n  handoffs  those lists, each row with the time it is ready, and what passing one costs\n  clock     workers side by side on the one clock every department shares\n  receiving, packing, putaway, stock, picking    the departments, none of which knows another\n  strategy  the three choices a strategy makes, and every named way of making each\n  shelves   the bins, what is in them, and which are free\n  orders    what customers order, day by day\n  stocking  which items fulfillment keeps on its shelves\n  small     a small warehouse to run it on\n  experiment  one complete description of an experiment, which always gives the same runs\n  results   the saved runs, each with its inputs, equations and code version: all a report may read\n  __main__  the commands: write, check, run, report, trace, verify\n\nThis is the first working path of `.scratch/whole-operation/`.  It uses the engine's own catalogue,\norder sampler, packing rules, trailers and bins, and none of its clocks, crews or cost functions.",
       "kind": "module",
       "signature": null
     },
@@ -10444,7 +10444,7 @@
       "doc": null,
       "kind": "const",
       "signature": null,
-      "value_preview": "{'warm', 'lines_cv', 'safety_days', 'shelf_days', 'part_pallet'}"
+      "value_preview": "{'warm', 'lines_cv', 'safety_days', 'shelf_days', 'part_pallet', 'ful_space'}"
     },
     "Optimization/operation/experiment.py::NOT_ZERO": {
       "decorators": [],
@@ -10458,7 +10458,7 @@
       "doc": null,
       "kind": "const",
       "signature": null,
-      "value_preview": "{'store_keeps'}"
+      "value_preview": "{'store_keeps', 'stocks', 'ful_space'}"
     },
     "Optimization/operation/experiment.py::Run": {
       "decorators": [],
@@ -10478,7 +10478,7 @@
       "doc": null,
       "kind": "const",
       "signature": null,
-      "value_preview": "{'shared': ('fits', 'none'), 'opening': ('naive', 'own'), 'store_keeps': ('level', 'point')}"
+      "value_preview": "{'shared': ('fits', 'none'), 'stocks': ('worth', 'all'), 'opening': ('naive', 'own'), 'store_keeps': ('level', 'point')}"
     },
     "Optimization/operation/experiment.py::_hash": {
       "decorators": [],
@@ -10972,13 +10972,6 @@
       "signature": null,
       "value_preview": "{'missed %': (('missed', 'units short on the day ordered'), ('ordered', 'units ordered')), '% from opening': (('picked_from_opening', \"units picked from the opening stock's bins\"), ('picked', 'unit..."
     },
-    "Optimization/operation/results.py::DEPARTMENTS": {
-      "decorators": [],
-      "doc": null,
-      "kind": "const",
-      "signature": null,
-      "value_preview": "('packing', 'put-away', 'picking', 'cart swaps', 'moves', 'handoffs')"
-    },
     "Optimization/operation/results.py::FORMAT": {
       "decorators": [],
       "doc": null,
@@ -11303,6 +11296,82 @@
       "signature": null,
       "value_preview": "{**{name: i.value for name, i in USUAL.items()}, 'seed': 1}"
     },
+    "Optimization/operation/small.py::DEPARTMENTS": {
+      "decorators": [],
+      "doc": null,
+      "kind": "const",
+      "signature": null,
+      "value_preview": "('packing', 'put-away', 'picking', 'cart swaps', 'moves', 'handoffs')"
+    },
+    "Optimization/operation/small.py::_Plan": {
+      "decorators": [],
+      "doc": "How much of each item each channel keeps, given what fulfillment stocks.",
+      "kind": "class",
+      "signature": ""
+    },
+    "Optimization/operation/small.py::_Plan.__init__": {
+      "decorators": [],
+      "doc": null,
+      "is_async": false,
+      "kind": "function",
+      "signature": "(self, items: dict, known: dict, s: dict)"
+    },
+    "Optimization/operation/small.py::_Plan.level": {
+      "decorators": [],
+      "doc": "`(reorder point, level)`.  Where fulfillment does not stock the item the store holds what the two\nwould have held between them.  Planning for the two channels' orders as one would hold about a quarter\nless, and miss more.",
+      "is_async": false,
+      "kind": "function",
+      "signature": "(self, name: str, sku, stocked) -> tuple"
+    },
+    "Optimization/operation/small.py::_Plan.lot": {
+      "decorators": [],
+      "doc": "What `name` keeps of an item, picked as the orders of `orders_of` (its own if left out) are.  It comes\nin lots of what is sold from its level down to its reorder point, and half a visit past it.",
+      "is_async": false,
+      "kind": "function",
+      "signature": "(self, name: str, sku, stocked, orders_of: str | None=None) -> Lot"
+    },
+    "Optimization/operation/small.py::_Plan.lots": {
+      "decorators": [],
+      "doc": null,
+      "is_async": false,
+      "kind": "function",
+      "signature": "(self, name: str, stocked) -> dict"
+    },
+    "Optimization/operation/small.py::_Plan.racks": {
+      "decorators": [],
+      "doc": "The aisles these lots would have, as many bins of each kind as their packs divide into.",
+      "is_async": false,
+      "kind": "function",
+      "signature": "(self, lots) -> dict"
+    },
+    "Optimization/operation/small.py::_Plan.rate": {
+      "decorators": [],
+      "doc": null,
+      "is_async": false,
+      "kind": "function",
+      "signature": "(self, name: str, sku) -> float"
+    },
+    "Optimization/operation/small.py::_Plan.stocking": {
+      "decorators": [],
+      "doc": null,
+      "is_async": false,
+      "kind": "function",
+      "signature": "(self, times: dict) -> Choice"
+    },
+    "Optimization/operation/small.py::_Plan.stocking.store": {
+      "decorators": [],
+      "doc": "What it keeps, and fulfillment's orders for each item as they would be picked there.",
+      "is_async": false,
+      "kind": "function",
+      "signature": "(stocked)"
+    },
+    "Optimization/operation/small.py::_Plan.stored": {
+      "decorators": [],
+      "doc": "The packs of an item at its level.",
+      "is_async": false,
+      "kind": "function",
+      "signature": "(self, name: str, sku, stocked) -> list"
+    },
     "Optimization/operation/small.py::_cell": {
       "decorators": [],
       "doc": null,
@@ -11347,10 +11416,10 @@
     },
     "Optimization/operation/small.py::build_aisles": {
       "decorators": [],
-      "doc": "Aisles for these packs, a whole number for every bin size, `headroom` times what they fill.",
+      "doc": "Aisles for `need`, `{kind of bin: packs}`: a whole number for every kind, `headroom` times what they fill.",
       "is_async": false,
       "kind": "function",
-      "signature": "(packs: list, headroom: float, bays: int, levels: int, ful_height: int) -> list"
+      "signature": "(need: Mapping, headroom: float, bays: int, levels: int, ful_height: int) -> list"
     },
     "Optimization/operation/small.py::build_aisles.aisle": {
       "decorators": [],
@@ -11417,7 +11486,7 @@
     },
     "Optimization/operation/stock.py": {
       "decorators": [],
-      "doc": "stock.py -- goods on the shelves, what is owed, what to buy, and who gets what both channels sell.\n\n`Stock` is one channel's: it takes `Shelved` packs and a day's order lines and returns the `Take`s for\nits pickers.  DEBTS ARE FILLED BEFORE NEW ORDERS, and a unit is missed once, on the day it is first\nordered.  It has no labour of its own.\n\n`SiteStock` sees every channel's, and settles four things for an item that both sell.\n\n    who gets it    `top_off`: fulfillment is filled to its level first and the store takes the rest, even\n                   past its own level, since its shelves double as storage.  Settled when a packer begins\n                   the pallet.\n    whose shelf    WHAT FULFILLMENT'S SHELF CANNOT FILL, THE STORE'S DOES, THE SAME DAY, orders and debts\n                   alike.  The store's own orders and debts come first.  The store's pickers do it, at\n                   the store's times, in the same visit as the store's own pick.\n    when to buy    GOODS ARE BOUGHT FOR THE SITE when the store falls to its reorder point, or both\n                   together to the sum of theirs.  So fulfillment running low buys nothing while the\n                   store has enough above its own point to cover it.  What is bought fills the store to\n                   its level, and fulfillment to its own less what the store has to spare.  It does not\n                   work the other way: the store cannot sell from fulfillment's shelves, so what\n                   fulfillment has above its level (a debt its new goods were for, and the store's\n                   shelf paid first) is not counted for the store.  Goods coming count as they would be\n                   shared out tonight.\n\n    what moves     When fulfillment falls to its reorder point, counting what is coming to it, goods go from\n                   the store's shelves to fulfillment's, up to fulfillment's level.  A UNIT IS ALWAYS IN\n                   ONE PLACE: only what is left once the day's orders have their goods can move, and what\n                   moves is fulfillment's from the moment it leaves the store's shelf.  `store_keeps` is\n                   what stays on the store's shelf at least, ready to pick: its `level` or its reorder\n                   `point`.  AT `point` A MOVE DOWN TO IT MAKES THE SITE BUY THAT NIGHT, since that is when\n                   the store is restocked; with few units between point and level nearly every move does.\n                   AT `level` NOTHING IS EVER SPARE in the ordinary run of things: a lot fills\n                   fulfillment first, so the store never stands above its level.\n\nAn item only one channel sells is bought at that channel's own reorder point.",
+      "doc": "stock.py -- goods on the shelves, what is owed, what to buy, and who gets what both channels sell.\n\n`Stock` is one channel's: it takes `Shelved` packs and a day's order lines and returns the `Take`s for\nits pickers.  DEBTS ARE FILLED BEFORE NEW ORDERS, and a unit is missed once, on the day it is first\nordered.  It has no labour of its own.\n\n`SiteStock` sees every channel's, and settles four things for an item that both sell.\n\n    who gets it    `top_off`: fulfillment is filled to its level first and the store takes the rest, even\n                   past its own level, since its shelves double as storage.  Settled when a packer begins\n                   the pallet.\n    whose shelf    WHAT FULFILLMENT'S SHELF CANNOT FILL, THE STORE'S DOES, THE SAME DAY, orders and debts\n                   alike.  The store's own orders and debts come first.  The store's pickers do it, at\n                   the store's times, in the same visit as the store's own pick.\n    when to buy    GOODS ARE BOUGHT FOR THE SITE when the store falls to its reorder point, or both\n                   together to the sum of theirs.  So fulfillment running low buys nothing while the\n                   store has enough above its own point to cover it.  What is bought fills the store to\n                   its level, and fulfillment to its own less what the store has to spare.  It does not\n                   work the other way: the store cannot sell from fulfillment's shelves, so what\n                   fulfillment has above its level (a debt its new goods were for, and the store's\n                   shelf paid first) is not counted for the store.  Goods coming count as they would be\n                   shared out tonight.\n\n    what moves     When fulfillment falls to its reorder point, counting what is coming to it, goods go from\n                   the store's shelves to fulfillment's, up to fulfillment's level.  A UNIT IS ALWAYS IN\n                   ONE PLACE: only what is left once the day's orders have their goods can move, and what\n                   moves is fulfillment's from the moment it leaves the store's shelf.  `store_keeps` is\n                   what stays on the store's shelf at least, ready to pick: its `level` or its reorder\n                   `point`.  AT `point` A MOVE DOWN TO IT MAKES THE SITE BUY THAT NIGHT, since that is when\n                   the store is restocked; with few units between point and level nearly every move does.\n                   AT `level` NOTHING IS EVER SPARE in the ordinary run of things: a lot fills\n                   fulfillment first, so the store never stands above its level.\n\nFULFILLMENT NEED NOT STOCK WHAT IT SELLS (`stocking`).  A shared item with no level there is never given to it and\nnever moved to it; the store's shelves fill all of its orders, and what fulfillment owes counts as wanted from\nthe store when it is time to buy.\n\nAn item only one channel sells is bought at that channel's own reorder point.",
       "kind": "module",
       "signature": null
     },
@@ -11453,6 +11522,13 @@
       "is_async": false,
       "kind": "function",
       "signature": "(self, demand: Mapping) -> dict"
+    },
+    "Optimization/operation/stock.py::SiteStock._keepers": {
+      "decorators": [],
+      "doc": "Its sellers that stock it, the one filled first in front.",
+      "is_async": false,
+      "kind": "function",
+      "signature": "(self, sku) -> list"
     },
     "Optimization/operation/stock.py::SiteStock._split": {
       "decorators": [],
@@ -11571,6 +11647,108 @@
       "is_async": false,
       "kind": "function",
       "signature": "(units: int, gaps: Sequence[int]) -> list"
+    },
+    "Optimization/operation/stocking.py": {
+      "decorators": [],
+      "doc": "stocking.py -- which of the items both channels sell fulfillment keeps on its shelves.\n\nSOLD IN BOTH IS NOT STOCKED IN BOTH.  An item fulfillment does not stock has its fulfillment orders picked from\nthe store's shelves, which then hold as much as the two would have between them: leaving an item to the store\nmust not cost availability.\n\nTHE RULE.  An item belongs in fulfillment where one filled bin saves more picking than it costs to fill:\n\n    saved by a filled bin  =  units in it x (seconds to pick one in the store - in fulfillment)\n                              - (seconds to fill the bin - to put the same units away in the store)\n\nA pick has its walk, its part of opening the aisle, and its part of changing carts; a put its part of the cart's\ntrip; and either the handoffs that are priced.  Where fulfillment may hold fewer bins than all of these need (`space`), they go to the items that save\nthe most for each bin a day.\n\nIT FEEDS ON ITSELF.  Every item that leaves makes the walks in fulfillment dearer for the rest and those in the\nstore cheaper.  So it starts with every item, drops the worse half of those that do not pay, and works it out\nagain until all that are left do.  What was dropped does not come back.\n\nTHE TIMES ARE ESTIMATED BEFOREHAND, from the task equations and the building, never from a run.  ASSUMED: goods\nlie evenly along the aisles and up the shelves; picks fall on aisles at random; goods come in lots of what was\nsold between two purchases; a cart holds goods of every bin size as they come, and nothing is dug for; a\nfulfillment order picked in the store is a visit of its own.\nChecked against three runs of the small site, not fitted to them.  In fulfillment, hours of picking with cart changes\ncame 4 to 7% high and of putting 3 to 10% high.  In the store both came 8 to 20% low where it picks little, mostly\nbecause it also picks what runs out in fulfillment, and 3 to 16% high where it picks much.",
+      "kind": "module",
+      "signature": null
+    },
+    "Optimization/operation/stocking.py::Choice": {
+      "decorators": [],
+      "doc": null,
+      "kind": "class",
+      "signature": "(NamedTuple)"
+    },
+    "Optimization/operation/stocking.py::Lot": {
+      "decorators": [],
+      "doc": "What an item keeps in one channel, and how it is taken from there.",
+      "kind": "class",
+      "signature": "(NamedTuple)"
+    },
+    "Optimization/operation/stocking.py::Rack": {
+      "decorators": [],
+      "doc": "The aisles of one kind of bin.",
+      "kind": "class",
+      "signature": "(NamedTuple)"
+    },
+    "Optimization/operation/stocking.py::Shelf": {
+      "decorators": [],
+      "doc": "The seconds a unit costs through one channel's shelves, for the lots kept there.",
+      "kind": "class",
+      "signature": ""
+    },
+    "Optimization/operation/stocking.py::Shelf.__init__": {
+      "decorators": [],
+      "doc": null,
+      "is_async": false,
+      "kind": "function",
+      "signature": "(self, values: Values, lots: Sequence[Lot], racks: Mapping)"
+    },
+    "Optimization/operation/stocking.py::Shelf._stops_of": {
+      "decorators": [],
+      "doc": "`{kind: a day's stops in each aisle}` that `lot` is picked with.",
+      "is_async": false,
+      "kind": "function",
+      "signature": "(self, lot: Lot) -> dict"
+    },
+    "Optimization/operation/stocking.py::Shelf._visits": {
+      "decorators": [
+        "staticmethod"
+      ],
+      "doc": null,
+      "is_async": false,
+      "kind": "function",
+      "signature": "(units: float, line: float) -> float"
+    },
+    "Optimization/operation/stocking.py::Shelf.pick": {
+      "decorators": [],
+      "doc": "Seconds to pick one unit of `lot`.  `besides`: it is not one of the lots here yet, and shares the\naisles with them and with its own other picks.",
+      "is_async": false,
+      "kind": "function",
+      "signature": "(self, lot: Lot, besides: bool=False) -> float"
+    },
+    "Optimization/operation/stocking.py::Shelf.put": {
+      "decorators": [],
+      "doc": "Seconds to put one unit of `lot` away.",
+      "is_async": false,
+      "kind": "function",
+      "signature": "(self, lot: Lot) -> float"
+    },
+    "Optimization/operation/stocking.py::_farthest": {
+      "decorators": [],
+      "doc": "The walk to the farthest of so many stops on average, at random places, as a part of the aisle for each.",
+      "is_async": false,
+      "kind": "function",
+      "signature": "(stops: float) -> float"
+    },
+    "Optimization/operation/stocking.py::_gap": {
+      "decorators": [],
+      "doc": "Between two bins taken at random.",
+      "is_async": false,
+      "kind": "function",
+      "signature": "(heights: Sequence[float]) -> float"
+    },
+    "Optimization/operation/stocking.py::_mean": {
+      "decorators": [],
+      "doc": null,
+      "is_async": false,
+      "kind": "function",
+      "signature": "(xs) -> float"
+    },
+    "Optimization/operation/stocking.py::_together": {
+      "decorators": [],
+      "doc": "Of `packs` on a cart, each for one aisle with chance `part`: how many are, on carts where any is.",
+      "is_async": false,
+      "kind": "function",
+      "signature": "(packs: float, part: float) -> float"
+    },
+    "Optimization/operation/stocking.py::choose": {
+      "decorators": [],
+      "doc": "The items of `ful`, `{sku: Lot}` in fulfillment, that it stocks.\n\n`store(stocked)` is `({sku: Lot} the store keeps, {sku: Lot} of fulfillment's orders if picked there)` when\nfulfillment stocks just those; `racks(lots)` is the building for lots; `space` is how many of the bins that\nstocking everything would need fulfillment may have.",
+      "is_async": false,
+      "kind": "function",
+      "signature": "(ful: Mapping[object, Lot], store: Callable, values: Mapping[str, Values], racks: Callable, space: float=1.0) -> Choice"
     },
     "Optimization/operation/strategy.py": {
       "decorators": [],
@@ -17835,6 +18013,13 @@
       "is_async": false,
       "kind": "function",
       "signature": "(bin_map: dict, geometry, drain: str='recorded')"
+    },
+    "Optimization/simconfig/models/pick.py::swap_inches": {
+      "decorators": [],
+      "doc": "Inches walked to change a cart, from an aisle of `aisle_length` inches to the point `swap_group` aisles\nshare and back: nobody turns back in a one-way aisle.",
+      "is_async": false,
+      "kind": "function",
+      "signature": "(values: Values, aisle_length: float) -> float"
     },
     "Optimization/simconfig/models/pick.py::tasks_independent": {
       "decorators": [],

@@ -20,6 +20,7 @@ receiving --landed--> packing --ready--> put-away --shelved--> stock --picked-->
 | `packing.py` | lots given a channel and made into packs, packs into pallets and full carts |
 | `putaway.py` | bins chosen for each load, and the putters' day |
 | `stock.py` | what is on the shelves and owed; for the site, what to buy, who gets it, and whose shelf fills an order |
+| `stocking.py` | which of the items both channels sell fulfillment keeps on its shelves, from estimated times |
 | `picking.py` | the pickers' aisles and cart |
 | `shelves.py` | bins: free, held, or full; used by stock |
 | `small.py` | a small warehouse cut from a generated catalogue, built from a description's inputs |
@@ -35,7 +36,9 @@ defaults are the naive operation: the first trailer to arrive, the naive put, an
 
 **An item both channels sell** has an order in each. It is bought for the site, gets its channel when it is packed
 (fulfillment first), and what fulfillment's shelf cannot fill is picked from the store's the same day, after the store's
-own orders. When fulfillment falls to its reorder point, what the store can spare also moves there, a full cart at a time.
+own orders. When fulfillment falls to its reorder point, what the store can spare also moves there, a full cart at a time. **Fulfillment stocks only what is worth it there**
+(`stocking.py`; settings `stocks` and `ful_space`). It is never given the rest: the store holds the stock of both and fills
+all of the orders.
 
 **An experiment is a file.** `python -m Optimization.operation write` puts every input in it, with its unit and
 where it came from; the same file, goods and code always give the same runs. `--set name=value` changes an input as the file is

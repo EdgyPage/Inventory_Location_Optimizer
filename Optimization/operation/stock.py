@@ -31,6 +31,10 @@ ordered.  It has no labour of its own.
                    AT `level` NOTHING IS EVER SPARE in the ordinary run of things: a lot fills
                    fulfillment first, so the store never stands above its level.
 
+FULFILLMENT NEED NOT STOCK WHAT IT SELLS (`stocking`).  A shared item with no level there is never given to it and
+never moved to it; the store's shelves fill all of its orders, and what fulfillment owes counts as wanted from
+the store when it is time to buy.
+
 An item only one channel sells is bought at that channel's own reorder point.
 """
 from __future__ import annotations
@@ -142,16 +146,21 @@ class SiteStock:
             names = self.sellers[sku]
             if names[0] != FIRST or len(names) != 2:
                 raise ValueError(f'item {sku}: only {FIRST} and one other channel can share an item')
-            if any(sku not in self.stocks[n].levels for n in names):
-                raise ValueError(f'item {sku}: a shared item needs a level in both channels')
+            if sku not in self.stocks[names[1]].levels:
+                raise ValueError(f'item {sku}: a shared item needs a level in {names[1]}, whether or not {FIRST} stocks it')
             a, b = (self.stocks[n].orders[sku] for n in names)
             if (sorted((a.length, a.width, a.height)), a.weight) != (sorted((b.length, b.width, b.height)), b.weight):
                 raise ValueError(f'item {sku}: one item has one size and weight, whoever sells it')
 
     # ── who gets it ──────────────────────────────────────────────────────────────────────────
 
-    def _split(self, sku, units: int) -> dict:
+    def _keepers(self, sku) -> list:
+        """Its sellers that stock it, the one filled first in front."""
         names = self.sellers[sku]
+        return names if len(names) == 1 or sku in self.stocks[names[0]].levels else names[1:]
+
+    def _split(self, sku, units: int) -> dict:
+        names = self._keepers(sku)
         if len(names) == 1:
             return {names[0]: units}
         gaps = [self.stocks[n].levels[sku][1] - self.stocks[n].stands_at(sku) for n in names]
@@ -201,6 +210,8 @@ class SiteStock:
         out = []
         for sku in self.shared:
             ours, theirs = (self.stocks[n] for n in self.sellers[sku])
+            if sku not in ours.levels:
+                continue
             point, level = ours.levels[sku]
             has = ours.stands_at(sku) + self._split(sku, self.coming(sku))[FIRST]
             if has <= point:
@@ -231,9 +242,10 @@ class SiteStock:
         for stock in self.stocks.values():
             for sku in sorted(set(stock.levels) - seen):
                 seen.add(sku)
-                names = self.sellers[sku]
+                names = self._keepers(sku)
                 coming = self._split(sku, self.coming(sku))
                 at = [self.stocks[n].stands_at(sku) + coming[n] for n in names]
+                at[-1] -= sum(self.stocks[n].owed[sku] for n in self.sellers[sku] if n not in names)
                 points, levels = zip(*(self.stocks[n].levels[sku] for n in names))
                 # The last is the store for a shared item, and the only channel otherwise.
                 if at[-1] <= points[-1] or sum(at) <= sum(points):

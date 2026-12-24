@@ -36,13 +36,13 @@ from Warehouse.layout.Aisle_Dimensions import aisle_width_for
 
 FORMAT = 1
 #: Settings that are one of a few words.
-WORDS = {'shared': ('fits', 'none'), 'opening': ('naive', 'own'), 'store_keeps': ('level', 'point')}
+WORDS = {'shared': ('fits', 'none'), 'stocks': ('worth', 'all'), 'opening': ('naive', 'own'), 'store_keeps': ('level', 'point')}
 #: Settings that may be 0; every other number is above it.
-MAY_BE_ZERO = {'warm', 'lines_cv', 'safety_days', 'shelf_days', 'part_pallet'}
+MAY_BE_ZERO = {'warm', 'lines_cv', 'safety_days', 'shelf_days', 'part_pallet', 'ful_space'}
 #: Settings that cannot be less than 1: an order has a line.
 AT_LEAST_ONE = {'store_order_lines', 'ful_order_lines'}
 #: Settings that do nothing when no item is shared.
-ONLY_IF_SHARED = {'store_keeps'}
+ONLY_IF_SHARED = {'store_keeps', 'stocks', 'ful_space'}
 #: Task times that divide or hold something, so cannot be 0; and those the whole site has one of.
 NOT_ZERO = ('vx', 'vy', 'cart', 'swap_group', 'spacing_ft')
 SITE_WIDE = ('landed_s', 'landed_delay_s')
@@ -123,7 +123,7 @@ class Experiment:
 
     def _decides(self) -> dict:
         """What every run of it shares, apart from the strategy and the seed."""
-        idle = {'warm'} | (ONLY_IF_SHARED if self['shared'] == 'none' else set())
+        idle = {'warm'} | (ONLY_IF_SHARED if self['shared'] == 'none' else {'ful_space'} if self['stocks'] == 'all' else set())
         same = lambda text: to_text(parse_expr(text))     # however it was spaced or bracketed
         return {'goods': self.goods, 'settings': {n: i.value for n, i in self.settings.items() if n not in idle},
                 'times': {name: {'inputs': {n: i.value for n, i in v.inputs.items()}, 'hands': same(v.hands),

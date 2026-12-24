@@ -14,6 +14,7 @@ from typing import Callable, NamedTuple, Sequence
 
 from Optimization.operation.clock import Crew
 from Optimization.operation.handoffs import Take
+from Optimization.simconfig.models.pick import swap_inches
 from Optimization.simconfig.tasks import PICK, SWAP, WAY_OUT, Hours, Values
 from Warehouse.kernel.cost_model import cart_step
 
@@ -32,11 +33,7 @@ class Picking:
         if pickers < 1:
             raise ValueError(f'{values.name}: needs at least one picker')
         self.plan, self.values, self.pickers = plan, values, pickers
-        spacing, lane = values['spacing_ft'], values.lane / 12.0
-        point = values['swap_group'] * spacing / 2.0
-        #: Inches walked to change a cart: nobody turns back in a one-way aisle.
-        self.swap_inches = 12.0 * (2 * lane + point + spacing ** 2 / point if lane
-                                   else aisle_length / 12.0 + point)
+        self.swap_inches = swap_inches(values, aisle_length)
         self._cart_left = values['cart']
 
     def work(self, takes: Sequence[Take], hours: Hours) -> Picked:

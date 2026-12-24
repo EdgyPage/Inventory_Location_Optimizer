@@ -377,10 +377,11 @@ def test_every_line_of_the_summary_can_be_traced_to_its_number(folder):
             line = next(ln for ln in text.splitlines() if ln.startswith(f'{channel} {what} = '))
             number = float((line.split(' h/day')[0] if 'h/day' in line else line.removesuffix(' a day')).split('= ')[-1])
             assert math.isclose(number, value, rel_tol=1e-3, abs_tol=1e-3), (channel, what, line, value)
-            assert r['id'] in text and r['code']['sources'] in text and 'days 3 to 7' in text
+            assert r['id'] in text and r['code']['sources'] in text
+            assert 'days 3 to 7' in text or what == 'items stocked'
             traced += 1
-    departments = {what for c, what in small.summary(results.load(out).runs[0]) if what not in results.COUNTS}
-    assert departments == {'packing', 'put-away', 'picking', 'cart swaps', 'handoffs'} and traced >= 4 * 15
+    departments = {what for c, what in small.summary(results.load(out).runs[0]) if what not in (*results.COUNTS, 'items stocked')}
+    assert departments == {'packing', 'put-away', 'picking', 'cart swaps', 'handoffs'} and traced >= 4 * 16
 
 
 def test_the_numbers_inside_a_trace(folder):

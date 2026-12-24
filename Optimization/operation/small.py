@@ -26,12 +26,14 @@ import os
 import random
 import time
 from collections import Counter, defaultdict, deque
+from typing import Mapping
 
 from Optimization.config.channels import fulfillment_pick_config
 from Optimization.operation.day import Channel, Site
 from Optimization.operation.orders import Customers
 from Optimization.operation.receiving import Receiving
 from Optimization.operation.shelves import Shelves
+from Optimization.operation.stocking import Choice, Lot, Rack, choose
 from Optimization.operation.strategy import BINS, PICKS, TRAILERS, Strategy
 from Optimization.simconfig.configs.store import store
 from Optimization.simconfig.coverage import line_floor, pipeline_qty, stock_levels
@@ -62,6 +64,8 @@ USUAL: dict = {
               shared=('fits', '', "'fits': an item that fits a fulfillment bin is sold by both; 'none': by fulfillment alone"),
               opening=('naive', '', "who places the opening stock: 'naive', or the strategy's 'own' rule"),
               store_keeps=('level', '', "what a move leaves in the store: its 'level' or reorder 'point'"),
+              stocks=('worth', '', "what fulfillment keeps of what both sell: 'worth', only what saves time there, or 'all'"),
+              ful_space=(1.0, 'x', 'bins fulfillment may hold over what stocking all it sells would need'),
               coverage_days=(10.0, 'days', 'of usual demand an item is bought up to'),
               aisle_bays=(50, 'bays', 'length of every aisle, in pallet bays'),
               aisle_levels=(10, 'levels', 'height of a store aisle, in full-height pallets')),
@@ -82,6 +86,8 @@ USUAL: dict = {
               part_pallet=(0.5, 'pallets/day', "added to a day's goods when the dock is sized, for the last pallet"),
               ful_aisle_in=(72, 'in', 'height of a fulfillment aisle')),
 }
+#: Every department a line of the summary can be about.
+DEPARTMENTS = ('packing', 'put-away', 'picking', 'cart swaps', 'moves', 'handoffs')
 #: The usual settings as plain values, with the seed every run also needs.
 DEFAULTS = {**{name: i.value for name, i in USUAL.items()}, 'seed': 1}
 
@@ -168,9 +174,8 @@ def usual_rates(orders, history: list, unseen: float) -> dict:
 
 # ── the building ─────────────────────────────────────────────────────────────────────────────
 
-def build_aisles(packs: list, headroom: float, bays: int, levels: int, ful_height: int) -> list:
-    """Aisles for these packs, a whole number for every bin size, `headroom` times what they fill."""
-    need = Counter(binkey_of(u) for u in packs)
+def build_aisles(need: Mapping, headroom: float, bays: int, levels: int, ful_height: int) -> list:
+    """Aisles for `need`, `{kind of bin: packs}`: a whole number for every kind, `headroom` times what they fill."""
     width, height = aisle_width_for(bays), aisle_height_for(levels)
     out = []
     for (handling, category, size, kind), n in sorted(need.items()):
@@ -185,35 +190,107 @@ def build_aisles(packs: list, headroom: float, bays: int, levels: int, ful_heigh
     return out
 
 
+class _Plan:
+    """How much of each item each channel keeps, given what fulfillment stocks."""
+
+    def __init__(self, items: dict, known: dict, s: dict):
+        self.items, self.known, self.s = items, known, s
+        self.lead = s['shelf_days'] + sum(s['lead_days']) / len(s['lead_days'])
+        self.building = s['headroom'], s['aisle_bays'], s['aisle_levels'], s['ful_aisle_in']
+        self.shared = set(items['store']) & set(items['fulfillment'])
+        self._racks: dict = {}
+
+    def rate(self, name: str, sku) -> float:
+        d = self.known[name][sku]
+        return d.lines * d.units
+
+    def level(self, name: str, sku, stocked) -> tuple:
+        """`(reorder point, level)`.  Where fulfillment does not stock the item the store holds what the two
+        would have held between them.  Planning for the two channels' orders as one would hold about a quarter
+        less, and miss more."""
+        s, rate = self.s, self.rate(name, sku)
+        up_to, at = stock_levels(rate, self.lead, s['coverage_days'], s['safety_days'],
+                                 line_floor(self.items[name][sku].demand.line, s['floor_lines']))
+        up_to += pipeline_qty(rate, self.lead)
+        if name == 'store' and sku in self.shared and sku not in stocked:
+            more_at, more = self.level('fulfillment', sku, stocked)
+            return at + more_at, up_to + more
+        return at, up_to
+
+    def lot(self, name: str, sku, stocked, orders_of: str | None = None) -> Lot:
+        """What `name` keeps of an item, picked as the orders of `orders_of` (its own if left out) are.  It comes
+        in lots of what is sold from its level down to its reorder point, and half a visit past it."""
+        (at, up_to), o, by = self.level(name, sku, stocked), self.items[name][sku], orders_of or name
+        visit = self.known[by][sku].visit
+        packs = tuple(viable_storage_units(o, max(1, min(up_to, round(up_to - at + visit / 2)))))
+        return Lot(o, packs, tuple(map(binkey_of, packs)), self.rate(by, sku), visit, len(self.stored(name, sku, stocked)))
+
+    def stored(self, name: str, sku, stocked) -> list:
+        """The packs of an item at its level."""
+        return viable_storage_units(self.items[name][sku], self.level(name, sku, stocked)[1])
+
+    def lots(self, name: str, stocked) -> dict:
+        return {sku: self.lot(name, sku, stocked) for sku in self.items[name]
+                if name == 'store' or sku in stocked or sku not in self.shared}
+
+    def racks(self, lots) -> dict:
+        """The aisles these lots would have, as many bins of each kind as their packs divide into."""
+        need, out = defaultdict(float), {}
+        for lot in lots:
+            for kind in lot.kinds:
+                need[kind] += lot.bins / len(lot.kinds)
+        for kind, n in need.items():
+            if kind not in self._racks:
+                one = build_aisles({kind: 1}, 1.0, *self.building[1:])[0]
+                self._racks[kind] = one.aisle_width, tuple(sorted({b.y_phys for b in one.bins})), len(one.bins)
+            length, heights, bins = self._racks[kind]
+            out[kind] = Rack(math.ceil(n * self.s['headroom'] / bins), float(length), heights)
+        return out
+
+    def stocking(self, times: dict) -> Choice:
+        everything = frozenset(self.shared)
+        if self.s['stocks'] not in ('worth', 'all'):
+            raise ValueError(f"stocks must be worth or all, got {self.s['stocks']!r}")
+        if self.s['stocks'] == 'all' or not everything:
+            return Choice(everything, {})
+        ful = {sku: self.lot('fulfillment', sku, everything) for sku in sorted(everything)}
+
+        def store(stocked):
+            """What it keeps, and fulfillment's orders for each item as they would be picked there."""
+            return self.lots('store', stocked), {
+                sku: self.lot('store', sku, stocked - {sku}, orders_of='fulfillment') for sku in sorted(everything)}
+        return choose(ful, store, times, self.racks, self.s['ful_space'])
+
+
 def build(cut: dict, strategy: Strategy, s: dict, values: dict | None = None) -> tuple:
     """`(site, [demand of each day])` for one strategy.  `s` holds every setting of `DEFAULTS`; `values` is
     `{channel: Values}`, the usual ones if left out.  A one-way channel's lane is the length of its aisles."""
-    Aisle.next_aisle_id = 1
     values = values or usual_values(s)
-    channels, script, volume = [], defaultdict(dict), 0.0
-    lead = s['shelf_days'] + sum(s['lead_days']) / len(s['lead_days'])
+    script: dict = defaultdict(dict)
+    known, links = {}, {}
     for name, per_item, together in (('store', s['store_lines'], s['store_order_lines']),
                                      ('fulfillment', s['ful_lines'], s['ful_order_lines'])):
-        orders, lift = cut['orders'][name], cut['lift'][name]
+        orders = cut['orders'][name]
         lines = per_item * len(orders)
-        customers, draw = Customers(orders, lift), dict(lines=lines, cv=s['lines_cv'], order_lines=together)
-        demand = usual_rates(orders, customers.days(f'{s["seed"]}/{name}/before', s['history_days'], **draw), s['unseen_orders'])
+        customers, draw = Customers(orders, cut['lift'][name]), dict(lines=lines, cv=s['lines_cv'], order_lines=together)
+        known[name] = usual_rates(orders, customers.days(f'{s["seed"]}/{name}/before', s['history_days'], **draw), s['unseen_orders'])
+        links[name] = customers.day_lift(lines, together)
         for d, day in enumerate(customers.days(f'{s["seed"]}/{name}', s['days'], **draw)):
             script[d][name] = day.units
-        levels = {}
-        for o in orders:
-            rate = demand[o.sku].lines * demand[o.sku].units
-            up_to, at = stock_levels(rate, lead, s['coverage_days'], s['safety_days'],
-                                     line_floor(o.demand.line, s['floor_lines']))
-            levels[o.sku] = at, up_to + pipeline_qty(rate, lead)
-            volume += rate * o.volume()
-        aisles = build_aisles([u for o in orders for u in viable_storage_units(o, levels[o.sku][1])],
-                              s['headroom'], s['aisle_bays'], s['aisle_levels'], s['ful_aisle_in'])
-        times = dataclasses.replace(values[name], lane=float(aisles[0].aisle_width) if values[name].lane else 0.0)
-        book = AisleBook(demand, customers.day_lift(lines, together))
-        channels.append(Channel(name, {o.sku: o for o in orders}, levels, Shelves(aisles, book),
-                                Prices(times, book), BINS[strategy.bins], s['putters'], s['pickers'],
-                                PICKS[strategy.picks]))
+    times = {name: dataclasses.replace(v, lane=float(aisle_width_for(s['aisle_bays'])) if v.lane else 0.0)
+             for name, v in values.items()}
+    items = {name: {o.sku: o for o in orders} for name, orders in cut['orders'].items()}
+    plan = _Plan(items, known, s)
+    choice = plan.stocking(times)
+    Aisle.next_aisle_id = 1
+    channels = []
+    for name in ('store', 'fulfillment'):
+        lots, book = plan.lots(name, choice.stocked), AisleBook(known[name], links[name])
+        aisles = build_aisles(Counter(binkey_of(p) for sku in lots for p in plan.stored(name, sku, choice.stocked)), *plan.building)
+        channels.append(Channel(name, items[name], {sku: plan.level(name, sku, choice.stocked) for sku in lots},
+                                Shelves(aisles, book), Prices(times[name], book), BINS[strategy.bins], s['putters'],
+                                s['pickers'], PICKS[strategy.picks]))
+    volume = sum(d.lines * d.units * items[name][sku].volume() for name, rates in known.items() for sku, d in rates.items())
     leads = random.Random(f'{s["seed"]}/leads')
     drawn: list = []
 
@@ -226,6 +303,10 @@ def build(cut: dict, strategy: Strategy, s: dict, values: dict | None = None) ->
     site = Site(channels, Receiving(dock_pallets=pallets / s['dock_load'], lead_days=lead_days),
                 packers=s['packers'], day_seconds=s['day_hours'] * 3600.0,
                 next_trailer=TRAILERS[strategy.trailer], store_keeps=s['store_keeps'])
+    #: What fulfillment sells and stocks, and for each shared item what a filled bin saves there, the bins it takes up
+    #: and the bins filled a day.
+    site.stocking = {'rule': s['stocks'], 'sold': len(items['fulfillment']), 'stocked': len(channels[1].stock.levels),
+                     'worth': [[sku, sku in choice.stocked, *choice.worth[sku]] for sku in sorted(choice.worth)]}
     return site, [script[d] for d in range(s['days'])]
 
 
@@ -259,6 +340,7 @@ def run(cut: dict, strategy: Strategy, s: dict, values: dict | None = None) -> d
             'aisles': {c.name: len(c.shelves.aisles) for c in site.channels},
             'bins': {c.name: c.shelves.n_bins for c in site.channels},
             'items': {c.name: len(c.orders) for c in site.channels}, 'shared_items': len(site.stock.shared),
+            'stocking': site.stocking,
             'run_seconds': time.perf_counter() - t0}
 
 
@@ -287,6 +369,8 @@ def summary(result: dict) -> dict:
     from_store = sum(r['from_store'] for r in rows)         # of all units picked for fulfillment's orders
     out['fulfillment', '% from store'] = _share(
         from_store, from_store + sum(r['picked'].get('fulfillment', 0) for r in rows))
+    if 'stocking' in result:                                # saved before 2026-12-24 without it
+        out['fulfillment', 'items stocked'] = result['stocking']['stocked']
     return dict(out)
 
 
@@ -298,7 +382,7 @@ def table(results: list) -> str:
     rules = list(sums)
     lines = [f'{"":28}' + ''.join(f' {r:>9}' for r in rules)]
     for c in ('store', 'fulfillment'):
-        for what in ('packing', 'put-away', 'picking', 'cart swaps', 'moves', 'handoffs'):
+        for what in DEPARTMENTS:
             if what in ('moves', 'handoffs') and not any(sums[r].get((c, what)) for r in rules):
                 continue
             lines.append(f'{c + " " + what + " h/day":28}' + ''.join(
@@ -307,9 +391,12 @@ def table(results: list) -> str:
             lines.append(f'{c + " " + what:28}' + ''.join(_cell(sums[r][c, what]) for r in rules))
     lines.append(f'{"fulfillment % from store":28}' + ''.join(
         _cell(sums[r]['fulfillment', '% from store']) for r in rules))
+    if any(('fulfillment', 'items stocked') in sums[r] for r in rules):
+        lines.append(f'{"fulfillment items stocked":28}' + ''.join(
+            f' {sums[r].get(("fulfillment", "items stocked"), "-"):>9}' for r in rules))
     if any(sums[r].get(('site', 'handoffs')) for r in rules):
         lines.append(f'{"site handoffs h/day":28}' + ''.join(
             _cell(sums[r].get(('site', 'handoffs'), 0.0)) for r in rules))
     lines.append(f'{"total h/day":28}' + ''.join(
-        _cell(sum(h for (_c, d), h in sums[r].items() if d != 'aisles picked' and '%' not in d)) for r in rules))
+        _cell(sum(h for (_c, d), h in sums[r].items() if d in DEPARTMENTS)) for r in rules))
     return '\n'.join(lines)

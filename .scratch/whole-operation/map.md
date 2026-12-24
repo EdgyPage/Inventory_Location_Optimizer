@@ -17,8 +17,6 @@ the experiements to run, measure in reports". In order:
 2. **Refactor and build:** one working path in this repo (packed, bin chosen, put away, picked, hours added up), with
    the naive put and one assignment function, starting from
    [the first slice](issues/08-prototype-the-thin-slice.md).
-   Before the experiments, fulfillment stocks only the items worth it:
-   [Choose which items fulfillment stocks](issues/26-choose-which-items-fulfillment-stocks.md).
 3. **Experiments:** the other assignment functions against the naive put, pallets and small goods apart.
 4. **Reports:** hours by department, missed units, and where choosing a bin paid.
 

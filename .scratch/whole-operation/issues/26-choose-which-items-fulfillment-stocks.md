@@ -52,3 +52,22 @@ Settled with the user, 2026-12-23: "Agree with all three".
 rule that gives each shared item a fulfillment level or none. An item with none has all its fulfillment orders picked from the store,
 is never topped off, and does not count as fulfillment falling short. Both times come from the task equations, with
 travel estimated beforehand and not read from a run. Missed units still come first: check that leaving an item to the store does not cause more.
+
+## Built 2026-12-23
+
+`Optimization/operation/stocking.py`, used by `small.build`; settings `stocks` ('worth' or 'all') and `ful_space`.
+
+- **Cart changes count** as part of picking. They take longer than the picking itself in fulfillment, so a rule without them would lean
+  towards it.
+- **The store holds the stock of both** for an item fulfillment does not stock: its level and reorder point are the sum of the two. Planning
+  for both channels' orders as one held about a quarter less, and missed two to four times as many units; found in review. A debt of
+  fulfillment's counts when the site decides whether to buy.
+- **It is worked out again until all that are left pay,** since every item that leaves makes the walks dearer for the rest and the store's
+  cheaper. The worse half of those that do not pay leave each time, and do not come back.
+- **The times are estimated beforehand,** never from a run. Checked against three runs, not fitted: fulfillment's picking with cart
+  changes 4 to 7% high and its putting 3 to 10% high; the store's 8 to 20% low where it picks little and 3 to 16% high where it
+  picks much. Items near the line can go either way.
+- **On the small site** about 410 of 418 items are worth stocking at 1 to 2 units a line, and about 250 with half the shelf space.
+- **Units missed do not rise.** Over three runs of 50 counted days: 70 of 70,669 with everything stocked, 51 with half the space, 41 with
+  nothing stocked. Fulfillment's own misses do rise where trailers take 2 to 6 days (33, 48 and 54 in one run), while the total stays
+  level (74, 66, 72), because the store's own orders come first.

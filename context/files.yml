@@ -1139,7 +1139,6 @@ files:
       - {name: "run_all", file: "Optimization/operation/results.py", kind: "function"}
       - {name: "replay", file: "Optimization/operation/results.py", kind: "function"}
       - {name: "COUNTS", file: "Optimization/operation/results.py", kind: "const"}
-      - {name: "DEPARTMENTS", file: "Optimization/operation/results.py", kind: "const"}
       - {name: "KNOW", file: "Optimization/operation/results.py", kind: "const"}
       - {name: "made_by", file: "Optimization/operation/results.py", kind: "function"}
       - {name: "trace", file: "Optimization/operation/results.py", kind: "function"}
@@ -1155,6 +1154,7 @@ files:
     purpose: "Cuts a small warehouse from a generated catalogue, builds it from a description's inputs, runs it day by day, and tabulates the result."
     layer: "optimization"
     key_symbols:
+      - {name: "DEPARTMENTS", file: "Optimization/operation/small.py", kind: "const"}
       - {name: "DEFAULTS", file: "Optimization/operation/small.py", kind: "const"}
       - {name: "usual_values", file: "Optimization/operation/small.py", kind: "function"}
       - {name: "catalogue_files", file: "Optimization/operation/small.py", kind: "function"}
@@ -1176,6 +1176,16 @@ files:
       - {name: "Stock", file: "Optimization/operation/stock.py", kind: "class"}
       - {name: "top_off", file: "Optimization/operation/stock.py", kind: "function"}
       - {name: "SiteStock", file: "Optimization/operation/stock.py", kind: "class"}
+    notes: ""
+  "Optimization/operation/stocking.py":
+    purpose: "Which of the items both channels sell fulfillment stocks: where a filled bin saves more picking than it costs to fill, by estimated times, short shelves going to the most saved for a bin a day."
+    layer: "optimization"
+    key_symbols:
+      - {name: "Lot", file: "Optimization/operation/stocking.py", kind: "class"}
+      - {name: "Rack", file: "Optimization/operation/stocking.py", kind: "class"}
+      - {name: "Choice", file: "Optimization/operation/stocking.py", kind: "class"}
+      - {name: "Shelf", file: "Optimization/operation/stocking.py", kind: "class"}
+      - {name: "choose", file: "Optimization/operation/stocking.py", kind: "function"}
     notes: ""
   "Optimization/operation/strategy.py":
     purpose: "The three choices a strategy makes (which trailer, which bins, how picks are worked) and every named way of making each."
@@ -1764,6 +1774,7 @@ files:
       - {name: "FairShare", file: "Optimization/simconfig/models/pick.py", kind: "class"}
       - {name: "PackPicking", file: "Optimization/simconfig/models/pick.py", kind: "class"}
       - {name: "alone_chance", file: "Optimization/simconfig/models/pick.py", kind: "function"}
+      - {name: "swap_inches", file: "Optimization/simconfig/models/pick.py", kind: "function"}
       - {name: "pack_picking", file: "Optimization/simconfig/models/pick.py", kind: "function"}
     notes: ""
   "Optimization/simconfig/models/put.py":
@@ -6037,6 +6048,40 @@ files:
       - {name: "test_lines_a_day_are_for_each_item_a_channel_sells", file: "Tests/unit/test_operation_shared.py", kind: "function"}
       - {name: "test_the_dock_is_sized_for_both_channels_goods", file: "Tests/unit/test_operation_shared.py", kind: "function"}
       - {name: "test_the_summary_and_its_total", file: "Tests/unit/test_operation_shared.py", kind: "function"}
+    notes: ""
+  "Tests/unit/test_operation_stocking.py":
+    purpose: "The stocking rule against times worked by hand, items sold in fulfillment and stocked only in the store, and that leaving them there costs no availability."
+    layer: "tests"
+    key_symbols:
+      - {name: "QUICK", file: "Tests/unit/test_operation_stocking.py", kind: "const"}
+      - {name: "test_a_pick_in_fulfillment_by_hand", file: "Tests/unit/test_operation_stocking.py", kind: "function"}
+      - {name: "test_a_put_in_fulfillment_by_hand", file: "Tests/unit/test_operation_stocking.py", kind: "function"}
+      - {name: "test_how_many_of_a_carts_packs_share_an_aisle", file: "Tests/unit/test_operation_stocking.py", kind: "function"}
+      - {name: "test_weight_volume_and_priced_handoffs_are_in_the_times", file: "Tests/unit/test_operation_stocking.py", kind: "function"}
+      - {name: "test_a_pallet_and_a_two_way_aisle_by_hand", file: "Tests/unit/test_operation_stocking.py", kind: "function"}
+      - {name: "test_the_farthest_of_so_many_stops", file: "Tests/unit/test_operation_stocking.py", kind: "function"}
+      - {name: "test_an_item_priced_beside_a_shelf_shares_the_walk_as_if_it_were_there", file: "Tests/unit/test_operation_stocking.py", kind: "function"}
+      - {name: "test_an_item_stays_where_a_filled_bin_saves_more_than_it_costs", file: "Tests/unit/test_operation_stocking.py", kind: "function"}
+      - {name: "test_what_was_left_to_the_store_is_on_its_shelves_when_the_rest_is_priced", file: "Tests/unit/test_operation_stocking.py", kind: "function"}
+      - {name: "test_the_aisles_are_for_the_bins_an_item_takes_up_and_not_for_one_lot", file: "Tests/unit/test_operation_stocking.py", kind: "function"}
+      - {name: "test_units_in_a_bin_may_differ_between_the_channels", file: "Tests/unit/test_operation_stocking.py", kind: "function"}
+      - {name: "test_saving_nothing_is_not_enough_and_the_worse_half_goes_first", file: "Tests/unit/test_operation_stocking.py", kind: "function"}
+      - {name: "test_what_leaves_makes_it_dearer_for_the_rest", file: "Tests/unit/test_operation_stocking.py", kind: "function"}
+      - {name: "test_short_shelves_go_to_the_most_saved_for_each_bin_a_day", file: "Tests/unit/test_operation_stocking.py", kind: "function"}
+      - {name: "test_the_store_fills_all_of_its_orders", file: "Tests/unit/test_operation_stocking.py", kind: "function"}
+      - {name: "test_when_to_buy_counts_what_fulfillment_owes", file: "Tests/unit/test_operation_stocking.py", kind: "function"}
+      - {name: "test_nothing_is_moved_to_a_shelf_it_does_not_have", file: "Tests/unit/test_operation_stocking.py", kind: "function"}
+      - {name: "SETTINGS", file: "Tests/unit/test_operation_stocking.py", kind: "const"}
+      - {name: "test_the_store_plans_for_the_orders_it_will_fill", file: "Tests/unit/test_operation_stocking.py", kind: "function"}
+      - {name: "test_leaving_items_to_the_store_does_not_cost_availability", file: "Tests/unit/test_operation_stocking.py", kind: "function"}
+      - {name: "test_the_choice_goes_by_the_times_given_and_a_wrong_word_is_refused", file: "Tests/unit/test_operation_stocking.py", kind: "function"}
+      - {name: "test_the_plan_prices_fulfillments_own_orders_in_the_store", file: "Tests/unit/test_operation_stocking.py", kind: "function"}
+      - {name: "test_a_site_of_one_or_two_items", file: "Tests/unit/test_operation_stocking.py", kind: "function"}
+      - {name: "test_a_site_runs_whatever_fulfillment_stocks", file: "Tests/unit/test_operation_stocking.py", kind: "function"}
+      - {name: "test_with_no_item_in_common_fulfillment_stocks_all_it_sells", file: "Tests/unit/test_operation_stocking.py", kind: "function"}
+      - {name: "test_the_choice_does_not_depend_on_the_strategy_or_the_days_run", file: "Tests/unit/test_operation_stocking.py", kind: "function"}
+      - {name: "test_the_times_it_goes_by_are_near_what_a_run_comes_to", file: "Tests/unit/test_operation_stocking.py", kind: "function"}
+      - {name: "test_the_number_stocked_can_be_traced", file: "Tests/unit/test_operation_stocking.py", kind: "function"}
     notes: ""
   "Tests/unit/test_operations_actors.py":
     purpose: "who does the work, and the two id spaces."

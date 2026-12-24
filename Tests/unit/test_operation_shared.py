@@ -437,7 +437,7 @@ def test_a_shared_item_must_be_one_item():
             make(_channel('store', {1: (1, 4)}, **other), ful)
     bare = _channel('store', {1: (1, 4)})
     bare.stock.levels = {}
-    with pytest.raises(ValueError, match='level in both'):
+    with pytest.raises(ValueError, match='needs a level in store'):
         make(bare, ful)
     outlet = _channel('store', {1: (1, 4)})
     outlet.name = 'outlet'
@@ -502,7 +502,7 @@ def test_the_summary_and_its_total():
            'ordered': {'store': 10, 'fulfillment': 20}, 'missed': {'store': 1, 'fulfillment': 5},
            'picked': {'store': 16, 'fulfillment': 12}, 'from_store': 4, 'picked_from_opening': {'store': 8, 'fulfillment': 3},
            'aisles_picked': {'store': 2, 'fulfillment': 1}}
-    r = {'strategy': {'trailer': 't', 'bins': 'naive', 'picks': 'p'}, 'settings': {'warm': 1},
+    r = {'stocking': {'stocked': 7}, 'strategy': {'trailer': 't', 'bins': 'naive', 'picks': 'p'}, 'settings': {'warm': 1},
          'days': [{**day, 'from_store': 900}, day, day]}
     s = small.summary(r)
     assert [s['fulfillment', k] for k in ('% from store', '% from opening', 'missed %')] == [25.0, 25.0, 25.0]

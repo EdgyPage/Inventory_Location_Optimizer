@@ -116,7 +116,7 @@ def test_the_order_links_are_listed_in_changes_nothing():
 def _other(name, value):
     """Another value of a setting, far enough off to change a run."""
     return {'warm': 2, 'lead_days': [2, 3], 'store_lines': 0.9, 'ful_lines': 0.9, 'headroom': 3.0,
-            'store_order_lines': 1.0, 'ful_order_lines': 6.0, 'dock_load': 3.0, 'day_hours': 0.3, 'lines_cv': 0.9, 'floor_lines': 6.0, 'pickers': 1, 'putters': 1,
+            'ful_space': 0.4, 'store_order_lines': 1.0, 'ful_order_lines': 6.0, 'dock_load': 3.0, 'day_hours': 0.3, 'lines_cv': 0.9, 'floor_lines': 6.0, 'pickers': 1, 'putters': 1,
             'packers': 1, 'aisle_bays': 20, 'aisle_levels': 4, 'ful_aisle_in': 36, 'days': 7, 'history_days': 200,
             'part_pallet': 0.0, 'unseen_orders': 5.0, 'shelf_days': 6.0,
             }.get(name) or (value * 3 if type(value) in (int, float) else next(w for w in ex.WORDS[name] if w != value))
@@ -169,6 +169,7 @@ def test_every_setting_reaches_the_run():
     where = {'packers': (together, 1), 'putters': (left_over, 1), 'pickers': (left_over, 1), 'day_hours': (left_over, 0.1),
              'dock_load': (left_over, 3.0), 'safety_days': (fast, 6.0), 'headroom': (short_aisles, 3.0), 'days': (calm, 13),
              'coverage_days': (calm, 9.0)}
+    where['stocks'] = ({**calm, 'ful_space': 0.4}, 'all')           # with room for all, all may be worth it
     plain: dict = {}
 
     def days(change, bins='naive'):
@@ -221,7 +222,7 @@ def test_the_usual_values_and_the_walk_to_change_a_cart():
     """Pinned, so that changing one is a decision and not a slip."""
     s = {n: i.value for n, i in small.USUAL.items()}
     assert s == dict(
-        items=500, store_lines=0.012, ful_lines=0.7, store_order_lines=6.0, ful_order_lines=2.0, days=40, warm=10, history_days=400, shared='fits',
+        items=500, store_lines=0.012, ful_lines=0.7, store_order_lines=6.0, ful_order_lines=2.0, days=40, warm=10, history_days=400, shared='fits', stocks='worth', ful_space=1.0,
         opening='naive', store_keeps='level', coverage_days=10.0, aisle_bays=50, aisle_levels=10, lines_cv=0.1, safety_days=2.0,
         floor_lines=2.0, headroom=1.25, day_hours=10.0, packers=2, putters=2, pickers=3, dock_load=0.75,
         lead_days=(1, 1, 2), shelf_days=1.0, unseen_orders=0.5, part_pallet=0.5, ful_aisle_in=72)
@@ -255,8 +256,9 @@ def test_what_does_not_decide_a_number_is_not_in_the_id():
     assert _experiment(seeds=(2,)).runs[0].id in {r.id for r in e.runs}
     # Nor is a setting that the others switch off, and 0 is 0.
     alone, apart = {**SMALL, 'shared': 'none', 'safety_days': 0}, _cut(shared='none')
-    ids = {ex.describe('n', 'q', 'p', apart, change={**alone, **more}).id for more in ({}, {'store_keeps': 'point'}, {'safety_days': -0.0})}
+    ids = {ex.describe('n', 'q', 'p', apart, change={**alone, **more}).id for more in ({}, {'store_keeps': 'point'}, {'stocks': 'all'}, {'ful_space': 0.5}, {'safety_days': -0.0})}
     assert len(ids) == 1
+    assert _experiment({'stocks': 'all'}).id == _experiment({'stocks': 'all', 'ful_space': 0.5}).id != _experiment().id
 
 
 def test_the_goods_are_checked_and_every_part_of_them_counts():
@@ -358,6 +360,7 @@ def test_a_file_that_is_not_complete_is_refused():
     with pytest.raises(ValueError, match='a number'):
         ex.Experiment.from_text(text.replace('"value": 1.25', '"value": 1e999'))
     # What may be 0, and a file's own equation and order of days, are read as they are.
+    assert 'ful_space' in ex.MAY_BE_ZERO
     e = _experiment({**{n: 0 for n in ex.MAY_BE_ZERO}, 'lead_days': [3, 1]})
     way = '2 * (' + e.values['store'].height + ')'
     back = ex.Experiment.from_text(_edited(e, lambda d: d['times']['store'].update(height=way)))

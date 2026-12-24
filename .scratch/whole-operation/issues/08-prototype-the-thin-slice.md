@@ -197,5 +197,8 @@ day with how often it happened. A report, a trace and a check read only those fi
 [Generate items sold in both channels](25-generate-items-sold-in-both-channels.md). The older simulator is dead code, kept by the git tag
 `pre-refactor-simulator`.
 
-**Next:** the stocking rule of [Choose which items fulfillment stocks](26-choose-which-items-fulfillment-stocks.md), then
-[Design how the formulas are confirmed](10-design-the-experiment.md) with the user.
+**2026-12-23: fulfillment stocks only what is worth it there,** `stocking.py`:
+[Choose which items fulfillment stocks](26-choose-which-items-fulfillment-stocks.md).
+
+**Next:** [Design how the formulas are confirmed](10-design-the-experiment.md) with the user, and with it
+[Give every input a value, a spread and a certainty](21-give-every-input-its-variation.md).
