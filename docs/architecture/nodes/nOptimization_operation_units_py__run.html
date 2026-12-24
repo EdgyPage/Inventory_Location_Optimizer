@@ -14,9 +14,10 @@
 <h1><span class="kind kind-function">function</span> <code>run</code></h1>
 <p class="meta">layer <span class="chip">optimization</span> · file <a href="../files/nOptimization_operation_units_py.html"><code>Optimization/operation/units.py</code></a></p>
 <div class="badges"><span class="badge cycle">in import cycle</span></div>
-<pre class="sig"><code>def run(cut: dict, strategy: Strategy, s: dict, values: dict | None=None) -&gt; dict</code></pre>
-<section class="doc">Every day of the site `small.run` would run, without its bins: the same names for the same counts.</section>
-<section class="rel"><h2>Callees <span class="count">(2)</span></h2><ul><li><a href="nOptimization_operation_small_py__prepare.html"><code>prepare</code></a> <span class="dim">Optimization/operation/small.py</span></li><li><a href="nOptimization_operation_units_py__Units.html"><code>Units</code></a> <span class="dim">Optimization/operation/units.py</span></li></ul></section><section class="rel"><h2>Callers <span class="count">(1)</span></h2><ul><li><a href="nOptimization_operation_units_py___one.html"><code>_one</code></a> <span class="dim">Optimization/operation/units.py</span></li></ul></section>
+<pre class="sig"><code>def run(cut: dict, strategy: Strategy, s: dict, values: dict | None=None, limited: bool=False, packs: bool=False) -&gt; dict</code></pre>
+<section class="doc">Every day of the site `small.run` would run, without its bins: the same names for the same counts.  `limited`: its putters and the
+number of its bins hold it back (`Limits`).  `packs`: also every pack, `[item, units, kind of bin, day put away, [[day, units picked]]]`.</section>
+<section class="rel"><h2>Callees <span class="count">(3)</span></h2><ul><li><a href="nOptimization_operation_small_py__prepare.html"><code>prepare</code></a> <span class="dim">Optimization/operation/small.py</span></li><li><a href="nOptimization_operation_units_py__Units.html"><code>Units</code></a> <span class="dim">Optimization/operation/units.py</span></li><li><a href="nOptimization_operation_units_py__limits_ad9f392a.html"><code>limits</code></a> <span class="dim">Optimization/operation/units.py</span></li></ul></section><section class="rel"><h2>Callers <span class="count">(1)</span></h2><ul><li><a href="nOptimization_operation_units_py___one.html"><code>_one</code></a> <span class="dim">Optimization/operation/units.py</span></li></ul></section>
 <p class="actions"><a class="btn" href="../explorer.html?focus=nOptimization_operation_units_py__run">Open in explorer ▸</a><a class="btn" rel="external" href="https://github.com/EdgyPage/Inventory_Location_Optimizer/blob/main/Optimization/operation/units.py#:~:text=def%20run">Source ↗</a></p>
 </article>
 </main>

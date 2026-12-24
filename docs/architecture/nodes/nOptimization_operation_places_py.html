@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Optimization.operation.places · ILO code map</title>
+<link rel="stylesheet" href="../assets/arch.css">
+</head><body>
+<header class="topbar">
+  <a class="title" href="../index.html">ILO code map</a>
+  <nav><a href="../explorer.html">Explorer</a> · <a href="../layers.html">Layers</a> · <a href="../catalog.html">Files</a> · <a href="../inefficiency.html">Inefficiency</a></nav>
+</header>
+<main>
+<article class="node" id="nOptimization_operation_places_py" data-id="Optimization/operation/places.py">
+<nav class="crumbs"><a href="../layers.html">optimization</a> <span class="sep">›</span> <span class="here"><code>Optimization/operation/places.py</code></span></nav>
+<h1><span class="kind kind-module">module</span> <code>Optimization.operation.places</code></h1>
+<p class="meta">layer <span class="chip">optimization</span> · file <a href="../files/nOptimization_operation_places_py.html"><code>Optimization/operation/places.py</code></a></p>
+
+<pre class="sig"><code>Optimization.operation.places</code></pre>
+<section class="doc">places.py -- which bin a rule gives a pack, for the labour equation.
+
+`units` follows every pack and `labour` prices a day.  Between them stands a rule for bins, a class with two answers:
+
+    place       a bin for every pack of a load, and the order they are put away in
+    load        the seconds that takes a putter
+
+THE NAIVE PUT, `Naive`, is `Warehouse.placement.naive`: into the lowest-numbered aisle with a free bin of the pack&#x27;s kind, there to the bin that
+is quickest to put into from where the putter stands, and everything on the cart for that aisle before leaving it.  The one thing taken
+otherwise is WHAT IS QUICKEST: it is the same for every pack of a kind, that of a typical one, so that a bin need not be weighed for each pack.
+Nothing here is learnt from a run.
+
+ANOTHER RULE FOR BINS is another class like this.  With it change the hours of picking and of put-away; which of two equal packs is
+emptied first, since that goes by place; digging; and where a picker&#x27;s cart is changed.  Misses, packs, packing and the number of
+picks change only if goods then wait for a putter or a bin.</section>
+<section class="rel"><h2>Imports <span class="count">(5)</span></h2><ul><li><a href="nOptimization_operation_shelves_py.html"><code>Optimization.operation.shelves</code></a> <span class="dim">Optimization/operation/shelves.py</span></li><li><a href="nOptimization_simconfig_models_put_py.html"><code>Optimization.simconfig.models.put</code></a> <span class="dim">Optimization/simconfig/models/put.py</span></li><li><a href="nOptimization_simconfig_tasks_py.html"><code>Optimization.simconfig.tasks</code></a> <span class="dim">Optimization/simconfig/tasks.py</span></li><li><a href="nWarehouse_inventory_inventory_common_py.html"><code>Warehouse.inventory.inventory_common</code></a> <span class="dim">Warehouse/inventory/inventory_common.py</span></li><li><a href="nWarehouse_placement_naive_py.html"><code>Warehouse.placement.naive</code></a> <span class="dim">Warehouse/placement/naive.py</span></li></ul></section><section class="rel"><h2>Imported by <span class="count">(1)</span></h2><ul><li><a href="nOptimization_operation_units_py.html"><code>Optimization.operation.units</code></a> <span class="dim">Optimization/operation/units.py</span></li></ul></section><section class="rel"><h2>Defines <span class="count">(7)</span></h2><ul><li><a href="nOptimization_operation_places_py__Naive.html"><code>Naive</code></a> <span class="dim">Optimization/operation/places.py</span></li><li><a href="nOptimization_operation_places_py___TYPICAL.html"><code>_TYPICAL</code></a> <span class="dim">Optimization/operation/places.py</span></li><li><a href="nOptimization_operation_places_py__Naive___init__.html"><code>__init__</code></a> <span class="dim">Optimization/operation/places.py</span></li><li><a href="nOptimization_operation_places_py__Naive__quickest.html"><code>_quickest</code></a> <span class="dim">Optimization/operation/places.py</span></li><li><a href="nOptimization_operation_places_py__Naive_load.html"><code>load</code></a> <span class="dim">Optimization/operation/places.py</span></li><li><a href="nOptimization_operation_places_py__Naive_place.html"><code>place</code></a> <span class="dim">Optimization/operation/places.py</span></li><li><a href="nOptimization_operation_places_py__Naive_spots.html"><code>spots</code></a> <span class="dim">Optimization/operation/places.py</span></li></ul></section>
+<p class="actions"><a class="btn" href="../explorer.html?focus=nOptimization_operation_places_py">Open in explorer ▸</a><a class="btn" rel="external" href="https://github.com/EdgyPage/Inventory_Location_Optimizer/blob/main/Optimization/operation/places.py">Source ↗</a></p>
+</article>
+</main>
+</body></html>

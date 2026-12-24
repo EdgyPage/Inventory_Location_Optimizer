@@ -9726,6 +9726,66 @@
       "src": "Optimization/operation/handoffs.py"
     },
     {
+      "dst": "Optimization/operation/small.py",
+      "kind": "imports",
+      "src": "Optimization/operation/labour.py"
+    },
+    {
+      "dst": "Optimization/operation/strategy.py",
+      "kind": "imports",
+      "src": "Optimization/operation/labour.py"
+    },
+    {
+      "dst": "Optimization/operation/units.py",
+      "kind": "imports",
+      "src": "Optimization/operation/labour.py"
+    },
+    {
+      "dst": "Optimization/simconfig/models/pick.py",
+      "kind": "imports",
+      "src": "Optimization/operation/labour.py"
+    },
+    {
+      "dst": "Optimization/simconfig/tasks.py",
+      "kind": "imports",
+      "src": "Optimization/operation/labour.py"
+    },
+    {
+      "dst": "Optimization/operation/labour.py::picking_seconds",
+      "kind": "calls",
+      "src": "Optimization/operation/labour.py::labour"
+    },
+    {
+      "dst": "Optimization/operation/small.py::prepare",
+      "kind": "calls",
+      "src": "Optimization/operation/labour.py::labour"
+    },
+    {
+      "dst": "Optimization/operation/units.py::Units",
+      "kind": "calls",
+      "src": "Optimization/operation/labour.py::labour"
+    },
+    {
+      "dst": "Optimization/operation/units.py::limits",
+      "kind": "calls",
+      "src": "Optimization/operation/labour.py::labour"
+    },
+    {
+      "dst": "Optimization/simconfig/tasks.py::Hours",
+      "kind": "calls",
+      "src": "Optimization/operation/labour.py::labour"
+    },
+    {
+      "dst": "Optimization/simconfig/models/pick.py::cart_changes",
+      "kind": "calls",
+      "src": "Optimization/operation/labour.py::picking_seconds"
+    },
+    {
+      "dst": "Optimization/simconfig/models/pick.py::swap_inches",
+      "kind": "calls",
+      "src": "Optimization/operation/labour.py::picking_seconds"
+    },
+    {
       "dst": "Optimization/operation/orders.py::_wider",
       "kind": "calls",
       "src": "Optimization/operation/orders.py::Customers.__init__"
@@ -9899,6 +9959,81 @@
       "dst": "Optimization/operation/picking.py::Picking._check",
       "kind": "calls",
       "src": "Optimization/operation/picking.py::Picking.work"
+    },
+    {
+      "dst": "Optimization/operation/shelves.py",
+      "kind": "imports",
+      "src": "Optimization/operation/places.py"
+    },
+    {
+      "dst": "Optimization/simconfig/models/put.py",
+      "kind": "imports",
+      "src": "Optimization/operation/places.py"
+    },
+    {
+      "dst": "Optimization/simconfig/tasks.py",
+      "kind": "imports",
+      "src": "Optimization/operation/places.py"
+    },
+    {
+      "dst": "Warehouse/inventory/inventory_common.py",
+      "kind": "imports",
+      "src": "Optimization/operation/places.py"
+    },
+    {
+      "dst": "Warehouse/placement/naive.py",
+      "kind": "imports",
+      "src": "Optimization/operation/places.py"
+    },
+    {
+      "dst": "Warehouse/inventory/inventory_common.py::binkey_of",
+      "kind": "calls",
+      "src": "Optimization/operation/places.py::Naive.__init__"
+    },
+    {
+      "dst": "Optimization/operation/places.py::Naive.spots",
+      "kind": "calls",
+      "src": "Optimization/operation/places.py::Naive._quickest"
+    },
+    {
+      "dst": "Optimization/operation/places.py::Naive.spots",
+      "kind": "calls",
+      "src": "Optimization/operation/places.py::Naive.load"
+    },
+    {
+      "dst": "Optimization/simconfig/models/put.py::Stop",
+      "kind": "calls",
+      "src": "Optimization/operation/places.py::Naive.load"
+    },
+    {
+      "dst": "Optimization/simconfig/models/put.py::cart_trip",
+      "kind": "calls",
+      "src": "Optimization/operation/places.py::Naive.load"
+    },
+    {
+      "dst": "Warehouse/placement/naive.py::dug",
+      "kind": "calls",
+      "src": "Optimization/operation/places.py::Naive.load"
+    },
+    {
+      "dst": "Optimization/operation/places.py::Naive._quickest",
+      "kind": "calls",
+      "src": "Optimization/operation/places.py::Naive.place"
+    },
+    {
+      "dst": "Optimization/operation/places.py::Naive.spots",
+      "kind": "calls",
+      "src": "Optimization/operation/places.py::Naive.place"
+    },
+    {
+      "dst": "Optimization/operation/shelves.py::Shelves._suits",
+      "kind": "calls",
+      "src": "Optimization/operation/places.py::Naive.place"
+    },
+    {
+      "dst": "Warehouse/inventory/inventory_common.py::binkey_of",
+      "kind": "calls",
+      "src": "Optimization/operation/places.py::Naive.place"
     },
     {
       "dst": "Optimization/operation/clock.py",
@@ -10491,6 +10626,11 @@
       "src": "Optimization/operation/small.py"
     },
     {
+      "dst": "Optimization/operation/small.py::build_aisles",
+      "kind": "calls",
+      "src": "Optimization/operation/small.py::_Plan.aisle"
+    },
+    {
       "dst": "Optimization/operation/small.py::_Plan.rate",
       "kind": "calls",
       "src": "Optimization/operation/small.py::_Plan.level"
@@ -10546,12 +10686,17 @@
       "src": "Optimization/operation/small.py::_Plan.lots"
     },
     {
-      "dst": "Optimization/operation/small.py::build_aisles",
+      "dst": "Optimization/operation/small.py::_Plan.aisle",
       "kind": "calls",
-      "src": "Optimization/operation/small.py::_Plan.racks"
+      "src": "Optimization/operation/small.py::_Plan.rack"
     },
     {
       "dst": "Optimization/operation/stocking.py::Rack",
+      "kind": "calls",
+      "src": "Optimization/operation/small.py::_Plan.rack"
+    },
+    {
+      "dst": "Optimization/operation/small.py::_Plan.rack",
       "kind": "calls",
       "src": "Optimization/operation/small.py::_Plan.racks"
     },
@@ -11021,12 +11166,22 @@
       "src": "Optimization/operation/strategy.py::naive"
     },
     {
+      "dst": "Optimization/operation/clock.py",
+      "kind": "imports",
+      "src": "Optimization/operation/units.py"
+    },
+    {
       "dst": "Optimization/operation/handoffs.py",
       "kind": "imports",
       "src": "Optimization/operation/units.py"
     },
     {
       "dst": "Optimization/operation/packing.py",
+      "kind": "imports",
+      "src": "Optimization/operation/units.py"
+    },
+    {
+      "dst": "Optimization/operation/places.py",
       "kind": "imports",
       "src": "Optimization/operation/units.py"
     },
@@ -11056,7 +11211,7 @@
       "src": "Optimization/operation/units.py"
     },
     {
-      "dst": "Warehouse/inventory/inventory_common.py::binkey_of",
+      "dst": "Optimization/operation/units.py::Pack",
       "kind": "calls",
       "src": "Optimization/operation/units.py::Packs.add"
     },
@@ -11076,11 +11231,6 @@
       "src": "Optimization/operation/units.py::Units.__init__"
     },
     {
-      "dst": "Optimization/operation/packing.py::packs_of",
-      "kind": "calls",
-      "src": "Optimization/operation/units.py::Units.__init__"
-    },
-    {
       "dst": "Optimization/operation/stock.py::SiteStock",
       "kind": "calls",
       "src": "Optimization/operation/units.py::Units.__init__"
@@ -11096,7 +11246,57 @@
       "src": "Optimization/operation/units.py::Units.__init__"
     },
     {
+      "dst": "Optimization/operation/units.py::Units._open",
+      "kind": "calls",
+      "src": "Optimization/operation/units.py::Units.__init__"
+    },
+    {
+      "dst": "Optimization/operation/units.py::limits",
+      "kind": "ref",
+      "src": "Optimization/operation/units.py::Units.__init__"
+    },
+    {
+      "dst": "Optimization/operation/units.py::Waiting",
+      "kind": "calls",
+      "src": "Optimization/operation/units.py::Units._assign"
+    },
+    {
+      "dst": "Warehouse/inventory/inventory_common.py::binkey_of",
+      "kind": "calls",
+      "src": "Optimization/operation/units.py::Units._assign"
+    },
+    {
+      "dst": "Optimization/operation/packing.py::packs_of",
+      "kind": "calls",
+      "src": "Optimization/operation/units.py::Units._open"
+    },
+    {
+      "dst": "Optimization/operation/units.py::Units._assign",
+      "kind": "calls",
+      "src": "Optimization/operation/units.py::Units._open"
+    },
+    {
+      "dst": "Optimization/operation/clock.py::Crew",
+      "kind": "calls",
+      "src": "Optimization/operation/units.py::Units._put_away"
+    },
+    {
+      "dst": "Optimization/operation/units.py::Units.seconds",
+      "kind": "calls",
+      "src": "Optimization/operation/units.py::Units._put_away"
+    },
+    {
+      "dst": "Optimization/operation/units.py::Units._shelve",
+      "kind": "calls",
+      "src": "Optimization/operation/units.py::Units.end"
+    },
+    {
       "dst": "Optimization/operation/handoffs.py::hand_over",
+      "kind": "calls",
+      "src": "Optimization/operation/units.py::Units.run_day"
+    },
+    {
+      "dst": "Optimization/operation/units.py::Units._assign",
       "kind": "calls",
       "src": "Optimization/operation/units.py::Units.run_day"
     },
@@ -11106,13 +11306,18 @@
       "src": "Optimization/operation/units.py::Units.run_day"
     },
     {
-      "dst": "Optimization/simconfig/tasks.py::Hours",
+      "dst": "Optimization/operation/units.py::Units._put_away",
       "kind": "calls",
       "src": "Optimization/operation/units.py::Units.run_day"
     },
     {
-      "dst": "Warehouse/inventory/inventory_common.py::binkey_of",
-      "kind": "ref",
+      "dst": "Optimization/operation/units.py::Units._shelve",
+      "kind": "calls",
+      "src": "Optimization/operation/units.py::Units.run_day"
+    },
+    {
+      "dst": "Optimization/simconfig/tasks.py::Hours",
+      "kind": "calls",
       "src": "Optimization/operation/units.py::Units.run_day"
     },
     {
@@ -11131,12 +11336,32 @@
       "src": "Optimization/operation/units.py::bins_needed"
     },
     {
+      "dst": "Optimization/operation/places.py::Naive",
+      "kind": "calls",
+      "src": "Optimization/operation/units.py::limits"
+    },
+    {
+      "dst": "Optimization/operation/units.py::Limits",
+      "kind": "calls",
+      "src": "Optimization/operation/units.py::limits"
+    },
+    {
+      "dst": "Optimization/operation/units.py::bins_needed",
+      "kind": "calls",
+      "src": "Optimization/operation/units.py::limits"
+    },
+    {
       "dst": "Optimization/operation/small.py::prepare",
       "kind": "calls",
       "src": "Optimization/operation/units.py::run"
     },
     {
       "dst": "Optimization/operation/units.py::Units",
+      "kind": "calls",
+      "src": "Optimization/operation/units.py::run"
+    },
+    {
+      "dst": "Optimization/operation/units.py::limits",
       "kind": "calls",
       "src": "Optimization/operation/units.py::run"
     },
@@ -40194,6 +40419,30 @@
       "public": true
     },
     {
+      "file": "Optimization/operation/labour.py",
+      "id": "Optimization/operation/labour.py",
+      "kind": "module",
+      "module": "Optimization/operation/labour.py",
+      "name": "Optimization.operation.labour",
+      "public": true
+    },
+    {
+      "file": "Optimization/operation/labour.py",
+      "id": "Optimization/operation/labour.py::labour",
+      "kind": "function",
+      "module": "Optimization/operation/labour.py",
+      "name": "labour",
+      "public": true
+    },
+    {
+      "file": "Optimization/operation/labour.py",
+      "id": "Optimization/operation/labour.py::picking_seconds",
+      "kind": "function",
+      "module": "Optimization/operation/labour.py",
+      "name": "picking_seconds",
+      "public": true
+    },
+    {
       "file": "Optimization/operation/orders.py",
       "id": "Optimization/operation/orders.py",
       "kind": "module",
@@ -40536,6 +40785,70 @@
       "module": "Optimization/operation/picking.py",
       "name": "work",
       "public": true
+    },
+    {
+      "file": "Optimization/operation/places.py",
+      "id": "Optimization/operation/places.py",
+      "kind": "module",
+      "module": "Optimization/operation/places.py",
+      "name": "Optimization.operation.places",
+      "public": true
+    },
+    {
+      "file": "Optimization/operation/places.py",
+      "id": "Optimization/operation/places.py::Naive",
+      "kind": "class",
+      "module": "Optimization/operation/places.py",
+      "name": "Naive",
+      "public": true
+    },
+    {
+      "file": "Optimization/operation/places.py",
+      "id": "Optimization/operation/places.py::Naive.__init__",
+      "kind": "function",
+      "module": "Optimization/operation/places.py",
+      "name": "__init__",
+      "public": false
+    },
+    {
+      "file": "Optimization/operation/places.py",
+      "id": "Optimization/operation/places.py::Naive._quickest",
+      "kind": "function",
+      "module": "Optimization/operation/places.py",
+      "name": "_quickest",
+      "public": false
+    },
+    {
+      "file": "Optimization/operation/places.py",
+      "id": "Optimization/operation/places.py::Naive.load",
+      "kind": "function",
+      "module": "Optimization/operation/places.py",
+      "name": "load",
+      "public": true
+    },
+    {
+      "file": "Optimization/operation/places.py",
+      "id": "Optimization/operation/places.py::Naive.place",
+      "kind": "function",
+      "module": "Optimization/operation/places.py",
+      "name": "place",
+      "public": true
+    },
+    {
+      "file": "Optimization/operation/places.py",
+      "id": "Optimization/operation/places.py::Naive.spots",
+      "kind": "function",
+      "module": "Optimization/operation/places.py",
+      "name": "spots",
+      "public": true
+    },
+    {
+      "file": "Optimization/operation/places.py",
+      "id": "Optimization/operation/places.py::_TYPICAL",
+      "kind": "const",
+      "module": "Optimization/operation/places.py",
+      "name": "_TYPICAL",
+      "public": false
     },
     {
       "file": "Optimization/operation/putaway.py",
@@ -41163,6 +41476,14 @@
     },
     {
       "file": "Optimization/operation/small.py",
+      "id": "Optimization/operation/small.py::_Plan.aisle",
+      "kind": "function",
+      "module": "Optimization/operation/small.py",
+      "name": "aisle",
+      "public": true
+    },
+    {
+      "file": "Optimization/operation/small.py",
       "id": "Optimization/operation/small.py::_Plan.level",
       "kind": "function",
       "module": "Optimization/operation/small.py",
@@ -41183,6 +41504,14 @@
       "kind": "function",
       "module": "Optimization/operation/small.py",
       "name": "lots",
+      "public": true
+    },
+    {
+      "file": "Optimization/operation/small.py",
+      "id": "Optimization/operation/small.py::_Plan.rack",
+      "kind": "function",
+      "module": "Optimization/operation/small.py",
+      "name": "rack",
       "public": true
     },
     {
@@ -41811,6 +42140,30 @@
     },
     {
       "file": "Optimization/operation/units.py",
+      "id": "Optimization/operation/units.py::Limits",
+      "kind": "class",
+      "module": "Optimization/operation/units.py",
+      "name": "Limits",
+      "public": true
+    },
+    {
+      "file": "Optimization/operation/units.py",
+      "id": "Optimization/operation/units.py::Pack",
+      "kind": "class",
+      "module": "Optimization/operation/units.py",
+      "name": "Pack",
+      "public": true
+    },
+    {
+      "file": "Optimization/operation/units.py",
+      "id": "Optimization/operation/units.py::Pack.__init__",
+      "kind": "function",
+      "module": "Optimization/operation/units.py",
+      "name": "__init__",
+      "public": false
+    },
+    {
+      "file": "Optimization/operation/units.py",
       "id": "Optimization/operation/units.py::Packs",
       "kind": "class",
       "module": "Optimization/operation/units.py",
@@ -41867,6 +42220,14 @@
     },
     {
       "file": "Optimization/operation/units.py",
+      "id": "Optimization/operation/units.py::Units._assign",
+      "kind": "function",
+      "module": "Optimization/operation/units.py",
+      "name": "_assign",
+      "public": false
+    },
+    {
+      "file": "Optimization/operation/units.py",
       "id": "Optimization/operation/units.py::Units._check",
       "kind": "function",
       "module": "Optimization/operation/units.py",
@@ -41875,10 +42236,58 @@
     },
     {
       "file": "Optimization/operation/units.py",
+      "id": "Optimization/operation/units.py::Units._open",
+      "kind": "function",
+      "module": "Optimization/operation/units.py",
+      "name": "_open",
+      "public": false
+    },
+    {
+      "file": "Optimization/operation/units.py",
+      "id": "Optimization/operation/units.py::Units._put_away",
+      "kind": "function",
+      "module": "Optimization/operation/units.py",
+      "name": "_put_away",
+      "public": false
+    },
+    {
+      "file": "Optimization/operation/units.py",
+      "id": "Optimization/operation/units.py::Units._shelve",
+      "kind": "function",
+      "module": "Optimization/operation/units.py",
+      "name": "_shelve",
+      "public": false
+    },
+    {
+      "file": "Optimization/operation/units.py",
+      "id": "Optimization/operation/units.py::Units.end",
+      "kind": "function",
+      "module": "Optimization/operation/units.py",
+      "name": "end",
+      "public": true
+    },
+    {
+      "file": "Optimization/operation/units.py",
       "id": "Optimization/operation/units.py::Units.run_day",
       "kind": "function",
       "module": "Optimization/operation/units.py",
       "name": "run_day",
+      "public": true
+    },
+    {
+      "file": "Optimization/operation/units.py",
+      "id": "Optimization/operation/units.py::Units.seconds",
+      "kind": "function",
+      "module": "Optimization/operation/units.py",
+      "name": "seconds",
+      "public": true
+    },
+    {
+      "file": "Optimization/operation/units.py",
+      "id": "Optimization/operation/units.py::Waiting",
+      "kind": "class",
+      "module": "Optimization/operation/units.py",
+      "name": "Waiting",
       "public": true
     },
     {
@@ -41895,6 +42304,14 @@
       "kind": "function",
       "module": "Optimization/operation/units.py",
       "name": "bins_needed",
+      "public": true
+    },
+    {
+      "file": "Optimization/operation/units.py",
+      "id": "Optimization/operation/units.py::limits",
+      "kind": "function",
+      "module": "Optimization/operation/units.py",
+      "name": "limits",
       "public": true
     },
     {

@@ -247,12 +247,20 @@ class _Plan:
             for kind in lot.kinds:
                 need[kind] += lot.bins / len(lot.kinds)
         for kind, n in need.items():
-            if kind not in self._racks:
-                one = build_aisles({kind: 1}, 1.0, *self.building[1:])[0]
-                self._racks[kind] = one.aisle_width, tuple(sorted({b.y_phys for b in one.bins})), len(one.bins)
-            length, heights, bins = self._racks[kind]
-            out[kind] = Rack(math.ceil(n * self.s['headroom'] / bins), float(length), heights)
+            out[kind] = self.rack(kind, n)
         return out
+
+    def aisle(self, kind: tuple) -> tuple:
+        """The bins of one aisle of this kind, `((x, y), ...)`, bay by bay from the lowest up, and its length."""
+        if kind not in self._racks:
+            one = build_aisles({kind: 1}, 1.0, *self.building[1:])[0]
+            self._racks[kind] = tuple(sorted((b.x_phys, b.y_phys) for b in one.bins)), float(one.aisle_width)
+        return self._racks[kind]
+
+    def rack(self, kind: tuple, need: float) -> Rack:
+        """The aisles built for `need` packs of this kind at once: whole aisles, as `build_aisles` has them."""
+        bins, length = self.aisle(kind)
+        return Rack(math.ceil(need * self.s['headroom'] / len(bins)), length, tuple(sorted({y for _x, y in bins})))
 
     def stocking(self, times: dict) -> Choice:
         everything = frozenset(self.shared)

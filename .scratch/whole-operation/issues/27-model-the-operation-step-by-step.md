@@ -30,7 +30,7 @@ itself, is checked against the simulator before the next is added, and says what
 | 2. one shelf | many items share a walk | stops, distance, lift, hours a day | built |
 | 3. several shelves | an item's bins in several aisles; bought together | the same, for a channel | built |
 | 4. inbound | what is bought, trailers, dock, packing, misses | the packs ready to be put away each day | built |
-| 5. puts that take time | goods arrive on the shelf later, in new bins | which bins are filled when, put-away hours | next |
+| 5. puts that take time | goods arrive on the shelf later, in new bins | the hours of every department, each day | built for the naive put |
 
 ## Steps 1 and 2
 
@@ -106,6 +106,37 @@ aisles as before.
 drawn histories in each of four cases, no number was further off than chance allows. It leaves out waiting for the dock, a packer or a full cart, and items two channels keep.
 
 **The log of packs** (`run --packs`) follows each pack from its bin to its last pick, in a file beside the run.
+
+## Step 5: puts that take time
+
+**When goods reach the shelf** (`units.Limits`). Each channel has its putters and so many bins of each kind in each aisle. A pack takes the smallest kind that suits it with one free, or waits; a load waits for a
+putter. Given the same time for every load, this is the full site's put-away exactly: every count on every day, with thousands of goods waiting. What it does not know is the exact time of a load, which it works out from
+where goods lie. When putters nearly fall behind, a few per cent there decides whether they do.
+
+**Where goods go** (`places.py`) is stated in one place for each rule. For the naive put it is the site's own rule: the lowest-numbered aisle with a free bin of the pack's kind, there the bin quickest from where the
+putter stands, a cart worked aisle by aisle, and a bin offered again once emptied. One thing is taken otherwise: what is quickest is judged for a typical pack of the kind. On the test goods over 99% of packs have the same aisle and
+the same number of picks as in the full site.
+
+**The quick bins are already the busier ones.** In the store the quickest quarter of the bins gets 26 to 43% of the puts, and opening stock stays in the slow ones; in fulfillment the difference is small. A better rule is measured against
+that, not against goods lying anywhere.
+
+**The labour equation** (`labour.py`): times done x seconds, for every department and day, from the inputs alone. [Checked four times](../assets/check-labour.md): a statement of averages ("goods lie evenly over the bins in use") was refuted and gave way,
+step by step, to the site's own rules. **What that means:** it gives the hours because it follows every pack by the same rules, not because the hours follow from a short formula. It shows which part of the site each hour comes from and what a
+rule can change, and it is a little faster than the full site, not many times: most of the time goes into preparing the building, which both do.
+
+**What a rule for bins changes:** the hours of picking and of put-away, digging, where a picker's cart is changed, and which of two equal packs is emptied first. When nothing waits for a putter or a bin it does not change
+misses, purchases, packs, packing or the number of picks, since those rest only on the day goods reach the shelf.
+
+**What a put has to earn itself back in.** Packs put away in days 1 to 150 and followed to day 700, 500 items, two seeds:
+
+| | picks from a pack | packs with one pick | days it holds its bin |
+|---|---|---|---|
+| fulfillment | 1.3 | 72% | 8 |
+| store, pallets | 1.5 | 56% | 148 or more |
+| store, singletons | 1.4 | 78% | 53 |
+
+So a slower put has one pick to earn it back for about seven packs in ten, and in the store that pick comes weeks or months later. A comparison of a few months charges the store's puts in full and sees part of
+their return.
 
 ## How the steps are linked
 

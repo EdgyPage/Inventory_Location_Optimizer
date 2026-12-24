@@ -10689,6 +10689,26 @@
       "kind": "function",
       "signature": "(name: str, rows: Sequence, values: Values, hours: Hours) -> list"
     },
+    "Optimization/operation/labour.py": {
+      "decorators": [],
+      "doc": "labour.py -- the hours of every department on every day, from the inputs: the labour equation.\n\n    hours of day t  =  sum over tasks of  (times it is done on day t)  x  (seconds each)\n\n`units` says what is packed, put away and picked on each day, pack by pack; `places` says which bin a rule gives a pack, here the naive put.  The\nseconds are `simconfig.tasks`.  So for a day's stops in one aisle, nearest bay first and each bay from its end nearer to the platform,\n\n    walked, one way   =  the length of the aisle\n    walked, two ways  =  to the farthest stop\n    lifted            =  from the floor to the first stop, between stops, and down again on a one-way aisle\n\nCarts are changed as `models.pick.CART_CHANGES` says, a pick larger than the cart counting as one that fills it (where most picks are near the\nsize of the cart the count is too high, up to double), and what is\nhanded over is charged for each thing passed.  Unloading is not modelled and moves between channels are not covered.  Orders are drawn, the same for\none seed; nothing here is learnt from a run.",
+      "kind": "module",
+      "signature": null
+    },
+    "Optimization/operation/labour.py::labour": {
+      "decorators": [],
+      "doc": "`[{'hours': {(department, channel): hours}, 'aisles': {channel: opened}, 'missed': {channel: units}}]`, a day each.",
+      "is_async": false,
+      "kind": "function",
+      "signature": "(cut: dict, strategy: Strategy, s: dict, values: dict | None=None) -> list"
+    },
+    "Optimization/operation/labour.py::picking_seconds": {
+      "decorators": [],
+      "doc": "`(seconds of picking, seconds of changing carts, aisles opened)` for a day's `(aisle, x, y, item, units)`.",
+      "is_async": false,
+      "kind": "function",
+      "signature": "(values: Values, items: Mapping, stops: Sequence, length: float) -> tuple"
+    },
     "Optimization/operation/orders.py": {
       "decorators": [],
       "doc": "orders.py -- what customers order, day by day, in one channel.\n\nA day is so many ORDER LINES, `lines` of them on average, in orders of about `order_lines` each; the last order of\nthe day takes what is left, so where a day has few lines its orders are shorter than that.  HOW MANY IS CHANCE: a\nPoisson draw, which can be none.  `swing` adds busy and quiet days beyond that: the day's average is itself drawn,\nwith that spread over its mean.  The lines of one\norder are different items.  The first is drawn by how often each item is ordered, and every next one the same\nway but `lift` times as likely for each item of the order it is often bought with:\n\n    chance of item i next  ~  frequency_i x product of lift(i, j) over the items j already in the order\n\nAN ITEM CAN BE IN MANY ORDERS OF A DAY, so a fast one keeps its share of the lines however many there are.\nThe day's lines of one item are picked together, since the pick batch is the whole day; so what reaches the\nwarehouse is one number of units for each item.\n\nTHE UNITS ON A LINE are the catalogue's law, a Poisson draw and at least 1.  `spread` widens it without moving its\naverage: the draw's variance, before it is made at least 1, is that many times its mean, 1 being the catalogue's own.\nUnits have a stream of their own, so they never change which items are ordered.\n\nBuying together happens within an order.  Over a whole day of many orders it shows much less, and\n`Customers.day_lift` says how much: what a rule may count on when it asks which items are picked on the same day.",
@@ -10980,6 +11000,60 @@
       "is_async": false,
       "kind": "function",
       "signature": "(self, takes: Sequence[Take], hours: Hours) -> Picked"
+    },
+    "Optimization/operation/places.py": {
+      "decorators": [],
+      "doc": "places.py -- which bin a rule gives a pack, for the labour equation.\n\n`units` follows every pack and `labour` prices a day.  Between them stands a rule for bins, a class with two answers:\n\n    place       a bin for every pack of a load, and the order they are put away in\n    load        the seconds that takes a putter\n\nTHE NAIVE PUT, `Naive`, is `Warehouse.placement.naive`: into the lowest-numbered aisle with a free bin of the pack's kind, there to the bin that\nis quickest to put into from where the putter stands, and everything on the cart for that aisle before leaving it.  The one thing taken\notherwise is WHAT IS QUICKEST: it is the same for every pack of a kind, that of a typical one, so that a bin need not be weighed for each pack.\nNothing here is learnt from a run.\n\nANOTHER RULE FOR BINS is another class like this.  With it change the hours of picking and of put-away; which of two equal packs is\nemptied first, since that goes by place; digging; and where a picker's cart is changed.  Misses, packs, packing and the number of\npicks change only if goods then wait for a putter or a bin.",
+      "kind": "module",
+      "signature": null
+    },
+    "Optimization/operation/places.py::Naive": {
+      "decorators": [],
+      "doc": null,
+      "kind": "class",
+      "signature": ""
+    },
+    "Optimization/operation/places.py::Naive.__init__": {
+      "decorators": [],
+      "doc": null,
+      "is_async": false,
+      "kind": "function",
+      "signature": "(self, prepared)"
+    },
+    "Optimization/operation/places.py::Naive._quickest": {
+      "decorators": [],
+      "doc": "The free bin quickest to put into from `(x, y)`; with `ahead`, of those not behind.",
+      "is_async": false,
+      "kind": "function",
+      "signature": "(self, channel: str, kind: tuple, free: np.ndarray, x: float, y: float, ahead: bool) -> int | None"
+    },
+    "Optimization/operation/places.py::Naive.load": {
+      "decorators": [],
+      "doc": "A putter's seconds for a load put away as `place` said.",
+      "is_async": false,
+      "kind": "function",
+      "signature": "(self, channel: str, units: Sequence, bins: Sequence, trip: Sequence[int]) -> float"
+    },
+    "Optimization/operation/places.py::Naive.place": {
+      "decorators": [],
+      "doc": "`([(kind, aisle, bin) or None, ...], [index, ...])`: a bin for every pack, and the packs that have one in the order they are put\naway.  `free` is `{kind: [an aisle's free bins, a mask], ...}`; the bins given are taken.",
+      "is_async": false,
+      "kind": "function",
+      "signature": "(self, channel: str, units: Sequence, free: Mapping) -> tuple"
+    },
+    "Optimization/operation/places.py::Naive.spots": {
+      "decorators": [],
+      "doc": "`(x, y, seconds there)` of an aisle's bins, bay by bay: the time at the bin is a typical pack's.",
+      "is_async": false,
+      "kind": "function",
+      "signature": "(self, channel: str, kind: tuple) -> tuple"
+    },
+    "Optimization/operation/places.py::_TYPICAL": {
+      "decorators": [],
+      "doc": null,
+      "kind": "const",
+      "signature": null,
+      "value_preview": "60"
     },
     "Optimization/operation/putaway.py": {
       "decorators": [],
@@ -11523,6 +11597,13 @@
       "kind": "function",
       "signature": "(self, items: dict, known: dict, s: dict)"
     },
+    "Optimization/operation/small.py::_Plan.aisle": {
+      "decorators": [],
+      "doc": "The bins of one aisle of this kind, `((x, y), ...)`, bay by bay from the lowest up, and its length.",
+      "is_async": false,
+      "kind": "function",
+      "signature": "(self, kind: tuple) -> tuple"
+    },
     "Optimization/operation/small.py::_Plan.level": {
       "decorators": [],
       "doc": "`(reorder point, level)`.  Where fulfillment does not stock the item the store holds what the two\nwould have held between them.  Planning for the two channels' orders as one would hold about a quarter\nless, and miss more.",
@@ -11543,6 +11624,13 @@
       "is_async": false,
       "kind": "function",
       "signature": "(self, name: str, stocked) -> dict"
+    },
+    "Optimization/operation/small.py::_Plan.rack": {
+      "decorators": [],
+      "doc": "The aisles built for `need` packs of this kind at once: whole aisles, as `build_aisles` has them.",
+      "is_async": false,
+      "kind": "function",
+      "signature": "(self, kind: tuple, need: float) -> Rack"
     },
     "Optimization/operation/small.py::_Plan.racks": {
       "decorators": [],
@@ -12077,9 +12165,28 @@
     },
     "Optimization/operation/units.py": {
       "decorators": [],
-      "doc": "units.py -- the site without bins: what is ordered, bought, delivered, packed and missed, day by day.\n\nTHE SITE'S OWN RULES on units alone.  Trailers, the dock, packing, who gets what, whose shelf fills an order and when to\nbuy are `receiving`, `packing` and `stock`, unchanged; only the shelves are replaced, by the packs of each item with no\nplace.  So it is a calculation and not a second set of rules.  Its days take about a tenth of the full site's; what is prepared\nbefore the first is the same for both.\n\nWHAT IT TAKES FOR GRANTED: every pack is put away the day it is ready, in a bin of its own, and so is picked from tomorrow.  That is the\none way bins and putters reach back to stock, and it fails when putters cannot keep up or bins run out.  Goods moved from\nthe store's shelves to fulfillment's are not covered, as the store's pickers must be done first: `store_keeps`\n'point' is refused, and at 'level' nothing moves.\n\nWHAT IT HANDS ON: `ready`, the packs of each day in the order they leave packing, on their pallet or cart; what each\nchannel's shelves are asked for (`asked`); how many bins of each kind the day needs (`bins`); and packing's hours, which are\ncomplete.  A bin is needed from the day its pack is ready, and until the day after it is emptied.  ASSUMED: of an item's packs of one size\nthe older is emptied first, where the site goes by place; it matters only when they are of different kinds.\n\nORDERS ARE DRAWN, always the same for one seed: the orders, trailers and lots are those of the full site (`small.run`).\n`several` runs many seeds, and chance is told from the spread between them.",
+      "doc": "units.py -- the site without bins: what is ordered, bought, delivered, packed and missed, day by day.\n\nTHE SITE'S OWN RULES on units alone.  Trailers, the dock, packing, who gets what, whose shelf fills an order and when to\nbuy are `receiving`, `packing` and `stock`, unchanged; only the shelves are replaced, by the packs of each item with no\nplace.  So it is a calculation and not a second set of rules.  Its days take about a tenth of the full site's; what is prepared\nbefore the first is the same for both.\n\nPUTTERS AND BINS reach back to stock in one way: goods put away later are picked later.  Left alone, every pack is put away the day\nit is ready, in a bin of its own, and is picked from tomorrow.  Given `Limits`, a pack takes the smallest kind of bin that suits it and has\none free, or waits for one, and a load waits for a putter, by the rules of `putaway`.  Which bin it goes to and how long a load takes\nare a rule's to say (`places`).  Goods moved from the store's shelves to fulfillment's are not covered, as the store's pickers must be done first: `store_keeps`\n'point' is refused, and at 'level' nothing moves.\n\nWHAT IT HANDS ON: `ready`, the packs of each day in the order they leave packing, on their pallet or cart; what each\nchannel's shelves are asked for (`asked`); how many bins of each kind the day needs (`bins`); and packing's hours, which are\ncomplete.  A bin is needed from the day its pack is ready, and until the day after it is emptied.\n\nOF AN ITEM'S PACKS WITH AS MANY UNITS the site empties the one in the lowest place first, and within limits so does this.  Without them no\nplace is known but the kind of bin, by which aisles are numbered.  ASSUMED then: the newer is lower; `newer=False` is the other way, and\nthe two show how much it matters.\n\nORDERS ARE DRAWN, always the same for one seed: the orders, trailers and lots are those of the full site (`small.run`).\n`several` runs many seeds, and chance is told from the spread between them.",
       "kind": "module",
       "signature": null
+    },
+    "Optimization/operation/units.py::Limits": {
+      "decorators": [],
+      "doc": "What holds put-away back.",
+      "kind": "class",
+      "signature": "(NamedTuple)"
+    },
+    "Optimization/operation/units.py::Pack": {
+      "decorators": [],
+      "doc": "In a bin; without `Limits` only its kind is known, and the rest is 0.",
+      "kind": "class",
+      "signature": ""
+    },
+    "Optimization/operation/units.py::Pack.__init__": {
+      "decorators": [],
+      "doc": null,
+      "is_async": false,
+      "kind": "function",
+      "signature": "(self, sku, units: int, bin_: tuple, day: int)"
     },
     "Optimization/operation/units.py::Packs": {
       "decorators": [],
@@ -12092,14 +12199,14 @@
       "doc": null,
       "is_async": false,
       "kind": "function",
-      "signature": "(self)"
+      "signature": "(self, newer: bool=True)"
     },
     "Optimization/operation/units.py::Packs.add": {
       "decorators": [],
       "doc": null,
       "is_async": false,
       "kind": "function",
-      "signature": "(self, unit) -> None"
+      "signature": "(self, unit, bin_: tuple, day: int) -> None"
     },
     "Optimization/operation/units.py::Packs.pickable": {
       "decorators": [],
@@ -12126,11 +12233,46 @@
       "doc": null,
       "is_async": false,
       "kind": "function",
-      "signature": "(self, prepared, strategy: Strategy, s: dict)"
+      "signature": "(self, prepared, strategy: Strategy, s: dict, limits: Limits | None=None, newer: bool=True)"
+    },
+    "Optimization/operation/units.py::Units._assign": {
+      "decorators": [],
+      "doc": "A bin for every pack, of the smallest kind that suits it with one free, in the aisle and the order the rule says; taken at once.",
+      "is_async": false,
+      "kind": "function",
+      "signature": "(self, loads: Sequence) -> None"
     },
     "Optimization/operation/units.py::Units._check": {
       "decorators": [],
       "doc": "Every unit ever bought is on a trailer, unpacked, on a cart, on its way to a shelf, on one, or sold.",
+      "is_async": false,
+      "kind": "function",
+      "signature": "(self) -> None"
+    },
+    "Optimization/operation/units.py::Units._open": {
+      "decorators": [],
+      "doc": "Every item at its level, its packs in the order `day.Site.stock_up` puts them away.",
+      "is_async": false,
+      "kind": "function",
+      "signature": "(self, p, s: dict) -> None"
+    },
+    "Optimization/operation/units.py::Units._put_away": {
+      "decorators": [],
+      "doc": "The loads in the order they are ready, until the day ends; `{channel: loads left}`.",
+      "is_async": false,
+      "kind": "function",
+      "signature": "(self) -> dict"
+    },
+    "Optimization/operation/units.py::Units._shelve": {
+      "decorators": [],
+      "doc": null,
+      "is_async": false,
+      "kind": "function",
+      "signature": "(self, day: int) -> None"
+    },
+    "Optimization/operation/units.py::Units.end": {
+      "decorators": [],
+      "doc": "What was put away on the last day is on the shelves, for whoever counts them.",
       "is_async": false,
       "kind": "function",
       "signature": "(self) -> None"
@@ -12141,6 +12283,19 @@
       "is_async": false,
       "kind": "function",
       "signature": "(self, demand: dict) -> dict"
+    },
+    "Optimization/operation/units.py::Units.seconds": {
+      "decorators": [],
+      "doc": "A putter's, for a load; none without limits.",
+      "is_async": false,
+      "kind": "function",
+      "signature": "(self, w: Waiting) -> float"
+    },
+    "Optimization/operation/units.py::Waiting": {
+      "decorators": [],
+      "doc": "A load whose packs have a bin each, on its way.",
+      "kind": "class",
+      "signature": "(NamedTuple)"
     },
     "Optimization/operation/units.py::_one": {
       "decorators": [],
@@ -12156,19 +12311,26 @@
       "kind": "function",
       "signature": "(prepared, s: dict) -> dict"
     },
-    "Optimization/operation/units.py::run": {
+    "Optimization/operation/units.py::limits": {
       "decorators": [],
-      "doc": "Every day of the site `small.run` would run, without its bins: the same names for the same counts.",
+      "doc": "The bins of the building `small.build` would build, its putters, and the naive put.",
       "is_async": false,
       "kind": "function",
-      "signature": "(cut: dict, strategy: Strategy, s: dict, values: dict | None=None) -> dict"
+      "signature": "(prepared, s: dict, need: dict | None=None) -> Limits"
+    },
+    "Optimization/operation/units.py::run": {
+      "decorators": [],
+      "doc": "Every day of the site `small.run` would run, without its bins: the same names for the same counts.  `limited`: its putters and the\nnumber of its bins hold it back (`Limits`).  `packs`: also every pack, `[item, units, kind of bin, day put away, [[day, units picked]]]`.",
+      "is_async": false,
+      "kind": "function",
+      "signature": "(cut: dict, strategy: Strategy, s: dict, values: dict | None=None, limited: bool=False, packs: bool=False) -> dict"
     },
     "Optimization/operation/units.py::several": {
       "decorators": [],
       "doc": "`run` for each of `seeds`, in their order.",
       "is_async": false,
       "kind": "function",
-      "signature": "(cut: dict, strategy: Strategy, s: dict, seeds: Sequence[int], values: dict | None=None, workers: int=4) -> list"
+      "signature": "(cut: dict, strategy: Strategy, s: dict, seeds: Sequence[int], values: dict | None=None, workers: int=4, limited: bool=False) -> list"
     },
     "Optimization/persistence/Picking_Data.py": {
       "decorators": [],
