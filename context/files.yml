@@ -1051,6 +1051,19 @@ files:
     key_symbols:
       - {name: "Crew", file: "Optimization/operation/clock.py", kind: "class"}
     notes: ""
+  "Optimization/operation/confirm.py":
+    purpose: "The formulas against saved runs: the error of each check, with intervals from resampled seeds that all hold together, and what cannot be judged said so."
+    layer: "optimization"
+    key_symbols:
+      - {name: "SEEDS", file: "Optimization/operation/confirm.py", kind: "const"}
+      - {name: "ALIKE", file: "Optimization/operation/confirm.py", kind: "const"}
+      - {name: "NotCovered", file: "Optimization/operation/confirm.py", kind: "class"}
+      - {name: "Formula", file: "Optimization/operation/confirm.py", kind: "class"}
+      - {name: "intervals", file: "Optimization/operation/confirm.py", kind: "function"}
+      - {name: "Row", file: "Optimization/operation/confirm.py", kind: "class"}
+      - {name: "confirm", file: "Optimization/operation/confirm.py", kind: "function"}
+      - {name: "table", file: "Optimization/operation/confirm.py", kind: "function"}
+    notes: ""
   "Optimization/operation/day.py":
     purpose: "The order of a day: carries each department's list to the next, and checks that every unit is accounted for."
     layer: "optimization"
@@ -1775,6 +1788,8 @@ files:
       - {name: "PackPicking", file: "Optimization/simconfig/models/pick.py", kind: "class"}
       - {name: "alone_chance", file: "Optimization/simconfig/models/pick.py", kind: "function"}
       - {name: "swap_inches", file: "Optimization/simconfig/models/pick.py", kind: "function"}
+      - {name: "CART_CHANGES", file: "Optimization/simconfig/models/pick.py", kind: "const"}
+      - {name: "cart_changes", file: "Optimization/simconfig/models/pick.py", kind: "function"}
       - {name: "pack_picking", file: "Optimization/simconfig/models/pick.py", kind: "function"}
     notes: ""
   "Optimization/simconfig/models/put.py":
@@ -1803,6 +1818,18 @@ files:
       - {name: "UNITS", file: "Optimization/simconfig/models/reorders.py", kind: "const"}
       - {name: "REORDERS", file: "Optimization/simconfig/models/reorders.py", kind: "const"}
       - {name: "section_flows", file: "Optimization/simconfig/models/reorders.py", kind: "function"}
+    notes: ""
+  "Optimization/simconfig/models/shelf.py":
+    purpose: "One bin, one shelf and several, day by day from what is sold: when each empties, and the stops, walking, lifting and hours of picking from standing stock."
+    layer: "optimization"
+    key_symbols:
+      - {name: "Place", file: "Optimization/simconfig/models/shelf.py", kind: "class"}
+      - {name: "Item", file: "Optimization/simconfig/models/shelf.py", kind: "class"}
+      - {name: "a_day", file: "Optimization/simconfig/models/shelf.py", kind: "function"}
+      - {name: "Selling", file: "Optimization/simconfig/models/shelf.py", kind: "class"}
+      - {name: "Days", file: "Optimization/simconfig/models/shelf.py", kind: "class"}
+      - {name: "shelf_days", file: "Optimization/simconfig/models/shelf.py", kind: "function"}
+      - {name: "shelves_days", file: "Optimization/simconfig/models/shelf.py", kind: "function"}
     notes: ""
   "Optimization/simconfig/staffing.py":
     purpose: "the calibrated era's staffing DERIVATION, as a pure module."
@@ -5890,6 +5917,25 @@ files:
       - {name: "test_a_larger_bin_is_used_only_when_the_smaller_ones_are_full", file: "Tests/unit/test_naive_put.py", kind: "function"}
       - {name: "test_goods_with_nowhere_to_go_are_returned_and_not_priced", file: "Tests/unit/test_naive_put.py", kind: "function"}
     notes: ""
+  "Tests/unit/test_operation_confirm.py":
+    purpose: "The cart-change rule against the pickers' own cart, whether the intervals hold together, and what confirm says, refuses and does not judge."
+    layer: "tests"
+    key_symbols:
+      - {name: "test_a_change_by_hand", file: "Tests/unit/test_operation_confirm.py", kind: "function"}
+      - {name: "test_it_is_what_the_cart_rule_comes_to", file: "Tests/unit/test_operation_confirm.py", kind: "function"}
+      - {name: "test_the_intervals_hold_together", file: "Tests/unit/test_operation_confirm.py", kind: "function"}
+      - {name: "test_the_interval_of_a_small_sample_worked_out_apart", file: "Tests/unit/test_operation_confirm.py", kind: "function"}
+      - {name: "test_what_chance_cannot_be_told_from_is_refused", file: "Tests/unit/test_operation_confirm.py", kind: "function"}
+      - {name: "SEEDS", file: "Tests/unit/test_operation_confirm.py", kind: "const"}
+      - {name: "folders", file: "Tests/unit/test_operation_confirm.py", kind: "function"}
+      - {name: "test_the_formula_and_the_run_are_added_up_over_the_same_days", file: "Tests/unit/test_operation_confirm.py", kind: "function"}
+      - {name: "test_the_error_is_the_run_less_the_formula_and_the_table_says_what_it_rests_on", file: "Tests/unit/test_operation_confirm.py", kind: "function"}
+      - {name: "test_moves_are_not_picks_and_what_the_formula_does_not_cover_is_said", file: "Tests/unit/test_operation_confirm.py", kind: "function"}
+      - {name: "test_a_check_that_cannot_be_judged_leaves_the_others_alone", file: "Tests/unit/test_operation_confirm.py", kind: "function"}
+      - {name: "test_the_table_and_its_words", file: "Tests/unit/test_operation_confirm.py", kind: "function"}
+      - {name: "test_what_cannot_be_compared_is_refused", file: "Tests/unit/test_operation_confirm.py", kind: "function"}
+      - {name: "test_the_command_prints_it", file: "Tests/unit/test_operation_confirm.py", kind: "function"}
+    notes: ""
   "Tests/unit/test_operation_day.py":
     purpose: "The day-by-day path: days worked by hand, the dock limit, last-in-first-out trailers, put-away that carries over, debts missed once, and the same inputs for every rule."
     layer: "tests"
@@ -7120,6 +7166,19 @@ files:
       - {name: "test_the_split_spec_is_read_at_call_time_not_import_time", file: "Tests/unit/test_settings_module.py", kind: "function"}
       - {name: "test_the_worker_payload_carries_the_queue_split", file: "Tests/unit/test_settings_module.py", kind: "function"}
       - {name: "test_the_pick_half_of_the_table_stays_in_the_swept_registry", file: "Tests/unit/test_settings_module.py", kind: "function"}
+    notes: ""
+  "Tests/unit/test_shelf_model.py":
+    purpose: "The bin and shelf equations by hand, by counting every case, and against the simulator's own shelves, stock and pickers."
+    layer: "tests"
+    key_symbols:
+      - {name: "VALUES", file: "Tests/unit/test_shelf_model.py", kind: "const"}
+      - {name: "ONES", file: "Tests/unit/test_shelf_model.py", kind: "const"}
+      - {name: "test_one_bin_when_every_line_takes_one_unit", file: "Tests/unit/test_shelf_model.py", kind: "function"}
+      - {name: "test_a_day_of_lines_of_many_units", file: "Tests/unit/test_shelf_model.py", kind: "function"}
+      - {name: "test_bins_of_one_item_need_nothing_together", file: "Tests/unit/test_shelf_model.py", kind: "function"}
+      - {name: "test_a_shelf_against_the_simulators_own", file: "Tests/unit/test_shelf_model.py", kind: "function"}
+      - {name: "test_a_shelf_by_hand", file: "Tests/unit/test_shelf_model.py", kind: "function"}
+      - {name: "test_shelves_add_up_and_an_item_may_lie_in_several", file: "Tests/unit/test_shelf_model.py", kind: "function"}
     notes: ""
   "Tests/unit/test_shift_end.py":
     purpose: "the drain-or-cap rule: off the clock, or the whistle, whichever first."

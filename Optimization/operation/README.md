@@ -26,7 +26,8 @@ receiving --landed--> packing --ready--> put-away --shelved--> stock --picked-->
 | `small.py` | a small warehouse cut from a generated catalogue, built from a description's inputs |
 | `experiment.py` | one complete description of an experiment as a file, and its runs |
 | `results.py` | the saved results: a file for each run with its inputs, equations, events and code version; what a report reads |
-| `__main__.py` | the commands: `write`, `check` and `run` an experiment; `report`, `trace` and `verify` its results |
+| `confirm.py` | the formulas against saved runs: the error of each, with intervals that all hold together |
+| `__main__.py` | the commands: `write`, `check` and `run` an experiment; `report`, `trace`, `verify` and `confirm` its results |
 
 **The departments work at the same time.** They are worked out one after another only because goods move one way
 within a day. Worker counts say when work is done, not what it costs.

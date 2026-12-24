@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Optimization.operation.confirm · ILO code map</title>
+<link rel="stylesheet" href="../assets/arch.css">
+</head><body>
+<header class="topbar">
+  <a class="title" href="../index.html">ILO code map</a>
+  <nav><a href="../explorer.html">Explorer</a> · <a href="../layers.html">Layers</a> · <a href="../catalog.html">Files</a> · <a href="../inefficiency.html">Inefficiency</a></nav>
+</header>
+<main>
+<article class="node" id="nOptimization_operation_confirm_py" data-id="Optimization/operation/confirm.py">
+<nav class="crumbs"><a href="../layers.html">optimization</a> <span class="sep">›</span> <span class="here"><code>Optimization/operation/confirm.py</code></span></nav>
+<h1><span class="kind kind-module">module</span> <code>Optimization.operation.confirm</code></h1>
+<p class="meta">layer <span class="chip">optimization</span> · file <a href="../files/nOptimization_operation_confirm_py.html"><code>Optimization/operation/confirm.py</code></a></p>
+
+<pre class="sig"><code>Optimization.operation.confirm</code></pre>
+<section class="doc">confirm.py -- the formulas against the runs, with what chance allows and no margin.
+
+A CHECK is one number that a formula predicts and a run counts, for one channel, over the days after `warm`.  Its
+error in a run is what the run came to less what the formula says of that run, so a day more or less busy
+than usual is not an error.  One run is one observation, because its days are not independent.
+
+ALL INTERVALS HOLD TOGETHER.  `intervals` draws whole seeds again and again, keeps the largest distance of any
+check from its own mean in each draw, measured in its own standard error, and makes every interval as wide as
+95 draws in 100 stay within.  So the chance that any one of them misses its true error is about 5%, however
+many there are, and checks that go together cost less.  Experiments confirmed together need the same seeds.
+
+WHAT IT SAYS.  Zero inside: `none found`, and the interval is how large an error could still be there.  Zero
+outside: `measured`, and between what.  It never says a formula is right.  NOT JUDGED, with the reason, is a check
+the formula does not cover, or one that comes out the same in so many runs that chance cannot be told from
+them: that would give no width, or a false one, and it is left out of the rest.  AN INTERVAL IS FOR THE SETTINGS IT WAS
+RUN AT, and for these goods.
+
+WHAT EACH CHECK TAKES FROM THE RUN is said beside it.  A formula given the run&#x27;s own picks is tested on what it adds
+to them, and not on whether the picks could have been foreseen.</section>
+<section class="rel"><h2>Imports <span class="count">(4)</span></h2><ul><li><a href="nOptimization_operation_experiment_py.html"><code>Optimization.operation.experiment</code></a> <span class="dim">Optimization/operation/experiment.py</span></li><li><a href="nOptimization_operation_results_py.html"><code>Optimization.operation.results</code></a> <span class="dim">Optimization/operation/results.py</span></li><li><a href="nOptimization_simconfig_models_pick_py.html"><code>Optimization.simconfig.models.pick</code></a> <span class="dim">Optimization/simconfig/models/pick.py</span></li><li><a href="nWarehouse_layout_Aisle_Dimensions_py.html"><code>Warehouse.layout.Aisle_Dimensions</code></a> <span class="dim">Warehouse/layout/Aisle_Dimensions.py</span></li></ul></section><section class="rel"><h2>Imported by <span class="count">(1)</span></h2><ul><li><a href="nOptimization_operation___main___py.html"><code>Optimization.operation.__main__</code></a> <span class="dim">Optimization/operation/__main__.py</span></li></ul></section><section class="rel"><h2>Defines <span class="count">(12)</span></h2><ul><li><a href="nOptimization_operation_confirm_py__ALIKE.html"><code>ALIKE</code></a> <span class="dim">Optimization/operation/confirm.py</span></li><li><a href="nOptimization_operation_confirm_py__Formula.html"><code>Formula</code></a> <span class="dim">Optimization/operation/confirm.py</span></li><li><a href="nOptimization_operation_confirm_py__NotCovered.html"><code>NotCovered</code></a> <span class="dim">Optimization/operation/confirm.py</span></li><li><a href="nOptimization_operation_confirm_py__Row.html"><code>Row</code></a> <span class="dim">Optimization/operation/confirm.py</span></li><li><a href="nOptimization_operation_confirm_py__SEEDS.html"><code>SEEDS</code></a> <span class="dim">Optimization/operation/confirm.py</span></li><li><a href="nOptimization_operation_confirm_py___cart_changes.html"><code>_cart_changes</code></a> <span class="dim">Optimization/operation/confirm.py</span></li><li><a href="nOptimization_operation_confirm_py___differ.html"><code>_differ</code></a> <span class="dim">Optimization/operation/confirm.py</span></li><li><a href="nOptimization_operation_confirm_py___rows.html"><code>_rows</code></a> <span class="dim">Optimization/operation/confirm.py</span></li><li><a href="nOptimization_operation_confirm_py__confirm.html"><code>confirm</code></a> <span class="dim">Optimization/operation/confirm.py</span></li><li><a href="nOptimization_operation_confirm_py__intervals.html"><code>intervals</code></a> <span class="dim">Optimization/operation/confirm.py</span></li><li><a href="nOptimization_operation_confirm_py__table.html"><code>table</code></a> <span class="dim">Optimization/operation/confirm.py</span></li><li><a href="nOptimization_operation_confirm_py__Row_verdict.html"><code>verdict</code></a> <span class="dim">Optimization/operation/confirm.py</span></li></ul></section>
+<p class="actions"><a class="btn" href="../explorer.html?focus=nOptimization_operation_confirm_py">Open in explorer ▸</a><a class="btn" rel="external" href="https://github.com/EdgyPage/Inventory_Location_Optimizer/blob/main/Optimization/operation/confirm.py">Source ↗</a></p>
+</article>
+</main>
+</body></html>

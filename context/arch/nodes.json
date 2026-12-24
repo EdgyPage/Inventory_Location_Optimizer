@@ -10179,7 +10179,7 @@
     },
     "Optimization/operation/__main__.py": {
       "decorators": [],
-      "doc": "The commands of `Optimization.operation`:\n\n    python -m Optimization.operation write first.json --profile <folder> --name first --question \"...\"\n    python -m Optimization.operation check first.json --profile <folder>\n    python -m Optimization.operation run first.json --profile <folder> --out <results folder>\n    python -m Optimization.operation report <results folder>\n    python -m Optimization.operation trace <results folder> store picking        (or: all total)\n    python -m Optimization.operation verify <results folder>\n\n`write` makes a description from the usual values (`experiment`), and `run` runs all of it and saves every run\n(`results`).  The last three read only what was saved: the summary, how one line of it came about, and a\ncheck that every file is as it was saved and every hour follows from its equations.  What is refused is said in one\nline, and the command ends with 2.",
+      "doc": "The commands of `Optimization.operation`:\n\n    python -m Optimization.operation write first.json --profile <folder> --name first --question \"...\"\n    python -m Optimization.operation check first.json --profile <folder>\n    python -m Optimization.operation run first.json --profile <folder> --out <results folder>\n    python -m Optimization.operation report <results folder>\n    python -m Optimization.operation trace <results folder> store picking        (or: all total)\n    python -m Optimization.operation verify <results folder>\n    python -m Optimization.operation confirm <results folder> [<another> ...]\n\n`write` makes a description from the usual values (`experiment`), and `run` runs all of it and saves every run\n(`results`).  The others read only what was saved: the summary, how one line of it came about, a\ncheck that every file is as it was saved and every hour follows from its equations, and how far the formulas are\nfrom the runs (`confirm`).    What is refused is said in one\nline, and the command ends with 2.",
       "kind": "module",
       "signature": null
     },
@@ -10257,6 +10257,95 @@
       "is_async": false,
       "kind": "function",
       "signature": "(self, ready: float) -> float | None"
+    },
+    "Optimization/operation/confirm.py": {
+      "decorators": [],
+      "doc": "confirm.py -- the formulas against the runs, with what chance allows and no margin.\n\nA CHECK is one number that a formula predicts and a run counts, for one channel, over the days after `warm`.  Its\nerror in a run is what the run came to less what the formula says of that run, so a day more or less busy\nthan usual is not an error.  One run is one observation, because its days are not independent.\n\nALL INTERVALS HOLD TOGETHER.  `intervals` draws whole seeds again and again, keeps the largest distance of any\ncheck from its own mean in each draw, measured in its own standard error, and makes every interval as wide as\n95 draws in 100 stay within.  So the chance that any one of them misses its true error is about 5%, however\nmany there are, and checks that go together cost less.  Experiments confirmed together need the same seeds.\n\nWHAT IT SAYS.  Zero inside: `none found`, and the interval is how large an error could still be there.  Zero\noutside: `measured`, and between what.  It never says a formula is right.  NOT JUDGED, with the reason, is a check\nthe formula does not cover, or one that comes out the same in so many runs that chance cannot be told from\nthem: that would give no width, or a false one, and it is left out of the rest.  AN INTERVAL IS FOR THE SETTINGS IT WAS\nRUN AT, and for these goods.\n\nWHAT EACH CHECK TAKES FROM THE RUN is said beside it.  A formula given the run's own picks is tested on what it adds\nto them, and not on whether the picks could have been foreseen.",
+      "kind": "module",
+      "signature": null
+    },
+    "Optimization/operation/confirm.py::ALIKE": {
+      "decorators": [],
+      "doc": null,
+      "kind": "const",
+      "signature": null,
+      "value_preview": "0.01"
+    },
+    "Optimization/operation/confirm.py::Formula": {
+      "decorators": [],
+      "doc": null,
+      "kind": "class",
+      "signature": "(NamedTuple)"
+    },
+    "Optimization/operation/confirm.py::NotCovered": {
+      "decorators": [],
+      "doc": "A run the formula says nothing about.",
+      "kind": "class",
+      "signature": "(Exception)"
+    },
+    "Optimization/operation/confirm.py::Row": {
+      "decorators": [],
+      "doc": null,
+      "kind": "class",
+      "signature": "(NamedTuple)"
+    },
+    "Optimization/operation/confirm.py::Row.verdict": {
+      "decorators": [
+        "property"
+      ],
+      "doc": null,
+      "is_async": false,
+      "kind": "function",
+      "signature": "(self) -> str"
+    },
+    "Optimization/operation/confirm.py::SEEDS": {
+      "decorators": [],
+      "doc": null,
+      "kind": "const",
+      "signature": null,
+      "value_preview": "10"
+    },
+    "Optimization/operation/confirm.py::_cart_changes": {
+      "decorators": [],
+      "doc": "What `models.pick.cart_changes` says of the run's own picks, and what the run came to.",
+      "is_async": false,
+      "kind": "function",
+      "signature": "(record: dict, channel: str) -> dict"
+    },
+    "Optimization/operation/confirm.py::_differ": {
+      "decorators": [],
+      "doc": "Whether enough runs differ that a draw of them seldom holds one value only.",
+      "is_async": false,
+      "kind": "function",
+      "signature": "(values: Sequence[float]) -> bool"
+    },
+    "Optimization/operation/confirm.py::_rows": {
+      "decorators": [],
+      "doc": "Every event of `task` after the first days, as `(times, {column: value})`.",
+      "is_async": false,
+      "kind": "function",
+      "signature": "(record: dict, dept: str, channel: str, task: str)"
+    },
+    "Optimization/operation/confirm.py::confirm": {
+      "decorators": [],
+      "doc": "`[Row]` for `[(label, runs)]`, each `runs` the records of one experiment with one strategy (`results.load`).",
+      "is_async": false,
+      "kind": "function",
+      "signature": "(experiments: Sequence[tuple], names: Sequence[str] | None=None) -> list"
+    },
+    "Optimization/operation/confirm.py::intervals": {
+      "decorators": [],
+      "doc": "`[(low, mean, high)]` for each column of `errors`, one row a seed, all of which hold together.",
+      "is_async": false,
+      "kind": "function",
+      "signature": "(errors: Sequence[Sequence[float]], *, draws: int=DRAWS, seed: int=0) -> list"
+    },
+    "Optimization/operation/confirm.py::table": {
+      "decorators": [],
+      "doc": "What a reader is shown: every check, and how the intervals are to be read.",
+      "is_async": false,
+      "kind": "function",
+      "signature": "(rows: Sequence[Row], seeds: int) -> str"
     },
     "Optimization/operation/day.py": {
       "decorators": [],
@@ -17266,7 +17355,7 @@
     },
     "Optimization/simconfig/models/__init__.py": {
       "decorators": [],
-      "doc": "models -- the composed closed-form models, one module per question.\n\nEach module builds `Warehouse.kernel.closed_form.Model`s out of the kernel's expression tree and\nthe existing closed forms beside it (`coverage`, `staffing`, `expected_travel`, `fragmentation`),\nwhich enter through `Call` nodes rather than being re-implemented.  Every equation that models a\nsimulator or record function is registered with a `Mirror` and held equal to it by\n`Tests/unit/test_closed_form.py`.\n\n  levels     where a SKU's equilibrium units come from (the declaration)\n  reorders   when a reorder fires, how often, and what lands\n  churn      how much picking an inbound decision reaches, how long a ranked rule\n             keeps finding good bins, and what any unloading order could move\n  inbound    shipped items to pallets and trailers (next fit), and loads to crews\n  pick       a day's picking under either drain order; the aisles a day opens; what\n             one location is worth (the Palm form, where affinity enters)\n  put        one cart of small goods put away stop by stop, with digging for a particular\n             item (the seconds are `simconfig.tasks`)\n  dock       the two throughput gates: doors held for whole trailers (rho_door) and the\n             one-picker-per-aisle ceiling on picking (k*)",
+      "doc": "models -- the composed closed-form models, one module per question.\n\nEach module builds `Warehouse.kernel.closed_form.Model`s out of the kernel's expression tree and\nthe existing closed forms beside it (`coverage`, `staffing`, `expected_travel`, `fragmentation`),\nwhich enter through `Call` nodes rather than being re-implemented.  Every equation that models a\nsimulator or record function is registered with a `Mirror` and held equal to it by\n`Tests/unit/test_closed_form.py`.\n\n  levels     where a SKU's equilibrium units come from (the declaration)\n  reorders   when a reorder fires, how often, and what lands\n  churn      how much picking an inbound decision reaches, how long a ranked rule\n             keeps finding good bins, and what any unloading order could move\n  inbound    shipped items to pallets and trailers (next fit), and loads to crews\n  pick       a day's picking under either drain order; the aisles a day opens; what\n             one location is worth (the Palm form, where affinity enters)\n  shelf      one bin, one shelf and several, day by day from what is sold: when each\n             empties, and the stops, walking and hours of picking from it\n  put        one cart of small goods put away stop by stop, with digging for a particular\n             item (the seconds are `simconfig.tasks`)\n  dock       the two throughput gates: doors held for whole trailers (rho_door) and the\n             one-picker-per-aisle ceiling on picking (k*)",
       "kind": "module",
       "signature": null
     },
@@ -17958,6 +18047,13 @@
       "kind": "module",
       "signature": null
     },
+    "Optimization/simconfig/models/pick.py::CART_CHANGES": {
+      "decorators": [],
+      "doc": null,
+      "kind": "const",
+      "signature": null,
+      "value_preview": "parse_model('cart changes', '\\ngap = squares / (2 * volume)\\nchanges = volume / (cart - gap)\\nlifted = 2 * climbs / volume\\n', doc='A cart is changed at the first pick that does not fit. Where one ..."
+    },
     "Optimization/simconfig/models/pick.py::FairShare": {
       "decorators": [],
       "doc": "The same share where every other is an item there that day with a chance of its own, once however\noften it is ordered: the mean of 1 / (1 + N) is the integral over u in (0, 1) of product(1 - p u).\n`add` an item's chance, and `share` is the part of an even split with those added so far.",
@@ -18041,6 +18137,13 @@
       "is_async": false,
       "kind": "function",
       "signature": "(other_lines: float) -> float"
+    },
+    "Optimization/simconfig/models/pick.py::cart_changes": {
+      "decorators": [],
+      "doc": "`CART_CHANGES` for picks with these sums; nothing picked changes nothing.",
+      "is_async": false,
+      "kind": "function",
+      "signature": "(volume: float, squares: float, climbs: float, cart: float) -> dict"
     },
     "Optimization/simconfig/models/pick.py::colocation_delta": {
       "decorators": [],
@@ -18254,6 +18357,106 @@
       "is_async": false,
       "kind": "function",
       "signature": "(skus: list) -> dict"
+    },
+    "Optimization/simconfig/models/shelf.py": {
+      "decorators": [],
+      "doc": "shelf.py -- a bin, and then a shelf of bins, day by day from what is sold: no draws and no run.\n\nONE BIN.  An item's bins are emptied one after another, so each holds a stretch of the item's units: the bin with\n`ahead` units before it and `units` of its own holds the stretch from `ahead` to `ahead + units`.  Everything it does\nfollows from the units sold so far, C(t):\n\n    left on day t      =  ahead + units - C(t), kept between 0 and units\n    free               when C(t) >= ahead + units\n    visited on day t   when what is sold that day reaches into its stretch\n\nLines come by chance (Poisson, `lines` a day on average) and each takes units by the item's own law, so the chances of\nevery C(t) are known: the day before's, with one more day added.  That is exact.\n\nSEVERAL SHELVES: expected days add up over aisles, `opened` then being how many are.  An item's bins may lie in several.\nWhat does not add up is when the last picker is done.\n\nONE SHELF is an aisle with bins of many items.  Items are ordered apart, so the chance that a day needs nothing from\nsome set of bins is the product over the items of the chance each needs nothing there.  From that come the days the\naisle is opened, how far in the picker walks and how much the platform moves:\n\n    farthest stop   =  sum over stretches of the aisle of  length x (1 - chance nothing beyond is needed)\n    lift            =  column by column: from where the platform stands to the nearer of the column's lowest and\n                       highest stop, then to the other, where it stands next\n\nSTANDING STOCK ONLY: nothing is put away while it empties.  A new pack would change the order the bins are emptied in, since the\nsmallest is taken first.  ASSUMED: items are ordered apart, and a day's lines are pure chance; and, for the lift alone, what is\nneeded in one column says nothing of the next.",
+      "kind": "module",
+      "signature": null
+    },
+    "Optimization/simconfig/models/shelf.py::Days": {
+      "decorators": [],
+      "doc": "Expected on each day 1, 2, ...",
+      "kind": "class",
+      "signature": "(NamedTuple)"
+    },
+    "Optimization/simconfig/models/shelf.py::Item": {
+      "decorators": [],
+      "doc": null,
+      "kind": "class",
+      "signature": "(NamedTuple)"
+    },
+    "Optimization/simconfig/models/shelf.py::Place": {
+      "decorators": [],
+      "doc": "A bin with a pack in it.",
+      "kind": "class",
+      "signature": "(NamedTuple)"
+    },
+    "Optimization/simconfig/models/shelf.py::Selling": {
+      "decorators": [],
+      "doc": "What is sold of one item: `sold[t][k]` is the chance that exactly k units are by the end of day t.  Beyond `top`,\nall the units there are, nothing more needs to be known.",
+      "kind": "class",
+      "signature": ""
+    },
+    "Optimization/simconfig/models/shelf.py::Selling.__init__": {
+      "decorators": [],
+      "doc": null,
+      "is_async": false,
+      "kind": "function",
+      "signature": "(self, item: Item, top: int, days: int)"
+    },
+    "Optimization/simconfig/models/shelf.py::Selling.free": {
+      "decorators": [],
+      "doc": "The chance that the bin is empty at the end of day 0, 1, .. `days`.",
+      "is_async": false,
+      "kind": "function",
+      "signature": "(self, ahead: int, units: int) -> np.ndarray"
+    },
+    "Optimization/simconfig/models/shelf.py::Selling.left": {
+      "decorators": [],
+      "doc": "Units expected in it at the end of each day.",
+      "is_async": false,
+      "kind": "function",
+      "signature": "(self, ahead: int, units: int) -> np.ndarray"
+    },
+    "Optimization/simconfig/models/shelf.py::Selling.untouched": {
+      "decorators": [],
+      "doc": "The chance that day 1, 2, .. needs nothing from any of these `(ahead, units)`.",
+      "is_async": false,
+      "kind": "function",
+      "signature": "(self, stretches: Sequence[tuple]) -> np.ndarray"
+    },
+    "Optimization/simconfig/models/shelf.py::Selling.visited": {
+      "decorators": [],
+      "doc": null,
+      "is_async": false,
+      "kind": "function",
+      "signature": "(self, ahead: int, units: int) -> np.ndarray"
+    },
+    "Optimization/simconfig/models/shelf.py::_lift": {
+      "decorators": [],
+      "doc": "`(inches the platform moves, its height at the last stop)`, expected on each day.",
+      "is_async": false,
+      "kind": "function",
+      "signature": "(places: Sequence[Place], none: Callable, days: int) -> tuple"
+    },
+    "Optimization/simconfig/models/shelf.py::a_day": {
+      "decorators": [],
+      "doc": "The chance that 0, 1, .. `top` units are sold in a day (Panjer's recursion).",
+      "is_async": false,
+      "kind": "function",
+      "signature": "(item: Item, top: int) -> np.ndarray"
+    },
+    "Optimization/simconfig/models/shelf.py::shelf_days": {
+      "decorators": [],
+      "doc": "Picking from one aisle.  `places` in the order its stops are made, nearest first; every bin of an item that is\nemptied before one of these counts in its `ahead`, wherever it is.  `selling`: `{sku: Selling}`, if known already.",
+      "is_async": false,
+      "kind": "function",
+      "signature": "(places: Sequence[Place], items: dict, values: Values, days: int, selling: dict | None=None) -> Days"
+    },
+    "Optimization/simconfig/models/shelf.py::shelf_days.none": {
+      "decorators": [],
+      "doc": null,
+      "is_async": false,
+      "kind": "function",
+      "signature": "(some: Sequence[Place]) -> np.ndarray"
+    },
+    "Optimization/simconfig/models/shelf.py::shelves_days": {
+      "decorators": [],
+      "doc": "Picking from every aisle, `{aisle: [Place]}`: what is expected of each adds up, whatever they share.",
+      "is_async": false,
+      "kind": "function",
+      "signature": "(places: dict, items: dict, values: Values, days: int) -> Days"
     },
     "Optimization/simconfig/staffing.py": {
       "decorators": [],

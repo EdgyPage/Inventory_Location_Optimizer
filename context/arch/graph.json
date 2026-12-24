@@ -9176,6 +9176,11 @@
       "src": "Optimization/operation/__main__.py"
     },
     {
+      "dst": "Optimization/operation/confirm.py",
+      "kind": "imports",
+      "src": "Optimization/operation/__main__.py"
+    },
+    {
       "dst": "Optimization/operation/experiment.py",
       "kind": "imports",
       "src": "Optimization/operation/__main__.py"
@@ -9212,6 +9217,16 @@
     },
     {
       "dst": "Optimization/operation/__main__.py::_write",
+      "kind": "calls",
+      "src": "Optimization/operation/__main__.py::_do"
+    },
+    {
+      "dst": "Optimization/operation/confirm.py::confirm",
+      "kind": "calls",
+      "src": "Optimization/operation/__main__.py::_do"
+    },
+    {
+      "dst": "Optimization/operation/confirm.py::table",
       "kind": "calls",
       "src": "Optimization/operation/__main__.py::_do"
     },
@@ -9284,6 +9299,91 @@
       "dst": "Optimization/operation/__main__.py::_do",
       "kind": "calls",
       "src": "Optimization/operation/__main__.py::main"
+    },
+    {
+      "dst": "Optimization/operation/confirm.py::Formula",
+      "kind": "calls",
+      "src": "Optimization/operation/confirm.py"
+    },
+    {
+      "dst": "Optimization/operation/confirm.py::_cart_changes",
+      "kind": "ref",
+      "src": "Optimization/operation/confirm.py"
+    },
+    {
+      "dst": "Optimization/operation/experiment.py",
+      "kind": "imports",
+      "src": "Optimization/operation/confirm.py"
+    },
+    {
+      "dst": "Optimization/operation/results.py",
+      "kind": "imports",
+      "src": "Optimization/operation/confirm.py"
+    },
+    {
+      "dst": "Optimization/simconfig/models/pick.py",
+      "kind": "imports",
+      "src": "Optimization/operation/confirm.py"
+    },
+    {
+      "dst": "Warehouse/layout/Aisle_Dimensions.py",
+      "kind": "imports",
+      "src": "Optimization/operation/confirm.py"
+    },
+    {
+      "dst": "Optimization/operation/confirm.py::NotCovered",
+      "kind": "calls",
+      "src": "Optimization/operation/confirm.py::_cart_changes"
+    },
+    {
+      "dst": "Optimization/operation/confirm.py::_rows",
+      "kind": "calls",
+      "src": "Optimization/operation/confirm.py::_cart_changes"
+    },
+    {
+      "dst": "Optimization/operation/experiment.py::Experiment.from_text",
+      "kind": "calls",
+      "src": "Optimization/operation/confirm.py::_cart_changes"
+    },
+    {
+      "dst": "Optimization/operation/results.py::_priced",
+      "kind": "calls",
+      "src": "Optimization/operation/confirm.py::_cart_changes"
+    },
+    {
+      "dst": "Optimization/simconfig/models/pick.py::cart_changes",
+      "kind": "calls",
+      "src": "Optimization/operation/confirm.py::_cart_changes"
+    },
+    {
+      "dst": "Optimization/simconfig/models/pick.py::swap_inches",
+      "kind": "calls",
+      "src": "Optimization/operation/confirm.py::_cart_changes"
+    },
+    {
+      "dst": "Warehouse/layout/Aisle_Dimensions.py::aisle_width_for",
+      "kind": "calls",
+      "src": "Optimization/operation/confirm.py::_cart_changes"
+    },
+    {
+      "dst": "Optimization/operation/confirm.py::Row",
+      "kind": "calls",
+      "src": "Optimization/operation/confirm.py::confirm"
+    },
+    {
+      "dst": "Optimization/operation/confirm.py::_differ",
+      "kind": "calls",
+      "src": "Optimization/operation/confirm.py::confirm"
+    },
+    {
+      "dst": "Optimization/operation/confirm.py::intervals",
+      "kind": "calls",
+      "src": "Optimization/operation/confirm.py::confirm"
+    },
+    {
+      "dst": "Optimization/operation/confirm.py::_differ",
+      "kind": "ref",
+      "src": "Optimization/operation/confirm.py::intervals"
     },
     {
       "dst": "Optimization/operation/handoffs.py",
@@ -16651,6 +16751,11 @@
       "src": "Optimization/simconfig/models/load.py::Prices.trip"
     },
     {
+      "dst": "Optimization/simconfig/equation_text.py",
+      "kind": "imports",
+      "src": "Optimization/simconfig/models/pick.py"
+    },
+    {
       "dst": "Optimization/simconfig/expected_travel.py",
       "kind": "imports",
       "src": "Optimization/simconfig/models/pick.py"
@@ -16674,6 +16779,11 @@
       "dst": "Warehouse/kernel/closed_form.py::Sym",
       "kind": "calls",
       "src": "Optimization/simconfig/models/pick.py"
+    },
+    {
+      "dst": "Optimization/simconfig/equation_text.py::parse_model",
+      "kind": "calls",
+      "src": "Optimization/simconfig/models/pick.py::CART_CHANGES"
     },
     {
       "dst": "Warehouse/kernel/closed_form.py::Equation",
@@ -16849,6 +16959,51 @@
       "dst": "Optimization/simconfig/models/reorders.py::renewal_lines",
       "kind": "calls",
       "src": "Optimization/simconfig/models/reorders.py::renewal_lines_noisy"
+    },
+    {
+      "dst": "Optimization/simconfig/tasks.py",
+      "kind": "imports",
+      "src": "Optimization/simconfig/models/shelf.py"
+    },
+    {
+      "dst": "Optimization/simconfig/models/shelf.py::a_day",
+      "kind": "calls",
+      "src": "Optimization/simconfig/models/shelf.py::Selling.__init__"
+    },
+    {
+      "dst": "Optimization/simconfig/models/shelf.py::Selling.untouched",
+      "kind": "calls",
+      "src": "Optimization/simconfig/models/shelf.py::Selling.visited"
+    },
+    {
+      "dst": "Optimization/simconfig/models/shelf.py::Days",
+      "kind": "calls",
+      "src": "Optimization/simconfig/models/shelf.py::shelf_days"
+    },
+    {
+      "dst": "Optimization/simconfig/models/shelf.py::Selling",
+      "kind": "calls",
+      "src": "Optimization/simconfig/models/shelf.py::shelf_days"
+    },
+    {
+      "dst": "Optimization/simconfig/models/shelf.py::_lift",
+      "kind": "calls",
+      "src": "Optimization/simconfig/models/shelf.py::shelf_days"
+    },
+    {
+      "dst": "Optimization/simconfig/models/shelf.py::Days",
+      "kind": "calls",
+      "src": "Optimization/simconfig/models/shelf.py::shelves_days"
+    },
+    {
+      "dst": "Optimization/simconfig/models/shelf.py::Selling",
+      "kind": "calls",
+      "src": "Optimization/simconfig/models/shelf.py::shelves_days"
+    },
+    {
+      "dst": "Optimization/simconfig/models/shelf.py::shelf_days",
+      "kind": "calls",
+      "src": "Optimization/simconfig/models/shelf.py::shelves_days"
     },
     {
       "dst": "Inbound/pack.py",
@@ -39278,6 +39433,110 @@
       "public": true
     },
     {
+      "file": "Optimization/operation/confirm.py",
+      "id": "Optimization/operation/confirm.py",
+      "kind": "module",
+      "module": "Optimization/operation/confirm.py",
+      "name": "Optimization.operation.confirm",
+      "public": true
+    },
+    {
+      "file": "Optimization/operation/confirm.py",
+      "id": "Optimization/operation/confirm.py::ALIKE",
+      "kind": "const",
+      "module": "Optimization/operation/confirm.py",
+      "name": "ALIKE",
+      "public": true
+    },
+    {
+      "file": "Optimization/operation/confirm.py",
+      "id": "Optimization/operation/confirm.py::Formula",
+      "kind": "class",
+      "module": "Optimization/operation/confirm.py",
+      "name": "Formula",
+      "public": true
+    },
+    {
+      "file": "Optimization/operation/confirm.py",
+      "id": "Optimization/operation/confirm.py::NotCovered",
+      "kind": "class",
+      "module": "Optimization/operation/confirm.py",
+      "name": "NotCovered",
+      "public": true
+    },
+    {
+      "file": "Optimization/operation/confirm.py",
+      "id": "Optimization/operation/confirm.py::Row",
+      "kind": "class",
+      "module": "Optimization/operation/confirm.py",
+      "name": "Row",
+      "public": true
+    },
+    {
+      "file": "Optimization/operation/confirm.py",
+      "id": "Optimization/operation/confirm.py::Row.verdict",
+      "kind": "function",
+      "module": "Optimization/operation/confirm.py",
+      "name": "verdict",
+      "public": true
+    },
+    {
+      "file": "Optimization/operation/confirm.py",
+      "id": "Optimization/operation/confirm.py::SEEDS",
+      "kind": "const",
+      "module": "Optimization/operation/confirm.py",
+      "name": "SEEDS",
+      "public": true
+    },
+    {
+      "file": "Optimization/operation/confirm.py",
+      "id": "Optimization/operation/confirm.py::_cart_changes",
+      "kind": "function",
+      "module": "Optimization/operation/confirm.py",
+      "name": "_cart_changes",
+      "public": false
+    },
+    {
+      "file": "Optimization/operation/confirm.py",
+      "id": "Optimization/operation/confirm.py::_differ",
+      "kind": "function",
+      "module": "Optimization/operation/confirm.py",
+      "name": "_differ",
+      "public": false
+    },
+    {
+      "file": "Optimization/operation/confirm.py",
+      "id": "Optimization/operation/confirm.py::_rows",
+      "kind": "function",
+      "module": "Optimization/operation/confirm.py",
+      "name": "_rows",
+      "public": false
+    },
+    {
+      "file": "Optimization/operation/confirm.py",
+      "id": "Optimization/operation/confirm.py::confirm",
+      "kind": "function",
+      "module": "Optimization/operation/confirm.py",
+      "name": "confirm",
+      "public": true
+    },
+    {
+      "file": "Optimization/operation/confirm.py",
+      "id": "Optimization/operation/confirm.py::intervals",
+      "kind": "function",
+      "module": "Optimization/operation/confirm.py",
+      "name": "intervals",
+      "public": true
+    },
+    {
+      "file": "Optimization/operation/confirm.py",
+      "id": "Optimization/operation/confirm.py::table",
+      "kind": "function",
+      "module": "Optimization/operation/confirm.py",
+      "name": "table",
+      "public": true
+    },
+    {
       "file": "Optimization/operation/day.py",
       "id": "Optimization/operation/day.py",
       "kind": "module",
@@ -48111,6 +48370,14 @@
     },
     {
       "file": "Optimization/simconfig/models/pick.py",
+      "id": "Optimization/simconfig/models/pick.py::CART_CHANGES",
+      "kind": "const",
+      "module": "Optimization/simconfig/models/pick.py",
+      "name": "CART_CHANGES",
+      "public": true
+    },
+    {
+      "file": "Optimization/simconfig/models/pick.py",
       "id": "Optimization/simconfig/models/pick.py::FairShare",
       "kind": "class",
       "module": "Optimization/simconfig/models/pick.py",
@@ -48203,6 +48470,14 @@
       "kind": "function",
       "module": "Optimization/simconfig/models/pick.py",
       "name": "alone_chance",
+      "public": true
+    },
+    {
+      "file": "Optimization/simconfig/models/pick.py",
+      "id": "Optimization/simconfig/models/pick.py::cart_changes",
+      "kind": "function",
+      "module": "Optimization/simconfig/models/pick.py",
+      "name": "cart_changes",
       "public": true
     },
     {
@@ -48451,6 +48726,126 @@
       "kind": "function",
       "module": "Optimization/simconfig/models/reorders.py",
       "name": "section_flows",
+      "public": true
+    },
+    {
+      "file": "Optimization/simconfig/models/shelf.py",
+      "id": "Optimization/simconfig/models/shelf.py",
+      "kind": "module",
+      "module": "Optimization/simconfig/models/shelf.py",
+      "name": "Optimization.simconfig.models.shelf",
+      "public": true
+    },
+    {
+      "file": "Optimization/simconfig/models/shelf.py",
+      "id": "Optimization/simconfig/models/shelf.py::Days",
+      "kind": "class",
+      "module": "Optimization/simconfig/models/shelf.py",
+      "name": "Days",
+      "public": true
+    },
+    {
+      "file": "Optimization/simconfig/models/shelf.py",
+      "id": "Optimization/simconfig/models/shelf.py::Item",
+      "kind": "class",
+      "module": "Optimization/simconfig/models/shelf.py",
+      "name": "Item",
+      "public": true
+    },
+    {
+      "file": "Optimization/simconfig/models/shelf.py",
+      "id": "Optimization/simconfig/models/shelf.py::Place",
+      "kind": "class",
+      "module": "Optimization/simconfig/models/shelf.py",
+      "name": "Place",
+      "public": true
+    },
+    {
+      "file": "Optimization/simconfig/models/shelf.py",
+      "id": "Optimization/simconfig/models/shelf.py::Selling",
+      "kind": "class",
+      "module": "Optimization/simconfig/models/shelf.py",
+      "name": "Selling",
+      "public": true
+    },
+    {
+      "file": "Optimization/simconfig/models/shelf.py",
+      "id": "Optimization/simconfig/models/shelf.py::Selling.__init__",
+      "kind": "function",
+      "module": "Optimization/simconfig/models/shelf.py",
+      "name": "__init__",
+      "public": false
+    },
+    {
+      "file": "Optimization/simconfig/models/shelf.py",
+      "id": "Optimization/simconfig/models/shelf.py::Selling.free",
+      "kind": "function",
+      "module": "Optimization/simconfig/models/shelf.py",
+      "name": "free",
+      "public": true
+    },
+    {
+      "file": "Optimization/simconfig/models/shelf.py",
+      "id": "Optimization/simconfig/models/shelf.py::Selling.left",
+      "kind": "function",
+      "module": "Optimization/simconfig/models/shelf.py",
+      "name": "left",
+      "public": true
+    },
+    {
+      "file": "Optimization/simconfig/models/shelf.py",
+      "id": "Optimization/simconfig/models/shelf.py::Selling.untouched",
+      "kind": "function",
+      "module": "Optimization/simconfig/models/shelf.py",
+      "name": "untouched",
+      "public": true
+    },
+    {
+      "file": "Optimization/simconfig/models/shelf.py",
+      "id": "Optimization/simconfig/models/shelf.py::Selling.visited",
+      "kind": "function",
+      "module": "Optimization/simconfig/models/shelf.py",
+      "name": "visited",
+      "public": true
+    },
+    {
+      "file": "Optimization/simconfig/models/shelf.py",
+      "id": "Optimization/simconfig/models/shelf.py::_lift",
+      "kind": "function",
+      "module": "Optimization/simconfig/models/shelf.py",
+      "name": "_lift",
+      "public": false
+    },
+    {
+      "file": "Optimization/simconfig/models/shelf.py",
+      "id": "Optimization/simconfig/models/shelf.py::a_day",
+      "kind": "function",
+      "module": "Optimization/simconfig/models/shelf.py",
+      "name": "a_day",
+      "public": true
+    },
+    {
+      "file": "Optimization/simconfig/models/shelf.py",
+      "id": "Optimization/simconfig/models/shelf.py::shelf_days",
+      "kind": "function",
+      "module": "Optimization/simconfig/models/shelf.py",
+      "name": "shelf_days",
+      "public": true
+    },
+    {
+      "file": "Optimization/simconfig/models/shelf.py",
+      "id": "Optimization/simconfig/models/shelf.py::shelf_days.none",
+      "kind": "function",
+      "module": "Optimization/simconfig/models/shelf.py",
+      "name": "none",
+      "public": true
+    },
+    {
+      "file": "Optimization/simconfig/models/shelf.py",
+      "id": "Optimization/simconfig/models/shelf.py::shelves_days",
+      "kind": "function",
+      "module": "Optimization/simconfig/models/shelf.py",
+      "name": "shelves_days",
       "public": true
     },
     {

@@ -37,6 +37,7 @@ from typing import NamedTuple
 
 import numpy as np
 
+from Optimization.simconfig.equation_text import parse_model
 from Optimization.simconfig.tasks import PICK, Values
 from Warehouse.kernel.closed_form import Call, Equation, Model, Sym
 
@@ -220,6 +221,32 @@ def swap_inches(values: Values, aisle_length: float) -> float:
     spacing, lane = values['spacing_ft'], values.lane / 12.0
     point = values['swap_group'] * spacing / 2.0
     return 12.0 * (2 * lane + point + spacing ** 2 / point if lane else aisle_length / 12.0 + point)
+
+
+#: How often a picker's cart is changed, from what is picked.  With v the volume of one pick and y its height:
+#: `volume` is the sum of v, `squares` of v^2 and `climbs` of v y.
+CART_CHANGES = parse_model('cart changes', """
+gap = squares / (2 * volume)
+changes = volume / (cart - gap)
+lifted = 2 * climbs / volume
+""", doc='A cart is changed at the first pick that does not fit.  Where one cart ends and the next begins falls anywhere '
+         'in the run of picks, so a pick is the one that does not fit in proportion to its volume, and the space left '
+         'is anything from none of it to all of it: half, on average.  Hence E[v^2] / 2 E[v] of every cart is empty, '
+         'and the picker stands at the height of a pick chosen by volume.  One cart runs on from day to day, so days do '
+         'not matter.  ASSUMED: picks are small beside the cart and differ in size.  Of made-up picks spread '
+         'evenly up to a fifth of the cart the count is right to 0.01%, up to half of it 0.5% high, and up to all of it '
+         '12.5% high; picks all of one size, a twentieth of the cart, 2.6% high if twenty just fit and 2.6% low if they '
+         'just do not.  And the cart has been changed a few times already: the first one starts empty.')
+
+
+def cart_changes(volume: float, squares: float, climbs: float, cart: float) -> dict:
+    """`CART_CHANGES` for picks with these sums; nothing picked changes nothing."""
+    if not volume:
+        return {'gap': 0.0, 'changes': 0.0, 'lifted': 0.0}
+    if squares > volume * cart * (1 + 1e-9):
+        raise ValueError('picks are larger than the cart, by their average weighted by volume')
+    r = CART_CHANGES.evaluate({'volume': volume, 'squares': squares, 'climbs': climbs, 'cart': cart})
+    return {k: r[k] for k in ('gap', 'changes', 'lifted')}
 
 
 def pack_picking(values: Values, *, x: float, y: float, units: float, line: float,

@@ -6,10 +6,12 @@
     python -m Optimization.operation report <results folder>
     python -m Optimization.operation trace <results folder> store picking        (or: all total)
     python -m Optimization.operation verify <results folder>
+    python -m Optimization.operation confirm <results folder> [<another> ...]
 
 `write` makes a description from the usual values (`experiment`), and `run` runs all of it and saves every run
-(`results`).  The last three read only what was saved: the summary, how one line of it came about, and a
-check that every file is as it was saved and every hour follows from its equations.  What is refused is said in one
+(`results`).  The others read only what was saved: the summary, how one line of it came about, a
+check that every file is as it was saved and every hour follows from its equations, and how far the formulas are
+from the runs (`confirm`).    What is refused is said in one
 line, and the command ends with 2.
 """
 from __future__ import annotations
@@ -23,7 +25,7 @@ from collections import Counter
 if __package__ in (None, ''):
     sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..')))
 
-from Optimization.operation import results, small
+from Optimization.operation import confirm, results, small
 from Optimization.operation.experiment import Experiment, describe, setting
 from Optimization.operation.strategy import BINS, PICKS, TRAILERS, Strategy
 
@@ -68,6 +70,8 @@ def _args(argv):
             p.add_argument('--seed', type=int, help='the first described, if left out')
             for choice in ('bins', 'trailer', 'picks'):
                 p.add_argument('--' + choice, help='the first described, if left out')
+    p = todo.add_parser('confirm', help='the formulas against the runs, with what chance allows')
+    p.add_argument('folders', nargs='+', help='experiments with the same seeds and one strategy each')
     a = ap.parse_args(argv)
     for what, usual in (('bins', [Strategy.bins]), ('seeds', [1]), ('change', [])):
         if a.todo == 'write':                               # an option given twice adds to itself
@@ -125,6 +129,13 @@ def _do(a) -> int:
         done = results.run_all(a.out, e, cut, a.workers)
         print(f'{len(done)} runs made, {len(e.runs) - len(done)} already there\n')
         a.folder = a.out
+    if a.todo == 'confirm':
+        loaded = [results.load(f) for f in a.folders]
+        rows = confirm.confirm([(f'{d["name"]} ({runs[0]["experiment"]})', runs) for d, runs in loaded])
+        for d, runs in loaded:
+            print(_heading(d, runs) + '\n')
+        print(confirm.table(rows, len(loaded[0].runs)))
+        return 0
     saved = results.load(a.folder)
     if a.todo == 'trace':
         fits = [r for r in saved.runs if a.seed in (None, r['settings']['seed'])
