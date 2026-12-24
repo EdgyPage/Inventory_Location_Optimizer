@@ -1053,6 +1053,24 @@ files:
       - {name: "Day", file: "Optimization/operation/day.py", kind: "class"}
       - {name: "Site", file: "Optimization/operation/day.py", kind: "class"}
     notes: ""
+  "Optimization/operation/experiment.py":
+    purpose: "One complete description of an experiment as a file: goods by fingerprint, every setting and task time with its source, strategies and seeds; writes, checks and runs it (CLI)."
+    layer: "optimization"
+    key_symbols:
+      - {name: "FORMAT", file: "Optimization/operation/experiment.py", kind: "const"}
+      - {name: "WORDS", file: "Optimization/operation/experiment.py", kind: "const"}
+      - {name: "MAY_BE_ZERO", file: "Optimization/operation/experiment.py", kind: "const"}
+      - {name: "AT_MOST_ONE", file: "Optimization/operation/experiment.py", kind: "const"}
+      - {name: "ONLY_IF_SHARED", file: "Optimization/operation/experiment.py", kind: "const"}
+      - {name: "NOT_ZERO", file: "Optimization/operation/experiment.py", kind: "const"}
+      - {name: "SITE_WIDE", file: "Optimization/operation/experiment.py", kind: "const"}
+      - {name: "fingerprint", file: "Optimization/operation/experiment.py", kind: "function"}
+      - {name: "Run", file: "Optimization/operation/experiment.py", kind: "class"}
+      - {name: "Experiment", file: "Optimization/operation/experiment.py", kind: "class"}
+      - {name: "describe", file: "Optimization/operation/experiment.py", kind: "function"}
+      - {name: "run_all", file: "Optimization/operation/experiment.py", kind: "function"}
+      - {name: "main", file: "Optimization/operation/experiment.py", kind: "function"}
+    notes: ""
   "Optimization/operation/handoffs.py":
     purpose: "The lists departments pass to one another, when each row is ready, and what passing one costs in labour and time (0 for now)."
     layer: "optimization"
@@ -1077,8 +1095,6 @@ files:
     purpose: "One channel's picks worked aisle by aisle by several pickers, with one running cart and a finish time."
     layer: "optimization"
     key_symbols:
-      - {name: "SWAP_GROUP", file: "Optimization/operation/picking.py", kind: "const"}
-      - {name: "AISLE_SPACING_FT", file: "Optimization/operation/picking.py", kind: "const"}
       - {name: "Picked", file: "Optimization/operation/picking.py", kind: "class"}
       - {name: "Picking", file: "Optimization/operation/picking.py", kind: "class"}
     notes: ""
@@ -1102,12 +1118,11 @@ files:
       - {name: "Shelves", file: "Optimization/operation/shelves.py", kind: "class"}
     notes: ""
   "Optimization/operation/small.py":
-    purpose: "Cuts a small warehouse from a generated catalogue and compares assignment functions on the same orders, trailers and naive opening layout (CLI)."
+    purpose: "Cuts a small warehouse from a generated catalogue, builds it from a description's inputs, runs it day by day, and tabulates the result."
     layer: "optimization"
     key_symbols:
       - {name: "DEFAULTS", file: "Optimization/operation/small.py", kind: "const"}
-      - {name: "LEAD_DAYS", file: "Optimization/operation/small.py", kind: "const"}
-      - {name: "HISTORY_DAYS", file: "Optimization/operation/small.py", kind: "const"}
+      - {name: "usual_values", file: "Optimization/operation/small.py", kind: "function"}
       - {name: "cut_catalogue", file: "Optimization/operation/small.py", kind: "function"}
       - {name: "share_items", file: "Optimization/operation/small.py", kind: "function"}
       - {name: "order_days", file: "Optimization/operation/small.py", kind: "function"}
@@ -1117,8 +1132,6 @@ files:
       - {name: "run", file: "Optimization/operation/small.py", kind: "function"}
       - {name: "summary", file: "Optimization/operation/small.py", kind: "function"}
       - {name: "table", file: "Optimization/operation/small.py", kind: "function"}
-      - {name: "read_args", file: "Optimization/operation/small.py", kind: "function"}
-      - {name: "main", file: "Optimization/operation/small.py", kind: "function"}
     notes: ""
   "Optimization/operation/stock.py":
     purpose: "One channel's goods on the shelves and what it owes; for the site, what to buy, which channel gets a shared item, and whose shelf fills an order."
@@ -1799,6 +1812,7 @@ files:
       - {name: "Input", file: "Optimization/simconfig/tasks.py", kind: "class"}
       - {name: "Values", file: "Optimization/simconfig/tasks.py", kind: "class"}
       - {name: "replay", file: "Optimization/simconfig/tasks.py", kind: "function"}
+      - {name: "AISLE_SPACING_FT", file: "Optimization/simconfig/tasks.py", kind: "const"}
       - {name: "channel_values", file: "Optimization/simconfig/tasks.py", kind: "function"}
       - {name: "Hours", file: "Optimization/simconfig/tasks.py", kind: "class"}
     notes: ""
@@ -4059,6 +4073,8 @@ files:
       - {name: "test_v3_deterministic_and_without_replacement", file: "Tests/unit/test_batch_sampler_v3.py", kind: "function"}
       - {name: "test_v3_weight_model_favors_heavy_candidates", file: "Tests/unit/test_batch_sampler_v3.py", kind: "function"}
       - {name: "test_fingerprint_v3_distinct_from_v1_and_v2", file: "Tests/unit/test_batch_sampler_v3.py", kind: "function"}
+      - {name: "test_a_new_affinity_at_an_old_address_never_gets_the_old_map", file: "Tests/unit/test_batch_sampler_v3.py", kind: "function"}
+      - {name: "test_the_map_is_built_once_and_nothing_large_is_kept", file: "Tests/unit/test_batch_sampler_v3.py", kind: "function"}
     notes: ""
   "Tests/unit/test_batch_shortfall.py":
     purpose: "demand that could not be reached is now sayable."
@@ -5848,7 +5864,33 @@ files:
       - {name: "test_a_bin_must_suit_the_goods", file: "Tests/unit/test_operation_day.py", kind: "function"}
       - {name: "test_digging_is_worked_out_and_not_taken_from_the_bin_choice", file: "Tests/unit/test_operation_day.py", kind: "function"}
       - {name: "test_the_lowest_total_rules_differ_in_who_opens_an_aisle_and_know_its_direction", file: "Tests/unit/test_operation_day.py", kind: "function"}
-      - {name: "test_the_command_line_names_the_strategies", file: "Tests/unit/test_operation_day.py", kind: "function"}
+    notes: ""
+  "Tests/unit/test_operation_experiment.py":
+    purpose: "One description of an experiment always gives the same runs (`Optimization/operation/experiment.py`)."
+    layer: "tests"
+    key_symbols:
+      - {name: "ROOT", file: "Tests/unit/test_operation_experiment.py", kind: "const"}
+      - {name: "SMALL", file: "Tests/unit/test_operation_experiment.py", kind: "const"}
+      - {name: "CUT", file: "Tests/unit/test_operation_experiment.py", kind: "const"}
+      - {name: "test_a_description_survives_its_file", file: "Tests/unit/test_operation_experiment.py", kind: "function"}
+      - {name: "test_the_same_file_gives_the_same_numbers_in_another_program", file: "Tests/unit/test_operation_experiment.py", kind: "function"}
+      - {name: "test_runs_do_not_touch_one_another", file: "Tests/unit/test_operation_experiment.py", kind: "function"}
+      - {name: "test_a_description_changed_nothing_about_the_run", file: "Tests/unit/test_operation_experiment.py", kind: "function"}
+      - {name: "test_the_order_links_are_listed_in_changes_nothing", file: "Tests/unit/test_operation_experiment.py", kind: "function"}
+      - {name: "test_every_setting_and_time_is_in_the_id_except_the_warm_days", file: "Tests/unit/test_operation_experiment.py", kind: "function"}
+      - {name: "test_the_trailer_and_pick_rules_are_in_the_id", file: "Tests/unit/test_operation_experiment.py", kind: "function"}
+      - {name: "test_every_setting_reaches_the_run", file: "Tests/unit/test_operation_experiment.py", kind: "function"}
+      - {name: "test_every_task_time_reaches_the_run", file: "Tests/unit/test_operation_experiment.py", kind: "function"}
+      - {name: "test_every_run_input_that_was_once_fixed_in_the_code_can_be_read_back", file: "Tests/unit/test_operation_experiment.py", kind: "function"}
+      - {name: "test_the_usual_values_and_the_walk_to_change_a_cart", file: "Tests/unit/test_operation_experiment.py", kind: "function"}
+      - {name: "test_what_does_not_decide_a_number_is_not_in_the_id", file: "Tests/unit/test_operation_experiment.py", kind: "function"}
+      - {name: "test_the_goods_are_checked_and_every_part_of_them_counts", file: "Tests/unit/test_operation_experiment.py", kind: "function"}
+      - {name: "test_a_file_that_is_not_complete_is_refused", file: "Tests/unit/test_operation_experiment.py", kind: "function"}
+      - {name: "test_a_usual_value_that_changes_later_leaves_an_old_file_alone", file: "Tests/unit/test_operation_experiment.py", kind: "function"}
+      - {name: "test_a_change_says_it_was_declared_and_must_name_an_input", file: "Tests/unit/test_operation_experiment.py", kind: "function"}
+      - {name: "test_the_command_writes_checks_and_runs_a_file", file: "Tests/unit/test_operation_experiment.py", kind: "function"}
+      - {name: "test_the_command_refuses_before_it_starts", file: "Tests/unit/test_operation_experiment.py", kind: "function"}
+      - {name: "test_the_command_takes_rules_of_every_kind", file: "Tests/unit/test_operation_experiment.py", kind: "function"}
     notes: ""
   "Tests/unit/test_operation_shared.py":
     purpose: "Items both channels sell: who gets a lot, whose shelf fills an order, when the site buys, and how the small warehouse chooses them."

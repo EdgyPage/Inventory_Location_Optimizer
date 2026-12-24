@@ -21,7 +21,8 @@ receiving --landed--> packing --ready--> put-away --shelved--> stock --picked-->
 | `stock.py` | what is on the shelves and owed; for the site, what to buy, who gets it, and whose shelf fills an order |
 | `picking.py` | the pickers' aisles and cart |
 | `shelves.py` | bins: free, held, or full; used by stock |
-| `small.py` | a small warehouse cut from a generated catalogue, and the command that runs it |
+| `small.py` | a small warehouse cut from a generated catalogue, built from a description's inputs |
+| `experiment.py` | one complete description of an experiment as a file, its runs, and the command that writes, checks and runs it |
 
 **The departments work at the same time.** They are worked out one after another only because goods move one way
 within a day. Worker counts say when work is done, not what it costs.
@@ -32,6 +33,10 @@ defaults are the naive operation: the first trailer to arrive, the naive put, an
 **An item both channels sell** has an order in each. It is bought for the site, gets its channel when it is packed
 (fulfillment first), and what fulfillment's shelf cannot fill is picked from the store's the same day, after the store's
 own orders. When fulfillment falls to its reorder point, what the store can spare also moves there, a full cart at a time.
+
+**An experiment is a file.** `python -m Optimization.operation.experiment write` puts every input in it, with its unit and
+where it came from; the same file, goods and code always give the same runs. `--set name=value` changes an input as the file is
+written and marks it declared. A file can also be edited by hand, all but the number of items, which are other goods.
 
 **A department never imports another or knows who is next.** Packing asks which channel gets a lot through a
 function it is handed, as put-away asks for its bins. To add an effect between two of them, change the handoff.

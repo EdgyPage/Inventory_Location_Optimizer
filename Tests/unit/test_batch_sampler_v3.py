@@ -26,6 +26,7 @@ fixture is a mutual-partner clique, which is what the real affinity CSR looks li
 from __future__ import annotations
 
 import random
+import weakref
 from fractions import Fraction
 
 from Warehouse.picking import Workload_Builder as wb
@@ -82,7 +83,7 @@ def test_v3_draws_k_distinct_on_the_fixture_that_breaks_v2():
     v2_failing_seeds, v3_repeats = [], 0
     for seed in range(12):
         cands, aff = _clustered_world(seed)
-        wb._partner_map_cache.clear()   # cache is keyed by id(affinity); fixtures churn ids
+        wb._partner_map_cache.clear()
         v2 = _lift_weighted_sample_v2(cands, _K, aff, rng=random.Random(1000 + seed))
         wb._partner_map_cache.clear()
         v3 = _lift_weighted_sample_v3(cands, _K, aff, rng=random.Random(1000 + seed))
@@ -264,3 +265,43 @@ def test_fingerprint_v3_distinct_from_v1_and_v2():
     assert len(set(fps.values())) == 3, f'fingerprints collided: {fps}'
     assert fps['v1'] == batch_fingerprint(inv, BatchConfig(inventory_size=30), 100, 10, None), \
         'v1 must still hash exactly as it did before any sampler field existed'
+
+
+# ── the partner-map cache ────────────────────────────────────────────────────────────────────
+
+def test_a_new_affinity_at_an_old_address_never_gets_the_old_map():
+    """An id is only good while its object lives.  A freed affinity's map used to be handed to the next one
+    made at that address: here the old entry is put under the new id by hand."""
+    class Store:                                    # what the sampler reads of an `AffinityStore`
+        _matrix, _sku_to_idx = None, {}
+    old, stale = {(1, 2): 9.0}, Store()
+    want = {5: [(6, 2.0)], 6: [(5, 2.0)]}
+    for owner in (old, weakref.ref(stale)):
+        new = {(5, 6): 2.0}
+        wb._partner_map_cache[id(new)] = owner, {1: [(2, 9.0)], 2: [(1, 9.0)]}
+        assert wb._get_partner_map(new) == want
+    store = Store()
+    wb._partner_map_cache[id(store)] = weakref.ref(stale), {1: [(2, 9.0)]}
+    assert wb._get_partner_map(store) == {}
+    del stale                                       # its owner gone altogether
+    wb._partner_map_cache[id(store)] = weakref.ref(Store()), {1: [(2, 9.0)]}
+    assert wb._get_partner_map(store) == {}
+
+
+def test_the_map_is_built_once_and_nothing_large_is_kept():
+    class Store:
+        _matrix, _sku_to_idx = None, {}
+    wb._partner_map_cache.clear()
+    links = {(1, 2): 2.0}
+    assert wb._get_partner_map(links) is wb._get_partner_map(links)
+    store = Store()
+    assert wb._get_partner_map(store) is wb._get_partner_map(store)
+    gone = weakref.ref(store)
+    del store
+    assert gone() is None                           # the cache does not keep a store in memory
+    many = [{(i, i + 1): 2.0} for i in range(20)]
+    for m in many:
+        wb._get_partner_map(m)
+    dicts = [o for o, _m in wb._partner_map_cache.values() if isinstance(o, dict)]
+    assert dicts == many[-wb._DICTS_HELD:]
+    wb._partner_map_cache.clear()

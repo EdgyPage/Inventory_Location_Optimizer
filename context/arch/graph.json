@@ -9301,6 +9301,256 @@
       "src": "Optimization/operation/day.py::Site.stock_up"
     },
     {
+      "dst": "Optimization/operation/experiment.py::main",
+      "kind": "calls",
+      "src": "Optimization/operation/experiment.py"
+    },
+    {
+      "dst": "Optimization/operation/small.py",
+      "kind": "imports",
+      "src": "Optimization/operation/experiment.py"
+    },
+    {
+      "dst": "Optimization/operation/strategy.py",
+      "kind": "imports",
+      "src": "Optimization/operation/experiment.py"
+    },
+    {
+      "dst": "Optimization/simconfig/equation_text.py",
+      "kind": "imports",
+      "src": "Optimization/operation/experiment.py"
+    },
+    {
+      "dst": "Optimization/simconfig/tasks.py",
+      "kind": "imports",
+      "src": "Optimization/operation/experiment.py"
+    },
+    {
+      "dst": "Warehouse/layout/Aisle_Dimensions.py",
+      "kind": "imports",
+      "src": "Optimization/operation/experiment.py"
+    },
+    {
+      "dst": "Optimization/operation/experiment.py::_number",
+      "kind": "calls",
+      "src": "Optimization/operation/experiment.py::Experiment.__post_init__"
+    },
+    {
+      "dst": "Optimization/operation/experiment.py::_same_names",
+      "kind": "calls",
+      "src": "Optimization/operation/experiment.py::Experiment.__post_init__"
+    },
+    {
+      "dst": "Optimization/operation/experiment.py::_same_unit",
+      "kind": "calls",
+      "src": "Optimization/operation/experiment.py::Experiment.__post_init__"
+    },
+    {
+      "dst": "Optimization/operation/experiment.py::_setting",
+      "kind": "calls",
+      "src": "Optimization/operation/experiment.py::Experiment.__post_init__"
+    },
+    {
+      "dst": "Optimization/operation/small.py::usual_values",
+      "kind": "calls",
+      "src": "Optimization/operation/experiment.py::Experiment.__post_init__"
+    },
+    {
+      "dst": "Optimization/simconfig/equation_text.py::parse_expr",
+      "kind": "calls",
+      "src": "Optimization/operation/experiment.py::Experiment._decides"
+    },
+    {
+      "dst": "Optimization/simconfig/equation_text.py::to_text",
+      "kind": "calls",
+      "src": "Optimization/operation/experiment.py::Experiment._decides"
+    },
+    {
+      "dst": "Optimization/operation/experiment.py::_inputs",
+      "kind": "calls",
+      "src": "Optimization/operation/experiment.py::Experiment._from_plain"
+    },
+    {
+      "dst": "Optimization/operation/experiment.py::_same_names",
+      "kind": "calls",
+      "src": "Optimization/operation/experiment.py::Experiment._from_plain"
+    },
+    {
+      "dst": "Optimization/operation/experiment.py::_setting",
+      "kind": "calls",
+      "src": "Optimization/operation/experiment.py::Experiment._from_plain"
+    },
+    {
+      "dst": "Optimization/operation/strategy.py::Strategy",
+      "kind": "calls",
+      "src": "Optimization/operation/experiment.py::Experiment._from_plain"
+    },
+    {
+      "dst": "Optimization/simconfig/tasks.py::Values",
+      "kind": "calls",
+      "src": "Optimization/operation/experiment.py::Experiment._from_plain"
+    },
+    {
+      "dst": "Warehouse/layout/Aisle_Dimensions.py::aisle_width_for",
+      "kind": "calls",
+      "src": "Optimization/operation/experiment.py::Experiment._from_plain"
+    },
+    {
+      "dst": "Optimization/operation/experiment.py::fingerprint",
+      "kind": "calls",
+      "src": "Optimization/operation/experiment.py::Experiment.check_goods"
+    },
+    {
+      "dst": "Optimization/operation/experiment.py::_no_constant",
+      "kind": "ref",
+      "src": "Optimization/operation/experiment.py::Experiment.from_text"
+    },
+    {
+      "dst": "Optimization/operation/experiment.py::_no_repeats",
+      "kind": "ref",
+      "src": "Optimization/operation/experiment.py::Experiment.from_text"
+    },
+    {
+      "dst": "Optimization/operation/experiment.py::_hash",
+      "kind": "calls",
+      "src": "Optimization/operation/experiment.py::Experiment.id"
+    },
+    {
+      "dst": "Optimization/operation/experiment.py::Experiment.check_goods",
+      "kind": "calls",
+      "src": "Optimization/operation/experiment.py::Experiment.run"
+    },
+    {
+      "dst": "Optimization/operation/small.py::run",
+      "kind": "calls",
+      "src": "Optimization/operation/experiment.py::Experiment.run"
+    },
+    {
+      "dst": "Optimization/operation/experiment.py::Experiment._decides",
+      "kind": "calls",
+      "src": "Optimization/operation/experiment.py::Experiment.runs"
+    },
+    {
+      "dst": "Optimization/operation/experiment.py::Run",
+      "kind": "calls",
+      "src": "Optimization/operation/experiment.py::Experiment.runs"
+    },
+    {
+      "dst": "Optimization/operation/experiment.py::_hash",
+      "kind": "calls",
+      "src": "Optimization/operation/experiment.py::Experiment.runs"
+    },
+    {
+      "dst": "Optimization/operation/experiment.py::_change",
+      "kind": "ref",
+      "src": "Optimization/operation/experiment.py::_args"
+    },
+    {
+      "dst": "Optimization/operation/experiment.py::_same_names",
+      "kind": "calls",
+      "src": "Optimization/operation/experiment.py::_inputs"
+    },
+    {
+      "dst": "Optimization/simconfig/tasks.py::Input",
+      "kind": "calls",
+      "src": "Optimization/operation/experiment.py::_inputs"
+    },
+    {
+      "dst": "Optimization/operation/experiment.py::_number",
+      "kind": "calls",
+      "src": "Optimization/operation/experiment.py::_setting"
+    },
+    {
+      "dst": "Optimization/operation/experiment.py::_same_unit",
+      "kind": "calls",
+      "src": "Optimization/operation/experiment.py::_setting"
+    },
+    {
+      "dst": "Optimization/operation/experiment.py::Experiment",
+      "kind": "calls",
+      "src": "Optimization/operation/experiment.py::describe"
+    },
+    {
+      "dst": "Optimization/operation/experiment.py::_number",
+      "kind": "calls",
+      "src": "Optimization/operation/experiment.py::describe"
+    },
+    {
+      "dst": "Optimization/operation/experiment.py::_same_names",
+      "kind": "calls",
+      "src": "Optimization/operation/experiment.py::describe"
+    },
+    {
+      "dst": "Optimization/operation/experiment.py::_setting",
+      "kind": "calls",
+      "src": "Optimization/operation/experiment.py::describe"
+    },
+    {
+      "dst": "Optimization/operation/experiment.py::fingerprint",
+      "kind": "calls",
+      "src": "Optimization/operation/experiment.py::describe"
+    },
+    {
+      "dst": "Optimization/operation/small.py::usual_values",
+      "kind": "calls",
+      "src": "Optimization/operation/experiment.py::describe"
+    },
+    {
+      "dst": "Optimization/operation/strategy.py::Strategy",
+      "kind": "calls",
+      "src": "Optimization/operation/experiment.py::describe"
+    },
+    {
+      "dst": "Optimization/operation/experiment.py::_hash",
+      "kind": "calls",
+      "src": "Optimization/operation/experiment.py::fingerprint"
+    },
+    {
+      "dst": "Optimization/operation/experiment.py::Experiment.from_text",
+      "kind": "calls",
+      "src": "Optimization/operation/experiment.py::main"
+    },
+    {
+      "dst": "Optimization/operation/experiment.py::_args",
+      "kind": "calls",
+      "src": "Optimization/operation/experiment.py::main"
+    },
+    {
+      "dst": "Optimization/operation/experiment.py::_setting",
+      "kind": "calls",
+      "src": "Optimization/operation/experiment.py::main"
+    },
+    {
+      "dst": "Optimization/operation/experiment.py::describe",
+      "kind": "calls",
+      "src": "Optimization/operation/experiment.py::main"
+    },
+    {
+      "dst": "Optimization/operation/experiment.py::run_all",
+      "kind": "calls",
+      "src": "Optimization/operation/experiment.py::main"
+    },
+    {
+      "dst": "Optimization/operation/small.py::cut_catalogue",
+      "kind": "calls",
+      "src": "Optimization/operation/experiment.py::main"
+    },
+    {
+      "dst": "Optimization/operation/small.py::table",
+      "kind": "calls",
+      "src": "Optimization/operation/experiment.py::main"
+    },
+    {
+      "dst": "Optimization/operation/strategy.py::Strategy",
+      "kind": "calls",
+      "src": "Optimization/operation/experiment.py::main"
+    },
+    {
+      "dst": "Optimization/operation/experiment.py::_one",
+      "kind": "ref",
+      "src": "Optimization/operation/experiment.py::run_all"
+    },
+    {
       "dst": "Optimization/simconfig/tasks.py",
       "kind": "imports",
       "src": "Optimization/operation/handoffs.py"
@@ -9616,7 +9866,7 @@
       "src": "Optimization/operation/small.py"
     },
     {
-      "dst": "Optimization/operation/small.py::main",
+      "dst": "Optimization/operation/small.py::_inputs",
       "kind": "calls",
       "src": "Optimization/operation/small.py"
     },
@@ -9701,9 +9951,9 @@
       "src": "Optimization/operation/small.py"
     },
     {
-      "dst": "Optimization/config/channels.py::fulfillment_pick_config",
+      "dst": "Optimization/simconfig/tasks.py::Input",
       "kind": "calls",
-      "src": "Optimization/operation/small.py::build"
+      "src": "Optimization/operation/small.py::_inputs"
     },
     {
       "dst": "Optimization/operation/day.py::Channel",
@@ -9746,7 +9996,7 @@
       "src": "Optimization/operation/small.py::build"
     },
     {
-      "dst": "Optimization/simconfig/configs/store.py::store",
+      "dst": "Optimization/operation/small.py::usual_values",
       "kind": "calls",
       "src": "Optimization/operation/small.py::build"
     },
@@ -9776,17 +10026,7 @@
       "src": "Optimization/operation/small.py::build"
     },
     {
-      "dst": "Optimization/simconfig/tasks.py::channel_values",
-      "kind": "calls",
-      "src": "Optimization/operation/small.py::build"
-    },
-    {
       "dst": "Warehouse/layout/Storage_Primitive.py::viable_storage_units",
-      "kind": "calls",
-      "src": "Optimization/operation/small.py::build"
-    },
-    {
-      "dst": "Warehouse/picking/Pick.py::PickConfig",
       "kind": "calls",
       "src": "Optimization/operation/small.py::build"
     },
@@ -9831,26 +10071,6 @@
       "src": "Optimization/operation/small.py::cut_catalogue"
     },
     {
-      "dst": "Optimization/operation/small.py::cut_catalogue",
-      "kind": "calls",
-      "src": "Optimization/operation/small.py::main"
-    },
-    {
-      "dst": "Optimization/operation/small.py::read_args",
-      "kind": "calls",
-      "src": "Optimization/operation/small.py::main"
-    },
-    {
-      "dst": "Optimization/operation/small.py::run",
-      "kind": "ref",
-      "src": "Optimization/operation/small.py::main"
-    },
-    {
-      "dst": "Optimization/operation/small.py::table",
-      "kind": "calls",
-      "src": "Optimization/operation/small.py::main"
-    },
-    {
       "dst": "Warehouse/catalog/Inventory_Builder.py::Inventory",
       "kind": "calls",
       "src": "Optimization/operation/small.py::order_days"
@@ -9864,11 +10084,6 @@
       "dst": "Warehouse/picking/Workload_Builder.py::BatchConfig",
       "kind": "calls",
       "src": "Optimization/operation/small.py::order_days"
-    },
-    {
-      "dst": "Optimization/operation/strategy.py::Strategy",
-      "kind": "calls",
-      "src": "Optimization/operation/small.py::read_args"
     },
     {
       "dst": "Optimization/operation/small.py::build",
@@ -9894,6 +10109,31 @@
       "dst": "Optimization/simconfig/models/load.py::Demand",
       "kind": "calls",
       "src": "Optimization/operation/small.py::usual_rates"
+    },
+    {
+      "dst": "Optimization/config/channels.py::fulfillment_pick_config",
+      "kind": "calls",
+      "src": "Optimization/operation/small.py::usual_values"
+    },
+    {
+      "dst": "Optimization/simconfig/configs/store.py::store",
+      "kind": "calls",
+      "src": "Optimization/operation/small.py::usual_values"
+    },
+    {
+      "dst": "Optimization/simconfig/tasks.py::channel_values",
+      "kind": "calls",
+      "src": "Optimization/operation/small.py::usual_values"
+    },
+    {
+      "dst": "Warehouse/layout/Aisle_Dimensions.py::aisle_width_for",
+      "kind": "calls",
+      "src": "Optimization/operation/small.py::usual_values"
+    },
+    {
+      "dst": "Warehouse/picking/Pick.py::PickConfig",
+      "kind": "calls",
+      "src": "Optimization/operation/small.py::usual_values"
     },
     {
       "dst": "Optimization/operation/handoffs.py",
@@ -16427,6 +16667,11 @@
     },
     {
       "dst": "Optimization/simconfig/equation_text.py::to_text",
+      "kind": "calls",
+      "src": "Optimization/simconfig/tasks.py::channel_values"
+    },
+    {
+      "dst": "Optimization/simconfig/tasks.py::Input",
       "kind": "calls",
       "src": "Optimization/simconfig/tasks.py::channel_values"
     },
@@ -38465,6 +38710,294 @@
       "public": true
     },
     {
+      "file": "Optimization/operation/experiment.py",
+      "id": "Optimization/operation/experiment.py",
+      "kind": "module",
+      "module": "Optimization/operation/experiment.py",
+      "name": "Optimization.operation.experiment",
+      "public": true
+    },
+    {
+      "file": "Optimization/operation/experiment.py",
+      "id": "Optimization/operation/experiment.py::AT_MOST_ONE",
+      "kind": "const",
+      "module": "Optimization/operation/experiment.py",
+      "name": "AT_MOST_ONE",
+      "public": true
+    },
+    {
+      "file": "Optimization/operation/experiment.py",
+      "id": "Optimization/operation/experiment.py::Experiment",
+      "kind": "class",
+      "module": "Optimization/operation/experiment.py",
+      "name": "Experiment",
+      "public": true
+    },
+    {
+      "file": "Optimization/operation/experiment.py",
+      "id": "Optimization/operation/experiment.py::Experiment.__getitem__",
+      "kind": "function",
+      "module": "Optimization/operation/experiment.py",
+      "name": "__getitem__",
+      "public": false
+    },
+    {
+      "file": "Optimization/operation/experiment.py",
+      "id": "Optimization/operation/experiment.py::Experiment.__post_init__",
+      "kind": "function",
+      "module": "Optimization/operation/experiment.py",
+      "name": "__post_init__",
+      "public": false
+    },
+    {
+      "file": "Optimization/operation/experiment.py",
+      "id": "Optimization/operation/experiment.py::Experiment._decides",
+      "kind": "function",
+      "module": "Optimization/operation/experiment.py",
+      "name": "_decides",
+      "public": false
+    },
+    {
+      "file": "Optimization/operation/experiment.py",
+      "id": "Optimization/operation/experiment.py::Experiment._from_plain",
+      "kind": "function",
+      "module": "Optimization/operation/experiment.py",
+      "name": "_from_plain",
+      "public": false
+    },
+    {
+      "file": "Optimization/operation/experiment.py",
+      "id": "Optimization/operation/experiment.py::Experiment.check_goods",
+      "kind": "function",
+      "module": "Optimization/operation/experiment.py",
+      "name": "check_goods",
+      "public": true
+    },
+    {
+      "file": "Optimization/operation/experiment.py",
+      "id": "Optimization/operation/experiment.py::Experiment.from_text",
+      "kind": "function",
+      "module": "Optimization/operation/experiment.py",
+      "name": "from_text",
+      "public": true
+    },
+    {
+      "file": "Optimization/operation/experiment.py",
+      "id": "Optimization/operation/experiment.py::Experiment.id",
+      "kind": "function",
+      "module": "Optimization/operation/experiment.py",
+      "name": "id",
+      "public": true
+    },
+    {
+      "file": "Optimization/operation/experiment.py",
+      "id": "Optimization/operation/experiment.py::Experiment.run",
+      "kind": "function",
+      "module": "Optimization/operation/experiment.py",
+      "name": "run",
+      "public": true
+    },
+    {
+      "file": "Optimization/operation/experiment.py",
+      "id": "Optimization/operation/experiment.py::Experiment.runs",
+      "kind": "function",
+      "module": "Optimization/operation/experiment.py",
+      "name": "runs",
+      "public": true
+    },
+    {
+      "file": "Optimization/operation/experiment.py",
+      "id": "Optimization/operation/experiment.py::Experiment.to_text",
+      "kind": "function",
+      "module": "Optimization/operation/experiment.py",
+      "name": "to_text",
+      "public": true
+    },
+    {
+      "file": "Optimization/operation/experiment.py",
+      "id": "Optimization/operation/experiment.py::FORMAT",
+      "kind": "const",
+      "module": "Optimization/operation/experiment.py",
+      "name": "FORMAT",
+      "public": true
+    },
+    {
+      "file": "Optimization/operation/experiment.py",
+      "id": "Optimization/operation/experiment.py::MAY_BE_ZERO",
+      "kind": "const",
+      "module": "Optimization/operation/experiment.py",
+      "name": "MAY_BE_ZERO",
+      "public": true
+    },
+    {
+      "file": "Optimization/operation/experiment.py",
+      "id": "Optimization/operation/experiment.py::NOT_ZERO",
+      "kind": "const",
+      "module": "Optimization/operation/experiment.py",
+      "name": "NOT_ZERO",
+      "public": true
+    },
+    {
+      "file": "Optimization/operation/experiment.py",
+      "id": "Optimization/operation/experiment.py::ONLY_IF_SHARED",
+      "kind": "const",
+      "module": "Optimization/operation/experiment.py",
+      "name": "ONLY_IF_SHARED",
+      "public": true
+    },
+    {
+      "file": "Optimization/operation/experiment.py",
+      "id": "Optimization/operation/experiment.py::Run",
+      "kind": "class",
+      "module": "Optimization/operation/experiment.py",
+      "name": "Run",
+      "public": true
+    },
+    {
+      "file": "Optimization/operation/experiment.py",
+      "id": "Optimization/operation/experiment.py::SITE_WIDE",
+      "kind": "const",
+      "module": "Optimization/operation/experiment.py",
+      "name": "SITE_WIDE",
+      "public": true
+    },
+    {
+      "file": "Optimization/operation/experiment.py",
+      "id": "Optimization/operation/experiment.py::WORDS",
+      "kind": "const",
+      "module": "Optimization/operation/experiment.py",
+      "name": "WORDS",
+      "public": true
+    },
+    {
+      "file": "Optimization/operation/experiment.py",
+      "id": "Optimization/operation/experiment.py::_args",
+      "kind": "function",
+      "module": "Optimization/operation/experiment.py",
+      "name": "_args",
+      "public": false
+    },
+    {
+      "file": "Optimization/operation/experiment.py",
+      "id": "Optimization/operation/experiment.py::_change",
+      "kind": "function",
+      "module": "Optimization/operation/experiment.py",
+      "name": "_change",
+      "public": false
+    },
+    {
+      "file": "Optimization/operation/experiment.py",
+      "id": "Optimization/operation/experiment.py::_hash",
+      "kind": "function",
+      "module": "Optimization/operation/experiment.py",
+      "name": "_hash",
+      "public": false
+    },
+    {
+      "file": "Optimization/operation/experiment.py",
+      "id": "Optimization/operation/experiment.py::_inputs",
+      "kind": "function",
+      "module": "Optimization/operation/experiment.py",
+      "name": "_inputs",
+      "public": false
+    },
+    {
+      "file": "Optimization/operation/experiment.py",
+      "id": "Optimization/operation/experiment.py::_no_constant",
+      "kind": "function",
+      "module": "Optimization/operation/experiment.py",
+      "name": "_no_constant",
+      "public": false
+    },
+    {
+      "file": "Optimization/operation/experiment.py",
+      "id": "Optimization/operation/experiment.py::_no_repeats",
+      "kind": "function",
+      "module": "Optimization/operation/experiment.py",
+      "name": "_no_repeats",
+      "public": false
+    },
+    {
+      "file": "Optimization/operation/experiment.py",
+      "id": "Optimization/operation/experiment.py::_number",
+      "kind": "function",
+      "module": "Optimization/operation/experiment.py",
+      "name": "_number",
+      "public": false
+    },
+    {
+      "file": "Optimization/operation/experiment.py",
+      "id": "Optimization/operation/experiment.py::_one",
+      "kind": "function",
+      "module": "Optimization/operation/experiment.py",
+      "name": "_one",
+      "public": false
+    },
+    {
+      "file": "Optimization/operation/experiment.py",
+      "id": "Optimization/operation/experiment.py::_same_names",
+      "kind": "function",
+      "module": "Optimization/operation/experiment.py",
+      "name": "_same_names",
+      "public": false
+    },
+    {
+      "file": "Optimization/operation/experiment.py",
+      "id": "Optimization/operation/experiment.py::_same_unit",
+      "kind": "function",
+      "module": "Optimization/operation/experiment.py",
+      "name": "_same_unit",
+      "public": false
+    },
+    {
+      "file": "Optimization/operation/experiment.py",
+      "id": "Optimization/operation/experiment.py::_setting",
+      "kind": "function",
+      "module": "Optimization/operation/experiment.py",
+      "name": "_setting",
+      "public": false
+    },
+    {
+      "file": "Optimization/operation/experiment.py",
+      "id": "Optimization/operation/experiment.py::describe",
+      "kind": "function",
+      "module": "Optimization/operation/experiment.py",
+      "name": "describe",
+      "public": true
+    },
+    {
+      "file": "Optimization/operation/experiment.py",
+      "id": "Optimization/operation/experiment.py::fingerprint",
+      "kind": "function",
+      "module": "Optimization/operation/experiment.py",
+      "name": "fingerprint",
+      "public": true
+    },
+    {
+      "file": "Optimization/operation/experiment.py",
+      "id": "Optimization/operation/experiment.py::fingerprint.item",
+      "kind": "function",
+      "module": "Optimization/operation/experiment.py",
+      "name": "item",
+      "public": true
+    },
+    {
+      "file": "Optimization/operation/experiment.py",
+      "id": "Optimization/operation/experiment.py::main",
+      "kind": "function",
+      "module": "Optimization/operation/experiment.py",
+      "name": "main",
+      "public": true
+    },
+    {
+      "file": "Optimization/operation/experiment.py",
+      "id": "Optimization/operation/experiment.py::run_all",
+      "kind": "function",
+      "module": "Optimization/operation/experiment.py",
+      "name": "run_all",
+      "public": true
+    },
+    {
       "file": "Optimization/operation/handoffs.py",
       "id": "Optimization/operation/handoffs.py",
       "kind": "module",
@@ -38634,14 +39167,6 @@
     },
     {
       "file": "Optimization/operation/picking.py",
-      "id": "Optimization/operation/picking.py::AISLE_SPACING_FT",
-      "kind": "const",
-      "module": "Optimization/operation/picking.py",
-      "name": "AISLE_SPACING_FT",
-      "public": true
-    },
-    {
-      "file": "Optimization/operation/picking.py",
       "id": "Optimization/operation/picking.py::Picked",
       "kind": "class",
       "module": "Optimization/operation/picking.py",
@@ -38710,14 +39235,6 @@
       "kind": "function",
       "module": "Optimization/operation/picking.py",
       "name": "work",
-      "public": true
-    },
-    {
-      "file": "Optimization/operation/picking.py",
-      "id": "Optimization/operation/picking.py::SWAP_GROUP",
-      "kind": "const",
-      "module": "Optimization/operation/picking.py",
-      "name": "SWAP_GROUP",
       "public": true
     },
     {
@@ -39018,19 +39535,11 @@
     },
     {
       "file": "Optimization/operation/small.py",
-      "id": "Optimization/operation/small.py::HISTORY_DAYS",
-      "kind": "const",
+      "id": "Optimization/operation/small.py::_inputs",
+      "kind": "function",
       "module": "Optimization/operation/small.py",
-      "name": "HISTORY_DAYS",
-      "public": true
-    },
-    {
-      "file": "Optimization/operation/small.py",
-      "id": "Optimization/operation/small.py::LEAD_DAYS",
-      "kind": "const",
-      "module": "Optimization/operation/small.py",
-      "name": "LEAD_DAYS",
-      "public": true
+      "name": "_inputs",
+      "public": false
     },
     {
       "file": "Optimization/operation/small.py",
@@ -39082,26 +39591,10 @@
     },
     {
       "file": "Optimization/operation/small.py",
-      "id": "Optimization/operation/small.py::main",
-      "kind": "function",
-      "module": "Optimization/operation/small.py",
-      "name": "main",
-      "public": true
-    },
-    {
-      "file": "Optimization/operation/small.py",
       "id": "Optimization/operation/small.py::order_days",
       "kind": "function",
       "module": "Optimization/operation/small.py",
       "name": "order_days",
-      "public": true
-    },
-    {
-      "file": "Optimization/operation/small.py",
-      "id": "Optimization/operation/small.py::read_args",
-      "kind": "function",
-      "module": "Optimization/operation/small.py",
-      "name": "read_args",
       "public": true
     },
     {
@@ -39142,6 +39635,14 @@
       "kind": "function",
       "module": "Optimization/operation/small.py",
       "name": "usual_rates",
+      "public": true
+    },
+    {
+      "file": "Optimization/operation/small.py",
+      "id": "Optimization/operation/small.py::usual_values",
+      "kind": "function",
+      "module": "Optimization/operation/small.py",
+      "name": "usual_values",
       "public": true
     },
     {
@@ -46958,6 +47459,14 @@
       "kind": "module",
       "module": "Optimization/simconfig/tasks.py",
       "name": "Optimization.simconfig.tasks",
+      "public": true
+    },
+    {
+      "file": "Optimization/simconfig/tasks.py",
+      "id": "Optimization/simconfig/tasks.py::AISLE_SPACING_FT",
+      "kind": "const",
+      "module": "Optimization/simconfig/tasks.py",
+      "name": "AISLE_SPACING_FT",
       "public": true
     },
     {

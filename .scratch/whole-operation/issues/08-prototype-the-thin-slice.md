@@ -162,4 +162,23 @@ an aisle is entered again for a move. Because no cart is begun after the day's e
 
 **To redo before checking a run against the formulas:** misses, stock and moves, which were written for the earlier rules.
 
-**Next:** one description of an experiment that always gives the same run.
+**2026-12-23: one description of an experiment,** `experiment.py`. A JSON file holds everything that decides a run except the code: a
+fingerprint of the goods, every setting, every task time of each channel with its unit and source, the strategies by name and
+the seeds. Writing one puts every value in it; reading refuses anything missing, unknown, repeated or of the wrong kind, so a usual
+value that changes later cannot change an old experiment. Every strategy with one seed meets the same orders, trailers and opening stock.
+One id is never two different runs, and one run in two experiments has one id. It is now the only way to run the small warehouse.
+
+- **Inputs that were fixed in the code are in it:** transit days, days of history, aisle length and heights, aisles to a swap point,
+  feet between aisles, the day from landing to shelf in the stock levels, what an item never seen counts as, the half pallet
+  added to the dock, and which random draw gives shared items their second demand. What stays in the code is the size of bins,
+  pallets and trailers, and how far a rule looks.
+- **Found in review and fixed:** the order sampler remembered links by memory address, so about 1 run in 500 could draw its orders
+  with another run's links. Fixed in `Warehouse/picking/Workload_Builder.py`; read, not run: the older simulator loads its links
+  once in each worker, so it should not have been touched by this.
+- **To know:** the usual inputs give 2.33 days from order to shelf (1.33 on the road and 1), not the 1.77 settled in
+  [Choose the ratios that define a warehouse](05-choose-the-scaling-ratios.md). A note in the code said otherwise.
+
+**It leaves out on purpose** what [Design how the formulas are confirmed](10-design-the-experiment.md) has still to settle with the user: how many
+repeats, how close counts as confirmed, and what counts as a win.
+
+**Next:** saved results that carry their inputs, equations and code version, and reports read only from those.

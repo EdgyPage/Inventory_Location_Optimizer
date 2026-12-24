@@ -753,12 +753,3 @@ def test_the_lowest_total_rules_differ_in_who_opens_an_aisle_and_know_its_direct
     c.put_away.assign([Load('store', (viable_storage_units(c.orders[1], 1)[0],))])
     (ff, alone), (_ff, share), (store_way, _s) = seen
     assert ff is True and store_way is False and alone != share
-
-
-def test_the_command_line_names_the_strategies(monkeypatch):
-    monkeypatch.setitem(TRAILERS, 'newest', first_to_arrive)
-    monkeypatch.setitem(PICKS, 'backwards', aisle_by_aisle)
-    _a, s, runs = small.read_args(['--profile', 'x', '--bins', 'naive', 'share', 'naive', '--trailer', 'newest',
-                                   '--picks', 'backwards', '--days', '20'])
-    assert runs == [Strategy('newest', b, 'backwards') for b in ('naive', 'share')] and s['days'] == 20
-    assert small.read_args(['--profile', 'x'])[2] == [Strategy(bins=b) for b in BINS]

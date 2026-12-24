@@ -17,11 +17,6 @@ from Optimization.operation.handoffs import Take
 from Optimization.simconfig.tasks import PICK, SWAP, WAY_OUT, Hours, Values
 from Warehouse.kernel.cost_model import cart_step
 
-#: Aisles that share one cart exchange point, and the feet between neighbouring aisles.  Assumed, as
-#: settled in the cart-swap ticket.
-SWAP_GROUP = 10
-AISLE_SPACING_FT = {'store': 15.0, 'fulfillment': 8.0}
-
 
 class Picked(NamedTuple):
     aisles: int
@@ -37,8 +32,8 @@ class Picking:
         if pickers < 1:
             raise ValueError(f'{values.name}: needs at least one picker')
         self.plan, self.values, self.pickers = plan, values, pickers
-        spacing, lane = AISLE_SPACING_FT[values.name], values.lane / 12.0
-        point = SWAP_GROUP * spacing / 2.0
+        spacing, lane = values['spacing_ft'], values.lane / 12.0
+        point = values['swap_group'] * spacing / 2.0
         #: Inches walked to change a cart: nobody turns back in a one-way aisle.
         self.swap_inches = 12.0 * (2 * lane + point + spacing ** 2 / point if lane
                                    else aisle_length / 12.0 + point)

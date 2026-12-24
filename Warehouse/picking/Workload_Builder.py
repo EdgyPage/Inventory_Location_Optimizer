@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import math
 import random
+import weakref
 from collections import defaultdict
 from dataclasses import dataclass
 
@@ -15,20 +16,25 @@ from Warehouse.catalog.Affinity_Store import AffinityStore
 
 _CART_VOLUME: int = StoreCart.capacity()   # default (store) cart volume; overridable per Task
 
-# Module-level cache keyed by affinity dict id so the O(|affinity|) partner-map
-# build is paid only once per unique affinity object across all batch calls in a run.
-_partner_map_cache: dict[int, dict[int, list[tuple[int, float]]]] = {}
+# Module-level cache so the O(|affinity|) partner-map build is paid only once per unique affinity
+# object across all batch calls in a run: `{id(affinity): (its owner, its map)}`.  AN ADDRESS IS NOT AN
+# OBJECT: once an affinity is freed a new one can be given its id, and used to be handed the old one's
+# map without a word (about 1 run in 500 where each run makes its own).  So an entry is used only if its
+# owner IS the affinity asked about.  An `AffinityStore` is held weakly, so nothing keeps it in memory; a
+# dict cannot be, so the last few are held and the rest forgotten.
+_partner_map_cache: dict[int, tuple] = {}
+_DICTS_HELD: int = 4
 
 
 def _get_partner_map(affinity) -> dict[int, list[tuple[int, float]]]:
     """Build sku -> [(partner_sku, lift), ...] from either a dict AffMatrix
-    {(i, j): lift} or an AffinityStore (CSR matrix).  Cached per affinity-object id
+    {(i, j): lift} or an AffinityStore (CSR matrix).  Cached per affinity object
     so the O(|affinity|) build is paid once per run.  `None` ⇒ {} (pure demand weighting)."""
     if affinity is None:
         return {}
     key = id(affinity)
-    cached = _partner_map_cache.get(key)
-    if cached is not None:
+    owner, cached = _partner_map_cache.get(key, (None, None))
+    if (owner() if isinstance(owner, weakref.ref) else owner) is affinity:
         return cached
     pm: dict[int, list[tuple[int, float]]] = defaultdict(list)
     if isinstance(affinity, dict):
@@ -50,7 +56,14 @@ def _get_partner_map(affinity) -> dict[int, list[tuple[int, float]]]:
                     pm[s] = [(idx_to_sku[int(indices[j])], float(data[j]))
                              for j in range(start, end)]
     result = dict(pm)
-    _partner_map_cache[key] = result
+    _partner_map_cache.pop(key, None)               # so that a new owner counts as the newest
+    if isinstance(affinity, dict):
+        held = [k for k, (o, _m) in _partner_map_cache.items() if not isinstance(o, weakref.ref)]
+        for k in held[:max(0, len(held) - _DICTS_HELD + 1)]:
+            del _partner_map_cache[k]
+        _partner_map_cache[key] = affinity, result
+    else:
+        _partner_map_cache[key] = weakref.ref(affinity), result
     return result
 
 

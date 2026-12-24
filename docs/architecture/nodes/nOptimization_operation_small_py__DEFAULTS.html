@@ -14,7 +14,7 @@
 <h1><span class="kind kind-const">const</span> <code>DEFAULTS</code></h1>
 <p class="meta">layer <span class="chip">optimization</span> · file <a href="../files/nOptimization_operation_small_py.html"><code>Optimization/operation/small.py</code></a></p>
 
-<pre class="sig"><code>DEFAULTS = dict(store_items=300, ful_items=300, store_lines=0.02, ful_lines=0.126, days=40, warm=10, seed=1, lines_cv=0.1, coverage_days=10.0, safety_days=2.0, floor_lines=2.0, headroom=1.25, day_hours=10.0, ...</code></pre>
+<pre class="sig"><code>DEFAULTS = {**{name: i.value for name, i in USUAL.items()}, &#x27;seed&#x27;: 1}</code></pre>
 <section class="doc empty">No docstring.</section>
 <section class="rel"><h2>Callees <span class="count">(0)</span></h2></section><section class="rel"><h2>Callers <span class="count">(0)</span></h2></section>
 <p class="actions"><a class="btn" href="../explorer.html?focus=nOptimization_operation_small_py__DEFAULTS">Open in explorer ▸</a><a class="btn" rel="external" href="https://github.com/EdgyPage/Inventory_Location_Optimizer/blob/main/Optimization/operation/small.py#:~:text=DEFAULTS">Source ↗</a></p>

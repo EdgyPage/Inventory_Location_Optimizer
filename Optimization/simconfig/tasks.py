@@ -178,6 +178,7 @@ SHARED: dict = {
     'heavy_weight':  _designed(50.0, 'weight', 'heavy: at least this'),
     'drop_s':        Input(30.0, 's', 'assumed', 'no published time found'),
     'collect_s':     Input(45.0, 's', 'assumed', 'no published time found'),
+    'swap_group':    Input(10.0, 'aisles', 'assumed', 'aisles that share one cart exchange point'),
     **{f'{h}_s': _designed(0.0, 's', 'handoff, not modelled yet') for h in HANDOFFS},
     **{f'{h}_delay_s': _designed(0.0, 's', 'time the goods take to pass, not modelled yet') for h in HANDOFFS},
     **{f'pace_{a}': _designed(1.0, 'x', 'worker pace; above 1 is slower') for a in ACTIONS},
@@ -273,6 +274,10 @@ def replay(record: dict) -> float:
     return got['seconds']
 
 
+#: Feet between neighbouring aisles, for the walk to the cart exchange point.  Assumed.
+AISLE_SPACING_FT = {'store': 15.0, 'fulfillment': 8.0}
+
+
 def channel_values(cfg, name: str, *, lane: float = 0.0) -> Values:
     """A channel's values from its `PickConfig` (anything with the same attributes).
 
@@ -287,6 +292,7 @@ def channel_values(cfg, name: str, *, lane: float = 0.0) -> Values:
         'cw': _designed(cfg.pick_weight_coef, 's', here),
         'cv': _designed(cfg.pick_volume_coef, 's', here),
         'cart': _designed(float(cfg.cart.capacity()), 'cu in', here),
+        'spacing_ft': Input(AISLE_SPACING_FT[name], 'ft', 'assumed', 'between neighbouring aisles'),
     }
     return Values(name, {**SHARED, **own},
                   hands=to_text(handle_var_equation(cfg.pick_weight_fn, cfg.pick_volume_fn).expr),

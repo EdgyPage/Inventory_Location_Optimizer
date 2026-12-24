@@ -6,7 +6,8 @@
   receiving, packing, putaway, stock, picking    the departments, none of which knows another
   strategy  the three choices a strategy makes, and every named way of making each
   shelves   the bins, what is in them, and which are free
-  small     a small warehouse to run it on, and the comparison of assignment functions (a CLI)
+  small     a small warehouse to run it on
+  experiment  one complete description of an experiment, which always gives the same runs (a CLI)
 
 This is the first working path of `.scratch/whole-operation/`.  It uses the engine's own catalogue,
 order sampler, packing rules, trailers and bins, and none of its clocks, crews or cost functions.
