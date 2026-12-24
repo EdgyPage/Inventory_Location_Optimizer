@@ -17,9 +17,10 @@
 <pre class="sig"><code>def pack_picking(values: Values, *, x: float, y: float, units: float, line: float, weight: float, volume: float, alone: float, reach: float=0.0, climb: float | None=None) -&gt; PackPicking</code></pre>
 <section class="doc">The picking a pack causes from the bin at `(x, y)` inches until it is empty.
 
-Every unit put in a bin is picked from it, by lines of `line` units on average that may begin in
-the bin before or run on into the next.  So the pack is visited `1 + (units - 1) / line` times:
-once for its first unit, and again wherever a later unit starts a new line.  Each visit is a
+Every unit put in a bin is picked from it, `line` units a day it is ordered on average (all of a day&#x27;s
+order lines of an item are one visit), which may begin in the bin before or run on into the next.  So the
+pack is visited `1 + (units - 1) / line` times: once for its first unit, and again wherever a later unit
+starts a new day&#x27;s.  Each visit is a
 `tasks.PICK`.  With chance `alone` nothing else opens the aisle that day and the visit pays for
 the whole of it: a one-way aisle end to end with the platform up and down, a two-way one out to
 the bin.  Otherwise it adds only `reach` inches past the farthest other stop (0 on a one-way

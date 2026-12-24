@@ -20,6 +20,12 @@ lead_time is therefore the one supply-side dial a leaf varies: a deterministic p
 value (e.g. 0 vs 1 -> two sibling datasets) for how many batches pass before a placed order
 arrives.  Same seed, same cartons; only the lead differs.
 
+WHO SELLS AN ITEM.  The store sells every item, and fulfillment every item of which one unit fits a fulfillment
+bin.  Such an item has a demand of its own in each channel: how often it is ordered in fulfillment, and the units
+on a line there, are drawn apart from its store demand, with ranks that go together as closely as --popularity
+says.  The fulfillment families only add small, light items to the catalogue.  --one-channel gives each item a
+single channel, that of its family, as catalogues had before.
+
 Output layout
 -------------
 <PROFILE_INPUT_DIR>/<run_name>/<profile_name>/
@@ -66,7 +72,7 @@ from Schema import identity as _identity
 from Schema import profile_tree as _profile_tree
 from Warehouse.generation.generate_inventory import (
     generate_run as _inv_run, Family, DEFAULT_FREQ_SPEC, DEFAULT_QTY_SPEC,
-    fulfillment_families, DEFAULT_FF_WEIGHT_SPEC,
+    fulfillment_families, DEFAULT_FF_WEIGHT_SPEC, DEFAULT_FF_LINE_SPEC,
 )
 from Warehouse.generation.generate_affinity import generate_run as _aff_run
 
@@ -240,14 +246,15 @@ def main() -> None:
                              "or 'bell' (per-category normals for store + a 3-normal mixture for "
                              'fulfillment). --freq-spec, if given, overrides this for every family.')
     parser.add_argument('--freq-spec', default=None,
-                        help='JSON relative-frequency override applied to ALL families')
+                        help='JSON relative-frequency override applied to ALL families, in both channels')
     parser.add_argument('--qty-spec', default=None,
-                        help='JSON demand-quantity override applied to ALL families')
+                        help='JSON demand-quantity override applied to ALL families in the store; for a '
+                             'fulfillment line see --ff-line-spec')
     # ── fulfillment sub-catalog (a fraction of --num-skus; store families scale down to the rest) ──
     parser.add_argument('--fulfillment-fraction', type=float, default=0.0, metavar='F',
-                        help='fraction of num-skus that are fulfillment SKUs (0 = none). The 6 store '
-                             'families scale to 1-F; fulfillment SKUs are small forward-pick items '
-                             'routed to fulfillment bins.')
+                        help='fraction of num-skus drawn from the fulfillment families: small, light items '
+                             '(0 = none). The 6 store families scale to 1-F. It adds small items; WHO sells an '
+                             'item is decided by its size, whatever this is, unless --one-channel.')
     parser.add_argument('--ff-cube-fraction', type=float, default=0.3, metavar='C',
                         help='cube share of the fulfillment SKUs (default 0.3 → rectangles preferred)')
     parser.add_argument('--ff-weight-min', type=float, default=1.0)
@@ -260,6 +267,13 @@ def main() -> None:
                         help='rectangular fulfillment dimension range (HI capped at 16 to fit FF bins)')
     parser.add_argument('--ff-cube-sizes', type=int, nargs='+', default=[4, 6, 8], metavar='S',
                         help='cube edge sizes for cube fulfillment SKUs (L=W=H drawn from these)')
+    parser.add_argument('--one-channel', action='store_true',
+                        help='give every item one channel, that of its family, instead of selling each item that '
+                             'fits a fulfillment bin in both')
+    parser.add_argument('--popularity', type=float, default=0.7,
+                        help='how closely an item ranks alike in both channels, 0 to 1 (assumed)')
+    parser.add_argument('--ff-line-spec', default=json.dumps(DEFAULT_FF_LINE_SPEC),
+                        help='JSON rate of the units on a fulfillment order line; a line is max(1, Poisson(rate))')
     parser.add_argument('--out-dir', default=_DEFAULT_PROFILES_DIR)
     parser.add_argument('--skip-affinity', action='store_true')
     parser.add_argument('--estimate', action='store_true',
@@ -348,6 +362,10 @@ def main() -> None:
             lead_time_range  = lead_range,
             supply_cv_max    = args.supply_cv_max,
             demand_override  = demand_override,
+            both_channels    = None if args.one_channel else {
+                'popularity': args.popularity, 'line_spec': json.loads(args.ff_line_spec),
+                'freq_spec': dict(json.loads(args.freq_spec) if args.freq_spec else
+                                   BELL_FF_FREQ if args.freq_profile == 'bell' else DEFAULT_FREQ_SPEC)},
         )
         inv_db = os.path.join(inv_run, 'inventory.db')
         print(f'  inventory done in {time.perf_counter()-t0:.1f}s → {inv_db}')

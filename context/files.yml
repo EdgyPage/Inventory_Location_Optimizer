@@ -1066,7 +1066,7 @@ files:
       - {name: "FORMAT", file: "Optimization/operation/experiment.py", kind: "const"}
       - {name: "WORDS", file: "Optimization/operation/experiment.py", kind: "const"}
       - {name: "MAY_BE_ZERO", file: "Optimization/operation/experiment.py", kind: "const"}
-      - {name: "AT_MOST_ONE", file: "Optimization/operation/experiment.py", kind: "const"}
+      - {name: "AT_LEAST_ONE", file: "Optimization/operation/experiment.py", kind: "const"}
       - {name: "ONLY_IF_SHARED", file: "Optimization/operation/experiment.py", kind: "const"}
       - {name: "NOT_ZERO", file: "Optimization/operation/experiment.py", kind: "const"}
       - {name: "SITE_WIDE", file: "Optimization/operation/experiment.py", kind: "const"}
@@ -1086,6 +1086,13 @@ files:
       - {name: "Take", file: "Optimization/operation/handoffs.py", kind: "class"}
       - {name: "Restock", file: "Optimization/operation/handoffs.py", kind: "class"}
       - {name: "hand_over", file: "Optimization/operation/handoffs.py", kind: "function"}
+    notes: ""
+  "Optimization/operation/orders.py":
+    purpose: "Draws what customers order each day, order by order, so a fast item can be in many a day; and what buying together within an order comes to over a day."
+    layer: "optimization"
+    key_symbols:
+      - {name: "Day", file: "Optimization/operation/orders.py", kind: "class"}
+      - {name: "Customers", file: "Optimization/operation/orders.py", kind: "class"}
     notes: ""
   "Optimization/operation/packing.py":
     purpose: "Pallets packed by one site crew that can fall behind: each lot given its channel, and packs filled into pallet or full-cart loads as each is done."
@@ -1150,9 +1157,9 @@ files:
     key_symbols:
       - {name: "DEFAULTS", file: "Optimization/operation/small.py", kind: "const"}
       - {name: "usual_values", file: "Optimization/operation/small.py", kind: "function"}
+      - {name: "catalogue_files", file: "Optimization/operation/small.py", kind: "function"}
       - {name: "cut_catalogue", file: "Optimization/operation/small.py", kind: "function"}
-      - {name: "share_items", file: "Optimization/operation/small.py", kind: "function"}
-      - {name: "order_days", file: "Optimization/operation/small.py", kind: "function"}
+      - {name: "sold", file: "Optimization/operation/small.py", kind: "function"}
       - {name: "usual_rates", file: "Optimization/operation/small.py", kind: "function"}
       - {name: "build_aisles", file: "Optimization/operation/small.py", kind: "function"}
       - {name: "build", file: "Optimization/operation/small.py", kind: "function"}
@@ -1754,6 +1761,7 @@ files:
       - {name: "overshoot_travel", file: "Optimization/simconfig/models/pick.py", kind: "function"}
       - {name: "location_value", file: "Optimization/simconfig/models/pick.py", kind: "function"}
       - {name: "fair_share", file: "Optimization/simconfig/models/pick.py", kind: "function"}
+      - {name: "FairShare", file: "Optimization/simconfig/models/pick.py", kind: "class"}
       - {name: "PackPicking", file: "Optimization/simconfig/models/pick.py", kind: "class"}
       - {name: "alone_chance", file: "Optimization/simconfig/models/pick.py", kind: "function"}
       - {name: "pack_picking", file: "Optimization/simconfig/models/pick.py", kind: "function"}
@@ -4197,6 +4205,39 @@ files:
       - {name: "test_the_id_key_is_justified_by_bin_lifetime", file: "Tests/unit/test_bin_empty_timing.py", kind: "function"}
       - {name: "test_reclaim_harvest_is_the_one_legal_reader_of_the_stamp", file: "Tests/unit/test_bin_empty_timing.py", kind: "function"}
     notes: ""
+  "Tests/unit/test_both_channels.py":
+    purpose: "Items sold in both channels: who sells what, their demand in each, the catalogue file, how orders are drawn, and what it means for a rule's prices."
+    layer: "tests"
+    key_symbols:
+      - {name: "PLAN", file: "Tests/unit/test_both_channels.py", kind: "const"}
+      - {name: "HOW", file: "Tests/unit/test_both_channels.py", kind: "const"}
+      - {name: "drawn", file: "Tests/unit/test_both_channels.py", kind: "function"}
+      - {name: "both", file: "Tests/unit/test_both_channels.py", kind: "function"}
+      - {name: "test_one_unit_that_fits_a_bin_decides", file: "Tests/unit/test_both_channels.py", kind: "function"}
+      - {name: "test_the_store_sells_everything_and_fulfillment_everything_that_fits", file: "Tests/unit/test_both_channels.py", kind: "function"}
+      - {name: "test_its_demand_there_is_its_own", file: "Tests/unit/test_both_channels.py", kind: "function"}
+      - {name: "test_ranks_go_together_as_closely_as_asked", file: "Tests/unit/test_both_channels.py", kind: "function"}
+      - {name: "test_a_demand_asked_for_all_families_is_every_items_store_demand", file: "Tests/unit/test_both_channels.py", kind: "function"}
+      - {name: "test_what_an_item_carries_besides_goes_with_it", file: "Tests/unit/test_both_channels.py", kind: "function"}
+      - {name: "test_it_repeats_and_refuses", file: "Tests/unit/test_both_channels.py", kind: "function"}
+      - {name: "test_the_catalogue_file_holds_both_demands", file: "Tests/unit/test_both_channels.py", kind: "function"}
+      - {name: "test_a_catalogue_from_before_still_opens_and_has_no_such_item", file: "Tests/unit/test_both_channels.py", kind: "function"}
+      - {name: "test_the_command_makes_a_catalogue_the_small_warehouse_can_use", file: "Tests/unit/test_both_channels.py", kind: "function"}
+      - {name: "test_the_settled_rules_are_what_the_command_does_unasked", file: "Tests/unit/test_both_channels.py", kind: "function"}
+      - {name: "test_a_run_draws_both_channels_by_its_own_seed", file: "Tests/unit/test_both_channels.py", kind: "function"}
+      - {name: "test_the_cut_is_items_linked_to_one_another_of_one_goods_type", file: "Tests/unit/test_both_channels.py", kind: "function"}
+      - {name: "test_an_item_is_ordered_as_often_as_its_share_however_many_lines", file: "Tests/unit/test_both_channels.py", kind: "function"}
+      - {name: "test_the_next_line_of_an_order_goes_by_frequency_times_lift", file: "Tests/unit/test_both_channels.py", kind: "function"}
+      - {name: "test_a_day_is_so_many_lines_in_orders_of_so_many", file: "Tests/unit/test_both_channels.py", kind: "function"}
+      - {name: "test_an_order_cannot_hold_more_than_there_is", file: "Tests/unit/test_both_channels.py", kind: "function"}
+      - {name: "test_what_buying_together_comes_to_over_a_day", file: "Tests/unit/test_both_channels.py", kind: "function"}
+      - {name: "test_a_day_of_few_lines_keeps_its_number", file: "Tests/unit/test_both_channels.py", kind: "function"}
+      - {name: "test_fair_shares_add_up_to_the_aisles_opened_when_items_have_many_lines", file: "Tests/unit/test_both_channels.py", kind: "function"}
+      - {name: "test_the_even_split_is_the_mean_of_one_over_all_who_are_there", file: "Tests/unit/test_both_channels.py", kind: "function"}
+      - {name: "test_a_link_makes_an_item_likelier_to_be_there_but_never_more_than_sure", file: "Tests/unit/test_both_channels.py", kind: "function"}
+      - {name: "test_a_rule_is_told_of_a_days_visit_and_a_days_links", file: "Tests/unit/test_both_channels.py", kind: "function"}
+      - {name: "test_the_rates_a_rule_knows_count_days_and_lines_apart", file: "Tests/unit/test_both_channels.py", kind: "function"}
+    notes: ""
   "Tests/unit/test_campaign_cells_can_run.py":
     purpose: "Pins that a DECLARED campaign cell is one the coupled run can actually run, by joining `POLICY_VIEW_NEEDS` against `COMPOSED_VIEW_FIELDS`/`UNCOMPOSED_VIEW_FIELDS` through `Inbound.site_space.uncomposable_policies` and asserting the partition is exhaustive."
     layer: "tests"
@@ -5991,10 +6032,9 @@ files:
       - {name: "test_a_lot_is_shared_when_it_is_packed_and_packed_each_channels_way", file: "Tests/unit/test_operation_shared.py", kind: "function"}
       - {name: "test_a_shared_item_must_be_one_item", file: "Tests/unit/test_operation_shared.py", kind: "function"}
       - {name: "SETTINGS", file: "Tests/unit/test_operation_shared.py", kind: "const"}
-      - {name: "test_size_decides_what_both_channels_sell", file: "Tests/unit/test_operation_shared.py", kind: "function"}
-      - {name: "test_popularity_goes_together_as_closely_as_asked", file: "Tests/unit/test_operation_shared.py", kind: "function"}
+      - {name: "test_who_sells_an_item", file: "Tests/unit/test_operation_shared.py", kind: "function"}
       - {name: "test_a_site_with_shared_items_keeps_every_unit_and_repeats", file: "Tests/unit/test_operation_shared.py", kind: "function"}
-      - {name: "test_each_channel_keeps_its_lines_a_day", file: "Tests/unit/test_operation_shared.py", kind: "function"}
+      - {name: "test_lines_a_day_are_for_each_item_a_channel_sells", file: "Tests/unit/test_operation_shared.py", kind: "function"}
       - {name: "test_the_dock_is_sized_for_both_channels_goods", file: "Tests/unit/test_operation_shared.py", kind: "function"}
       - {name: "test_the_summary_and_its_total", file: "Tests/unit/test_operation_shared.py", kind: "function"}
     notes: ""
@@ -8021,15 +8061,20 @@ files:
       - {name: "DEFAULT_FF_WEIGHT_SPEC", file: "Warehouse/generation/generate_inventory.py", kind: "const"}
       - {name: "fulfillment_families", file: "Warehouse/generation/generate_inventory.py", kind: "function"}
       - {name: "build_inventory_from_plan", file: "Warehouse/generation/generate_inventory.py", kind: "function"}
+      - {name: "DEFAULT_FF_LINE_SPEC", file: "Warehouse/generation/generate_inventory.py", kind: "const"}
+      - {name: "fits_fulfillment", file: "Warehouse/generation/generate_inventory.py", kind: "function"}
+      - {name: "sell_in_both_channels", file: "Warehouse/generation/generate_inventory.py", kind: "function"}
       - {name: "build_inventory_with_profile", file: "Warehouse/generation/generate_inventory.py", kind: "function"}
       - {name: "declared_inventory_shape", file: "Warehouse/generation/generate_inventory.py", kind: "function"}
       - {name: "UNVETTED_ARCHIVE_INVENTORY_SCHEMA_ID", file: "Warehouse/generation/generate_inventory.py", kind: "const"}
       - {name: "PRE_LINE_LAW_INVENTORY_SCHEMA_ID", file: "Warehouse/generation/generate_inventory.py", kind: "const"}
       - {name: "PRE_PIPELINE_INVENTORY_SCHEMA_ID", file: "Warehouse/generation/generate_inventory.py", kind: "const"}
       - {name: "PRE_STOCK_SPLIT_INVENTORY_SCHEMA_ID", file: "Warehouse/generation/generate_inventory.py", kind: "const"}
+      - {name: "PRE_BOTH_CHANNELS_INVENTORY_SCHEMA_ID", file: "Warehouse/generation/generate_inventory.py", kind: "const"}
       - {name: "INVENTORY_DB_FAMILY", file: "Warehouse/generation/generate_inventory.py", kind: "const"}
       - {name: "save_inventory_to_db", file: "Warehouse/generation/generate_inventory.py", kind: "function"}
       - {name: "load_inventory_from_db", file: "Warehouse/generation/generate_inventory.py", kind: "function"}
+      - {name: "load_fulfillment_items", file: "Warehouse/generation/generate_inventory.py", kind: "function"}
       - {name: "load_run_inventory", file: "Warehouse/generation/generate_inventory.py", kind: "function"}
       - {name: "compute_stats", file: "Warehouse/generation/generate_inventory.py", kind: "function"}
       - {name: "plot_group_sizes", file: "Warehouse/generation/generate_inventory.py", kind: "function"}

@@ -33,6 +33,13 @@ _DIM = Col(LEVEL, 'inches', 'sku',
            note='catalogue constant; seconds enter only through sec_per_inch')
 
 INVENTORY_SEMANTICS: dict = {
+    'fulfillment_items': {
+        'sku':                   _KEY,
+        'relative_frequency':    Col(SHARE, '1', 'sku', note='in fulfillment; the store\'s is in `cartons`'),
+        'demand_qty_rate':       Col(RATE, 'items/batch', 'sku', per='batch', note='in fulfillment'),
+        'line_family':           Col(LABEL, 'enum', 'sku', note='of a fulfillment order line'),
+        'line_params':           Col(LABEL, 'json', 'sku', null_means='the family takes no parameters'),
+    },
     'cartons': {
         'sku':                   _KEY,
         'handling':              _ENUM,

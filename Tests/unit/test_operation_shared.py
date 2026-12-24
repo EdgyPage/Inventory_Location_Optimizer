@@ -17,6 +17,7 @@ from Optimization.operation.shelves import Shelves
 from Optimization.operation.stock import top_off
 from Optimization.operation.strategy import BINS, Strategy
 from Optimization.simconfig import tasks
+from Tests.unit.test_operation_experiment import _cut
 from Optimization.simconfig.configs.store import store
 from Optimization.simconfig.models.load import AisleBook, Demand, Prices
 from Warehouse.catalog.Order import Order
@@ -446,72 +447,46 @@ def test_a_shared_item_must_be_one_item():
 
 # ── the small warehouse ──────────────────────────────────────────────────────────────────────
 
-def _cut(ful=40):
-    rng = random.Random(3)
-    size = lambda hi: [rng.randint(3, hi) for _ in range(3)]
-    return {'orders': {
-        'store': [Order.build(i, 'conveyable', 'food', *size(40), rng.randint(1, 60), rng.random(), rng.randint(1, 4))
-                  for i in range(60)],
-        'fulfillment': [Order.build(100 + i, FULFILLMENT, FULFILLMENT, *size(14), rng.randint(1, 9), rng.random(),
-                                    rng.randint(1, 4)) for i in range(ful)]},
-        'lift': {'store': {(0, 1): 3.0}, 'fulfillment': {(100, 101): 4.0}}}
-
-
 SETTINGS = {**small.DEFAULTS, 'days': 25, 'warm': 2, 'store_lines': 0.1, 'ful_lines': 0.4}
 
 
-def test_size_decides_what_both_channels_sell():
-    cut = _cut()
-    both = small.share_items(cut, 'fits', 0.7)
-    items = {n: {o.sku: o for o in os_} for n, os_ in both['orders'].items()}
+def test_who_sells_an_item():
+    cut = _cut(60, 40)
+    items = {n: {o.sku: o for o in os_} for n, os_ in cut['orders'].items()}
     assert set(items['store']) == set(range(60)) | set(range(100, 140))      # the store takes everything
-    shared = set(items['store']) & set(items['fulfillment'])
-    fits = lambda o: sorted((o.length, o.width, o.height))[1] <= 16 and max(o.length, o.width, o.height) <= 18
-    assert shared == {sku for sku, o in items['store'].items() if fits(o)} and 40 < len(shared) < 100
-    for sku in shared:
-        a, b = items['store'][sku], items['fulfillment'][sku]
-        assert (a.volume(), a.weight, a.demand.line) == (b.volume(), b.weight, b.demand.line)
-        assert b.storage_handle_config.handling == FULFILLMENT != a.storage_handle_config.handling
-    assert both['lift']['store'] == {(0, 1): 3.0, (100, 101): 4.0}
-    assert small.share_items(cut, 'none', 0.7) is cut
-    for bad in (('maybe', 0.7), ('fits', 1.5)):
-        with pytest.raises(ValueError, match='shared must be'):
-            small.share_items(cut, *bad)
-
-
-def test_popularity_goes_together_as_closely_as_asked():
-    cut = _cut()
-
-    def agreement(popularity):
-        own = {o.sku: o.demand.relative_frequency for o in cut['orders']['fulfillment']}
-        there = {o.sku: o.demand.relative_frequency for o in small.share_items(cut, 'fits', popularity)['orders']['store']}
-        rank = lambda d: {sku: i for i, sku in enumerate(sorted(own, key=lambda s: (d[s], own[s])))}
-        a, b = rank(own), rank(there)
-        return 1 - 6 * sum((a[s] - b[s]) ** 2 for s in own) / (40 * (40 ** 2 - 1))
-    assert agreement(1.0) == pytest.approx(1.0) and agreement(0.0) < 0.5 < agreement(0.9)
+    assert set(range(100, 140)) < set(items['fulfillment']) < set(items['store'])
+    # Links are kept among the items a channel sells.
+    assert cut['lift']['store'] == {(0, 1): 3.0, (2, 5): 2.0, (100, 101): 4.0, (102, 104): 2.5}
+    assert all(a in items['fulfillment'] and b in items['fulfillment'] for a, b in cut['lift']['fulfillment'])
+    apart = _cut(60, 40, shared='none')
+    alone = {n: {o.sku for o in os_} for n, os_ in apart['orders'].items()}
+    assert alone['fulfillment'] == set(items['fulfillment']) and alone['store'] == set(items['store']) - alone['fulfillment']
+    with pytest.raises(ValueError, match='fits or none'):
+        _cut(shared='maybe')
 
 
 def test_a_site_with_shared_items_keeps_every_unit_and_repeats():
     """The site itself refuses a day whose units do not add up."""
-    cut = _cut()
+    cut = _cut(60, 40)
     for how in (dict(), dict(day_hours=1.5, packers=1, putters=1, dock_load=1.4, coverage_days=4.0)):
         r = small.run(cut, Strategy(), {**SETTINGS, **how})
         assert r['shared_items'] > 40 and r['items']['store'] == 100
         assert sum(d['from_store'] for d in r['days']) > 0 and not any(d['moved'] for d in r['days'])
         assert small.run(cut, Strategy(), {**SETTINGS, **how})['days'] == r['days']
     assert '% from store' in small.table([r]) and 'moves' not in small.table([r])
-    r = small.run(_cut(ful=250), Strategy(), {**SETTINGS, 'store_keeps': 'point'})       # enough wanted for a cart
+    r = small.run(_cut(60, 250), Strategy(), {**SETTINGS, 'store_keeps': 'point'})       # enough wanted for a cart
     assert sum(d['moved'] for d in r['days']) > 0 and 'store moves h/day' in small.table([r])
 
 
-def test_each_channel_keeps_its_lines_a_day():
-    cut = _cut()
-    lines = {}
-    for how in ('none', 'fits'):
-        _site_, script = small.build(cut, Strategy(), {**SETTINGS, 'days': 60, 'shared': how})
-        lines[how] = Counter({n: sum(len(day[n]) for day in script) / 60 for n in ('store', 'fulfillment')})
-    assert lines['none'] == pytest.approx({'store': 6.0, 'fulfillment': 16.0}, rel=0.1)
-    assert lines['fits'] == pytest.approx(lines['none'], rel=0.1)
+def test_lines_a_day_are_for_each_item_a_channel_sells():
+    cut = _cut(60, 40)
+    _site_, script = small.build(cut, Strategy(), {**SETTINGS, 'days': 60, 'ful_lines': 2.0})
+    # Two lines an item a day, of about 1.4 or 2.1 units: far more than one line an item can be had.
+    n = {name: len(os_) for name, os_ in cut['orders'].items()}
+    units = {name: sum(o.demand.line.mean() for o in os_) / len(os_) for name, os_ in cut['orders'].items()}
+    got = {name: sum(sum(day[name].values()) for day in script) / 60 for name in n}
+    assert got['fulfillment'] == pytest.approx(2.0 * n['fulfillment'] * units['fulfillment'], rel=0.15)
+    assert got['store'] == pytest.approx(0.1 * n['store'] * units['store'], rel=0.35)
 
 
 def test_the_dock_is_sized_for_both_channels_goods():

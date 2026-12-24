@@ -15,6 +15,7 @@ receiving --landed--> packing --ready--> put-away --shelved--> stock --picked-->
 | `clock.py` | workers side by side: a job starts when a worker is free and the goods are ready |
 | `handoffs.py` | the lists themselves, the time each row is ready, and what passing one costs in labour and in time (0 for now) |
 | `strategy.py` | the three choices: which trailer, which bins, how picks are worked, and every named way of making each |
+| `orders.py` | what customers order each day, order by order, and what buying together comes to over a day |
 | `receiving.py` | trailers on the road, the yard, the dock's limit |
 | `packing.py` | lots given a channel and made into packs, packs into pallets and full carts |
 | `putaway.py` | bins chosen for each load, and the putters' day |
@@ -38,7 +39,7 @@ own orders. When fulfillment falls to its reorder point, what the store can spar
 
 **An experiment is a file.** `python -m Optimization.operation write` puts every input in it, with its unit and
 where it came from; the same file, goods and code always give the same runs. `--set name=value` changes an input as the file is
-written and marks it declared. A file can also be edited by hand, all but the number of items, which are other goods.
+written and marks it declared. A file can also be edited by hand, all but `items` and `shared`, which mean other goods.
 
 **A report reads only saved results.** `run` saves every run before anything is printed. `trace <folder> store picking` shows how a
 number came about: the equations, how often each task happened, and every input with its source. Hours can be rebuilt from the

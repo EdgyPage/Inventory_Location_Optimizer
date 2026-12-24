@@ -1,8 +1,8 @@
 {
-  "source_fingerprint": "sha256:945bb0a9e9311607452a8b355a951a6fd16f834d3db9ee6462c19083f0ae1936",
+  "source_fingerprint": "sha256:fcb4ec9b8ddbe79ae79ba45329d108d667b989644fdbdd7a5161f8fcae308c5d",
   "families": {
     "affinity_db": "349e081a59fc",
-    "inventory_db": "4536857cb860",
+    "inventory_db": "cfc1955f959f",
     "keyframes_db": "d761133a4df7",
     "runtime_metrics_db": "1cb12df3991f",
     "sim_db": "e58a137ec62b",

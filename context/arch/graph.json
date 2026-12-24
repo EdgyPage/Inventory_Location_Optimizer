@@ -9201,6 +9201,11 @@
       "src": "Optimization/operation/__main__.py::_args"
     },
     {
+      "dst": "Optimization/operation/small.py::catalogue_files",
+      "kind": "calls",
+      "src": "Optimization/operation/__main__.py::_args"
+    },
+    {
       "dst": "Optimization/operation/__main__.py::_heading",
       "kind": "calls",
       "src": "Optimization/operation/__main__.py::_do"
@@ -9506,11 +9511,6 @@
       "src": "Optimization/operation/experiment.py::Experiment.check_goods"
     },
     {
-      "dst": "Optimization/operation/experiment.py::setting",
-      "kind": "ref",
-      "src": "Optimization/operation/experiment.py::Experiment.check_goods"
-    },
-    {
       "dst": "Optimization/operation/experiment.py::_no_constant",
       "kind": "ref",
       "src": "Optimization/operation/experiment.py::Experiment.from_text"
@@ -9614,6 +9614,26 @@
       "dst": "Optimization/simconfig/tasks.py",
       "kind": "imports",
       "src": "Optimization/operation/handoffs.py"
+    },
+    {
+      "dst": "Optimization/operation/orders.py::Customers.order",
+      "kind": "calls",
+      "src": "Optimization/operation/orders.py::Customers.day"
+    },
+    {
+      "dst": "Optimization/operation/orders.py::Day",
+      "kind": "calls",
+      "src": "Optimization/operation/orders.py::Customers.day"
+    },
+    {
+      "dst": "Optimization/operation/orders.py::_more",
+      "kind": "calls",
+      "src": "Optimization/operation/orders.py::Customers.day"
+    },
+    {
+      "dst": "Optimization/operation/orders.py::Customers.day",
+      "kind": "calls",
+      "src": "Optimization/operation/orders.py::Customers.days"
     },
     {
       "dst": "Optimization/operation/clock.py",
@@ -10136,6 +10156,11 @@
       "src": "Optimization/operation/small.py"
     },
     {
+      "dst": "Optimization/operation/orders.py",
+      "kind": "imports",
+      "src": "Optimization/operation/small.py"
+    },
+    {
       "dst": "Optimization/operation/receiving.py",
       "kind": "imports",
       "src": "Optimization/operation/small.py"
@@ -10176,17 +10201,12 @@
       "src": "Optimization/operation/small.py"
     },
     {
+      "dst": "Schema/profile_resolver.py",
+      "kind": "imports",
+      "src": "Optimization/operation/small.py"
+    },
+    {
       "dst": "Warehouse/catalog/Affinity_Store.py",
-      "kind": "imports",
-      "src": "Optimization/operation/small.py"
-    },
-    {
-      "dst": "Warehouse/catalog/Inventory_Builder.py",
-      "kind": "imports",
-      "src": "Optimization/operation/small.py"
-    },
-    {
-      "dst": "Warehouse/catalog/Order.py",
       "kind": "imports",
       "src": "Optimization/operation/small.py"
     },
@@ -10197,11 +10217,6 @@
     },
     {
       "dst": "Warehouse/inventory/inventory_common.py",
-      "kind": "imports",
-      "src": "Optimization/operation/small.py"
-    },
-    {
-      "dst": "Warehouse/kernel/regime.py",
       "kind": "imports",
       "src": "Optimization/operation/small.py"
     },
@@ -10226,11 +10241,6 @@
       "src": "Optimization/operation/small.py"
     },
     {
-      "dst": "Warehouse/picking/Workload_Builder.py",
-      "kind": "imports",
-      "src": "Optimization/operation/small.py"
-    },
-    {
       "dst": "Optimization/simconfig/tasks.py::Input",
       "kind": "calls",
       "src": "Optimization/operation/small.py::_inputs"
@@ -10246,6 +10256,11 @@
       "src": "Optimization/operation/small.py::build"
     },
     {
+      "dst": "Optimization/operation/orders.py::Customers",
+      "kind": "calls",
+      "src": "Optimization/operation/small.py::build"
+    },
+    {
       "dst": "Optimization/operation/receiving.py::Receiving",
       "kind": "calls",
       "src": "Optimization/operation/small.py::build"
@@ -10257,16 +10272,6 @@
     },
     {
       "dst": "Optimization/operation/small.py::build_aisles",
-      "kind": "calls",
-      "src": "Optimization/operation/small.py::build"
-    },
-    {
-      "dst": "Optimization/operation/small.py::order_days",
-      "kind": "calls",
-      "src": "Optimization/operation/small.py::build"
-    },
-    {
-      "dst": "Optimization/operation/small.py::share_items",
       "kind": "calls",
       "src": "Optimization/operation/small.py::build"
     },
@@ -10331,7 +10336,27 @@
       "src": "Optimization/operation/small.py::build_aisles.aisle"
     },
     {
+      "dst": "Optimization/operation/small.py::run",
+      "kind": "ref",
+      "src": "Optimization/operation/small.py::catalogue_files"
+    },
+    {
+      "dst": "Schema/profile_resolver.py::ProfileTree",
+      "kind": "calls",
+      "src": "Optimization/operation/small.py::catalogue_files"
+    },
+    {
       "dst": "Optimization/operation/small.py::_linked",
+      "kind": "calls",
+      "src": "Optimization/operation/small.py::cut_catalogue"
+    },
+    {
+      "dst": "Optimization/operation/small.py::catalogue_files",
+      "kind": "calls",
+      "src": "Optimization/operation/small.py::cut_catalogue"
+    },
+    {
+      "dst": "Optimization/operation/small.py::sold",
       "kind": "calls",
       "src": "Optimization/operation/small.py::cut_catalogue"
     },
@@ -10341,44 +10366,19 @@
       "src": "Optimization/operation/small.py::cut_catalogue"
     },
     {
+      "dst": "Warehouse/generation/generate_inventory.py::load_fulfillment_items",
+      "kind": "calls",
+      "src": "Optimization/operation/small.py::cut_catalogue"
+    },
+    {
       "dst": "Warehouse/generation/generate_inventory.py::load_run_inventory",
       "kind": "calls",
       "src": "Optimization/operation/small.py::cut_catalogue"
     },
     {
-      "dst": "Warehouse/kernel/regime.py::regime_of",
-      "kind": "calls",
-      "src": "Optimization/operation/small.py::cut_catalogue"
-    },
-    {
-      "dst": "Warehouse/catalog/Inventory_Builder.py::Inventory",
-      "kind": "calls",
-      "src": "Optimization/operation/small.py::order_days"
-    },
-    {
-      "dst": "Warehouse/picking/Workload_Builder.py::Batch",
-      "kind": "calls",
-      "src": "Optimization/operation/small.py::order_days"
-    },
-    {
-      "dst": "Warehouse/picking/Workload_Builder.py::BatchConfig",
-      "kind": "calls",
-      "src": "Optimization/operation/small.py::order_days"
-    },
-    {
       "dst": "Optimization/operation/small.py::build",
       "kind": "calls",
       "src": "Optimization/operation/small.py::run"
-    },
-    {
-      "dst": "Warehouse/catalog/Order.py::Order.build",
-      "kind": "calls",
-      "src": "Optimization/operation/small.py::share_items"
-    },
-    {
-      "dst": "Warehouse/layout/Storage_Primitive.py::viable_storage_units",
-      "kind": "calls",
-      "src": "Optimization/operation/small.py::share_items"
     },
     {
       "dst": "Optimization/operation/small.py::_share",
@@ -16381,6 +16381,11 @@
       "src": "Optimization/simconfig/models/load.py::AisleBook.visit"
     },
     {
+      "dst": "Optimization/simconfig/models/pick.py::FairShare",
+      "kind": "calls",
+      "src": "Optimization/simconfig/models/load.py::AisleBook.visit"
+    },
+    {
       "dst": "Optimization/simconfig/models/pick.py::pack_picking",
       "kind": "calls",
       "src": "Optimization/simconfig/models/load.py::Prices.picking"
@@ -16413,6 +16418,11 @@
     {
       "dst": "Optimization/simconfig/expected_travel.py",
       "kind": "imports",
+      "src": "Optimization/simconfig/models/pick.py"
+    },
+    {
+      "dst": "Optimization/simconfig/models/pick.py::_nodes",
+      "kind": "calls",
       "src": "Optimization/simconfig/models/pick.py"
     },
     {
@@ -22586,6 +22596,11 @@
       "src": "Warehouse/generation/generate_inventory.py"
     },
     {
+      "dst": "Warehouse/kernel/regime.py",
+      "kind": "imports",
+      "src": "Warehouse/generation/generate_inventory.py"
+    },
+    {
       "dst": "Warehouse/layout/Storage_Primitive.py",
       "kind": "imports",
       "src": "Warehouse/generation/generate_inventory.py"
@@ -22604,6 +22619,21 @@
       "dst": "Warehouse/generation/generate_inventory.py::declared_inventory_shape",
       "kind": "ref",
       "src": "Warehouse/generation/generate_inventory.py::INVENTORY_DB_FAMILY"
+    },
+    {
+      "dst": "Warehouse/catalog/Demand.py::LineDistribution.poisson",
+      "kind": "calls",
+      "src": "Warehouse/generation/generate_inventory.py::_as"
+    },
+    {
+      "dst": "Warehouse/catalog/Order.py::Order._clamp_int",
+      "kind": "calls",
+      "src": "Warehouse/generation/generate_inventory.py::_as"
+    },
+    {
+      "dst": "Warehouse/catalog/Order.py::Order.build",
+      "kind": "calls",
+      "src": "Warehouse/generation/generate_inventory.py::_as"
     },
     {
       "dst": "Schema/compat.py::stamp_checked",
@@ -22691,6 +22721,11 @@
       "src": "Warehouse/generation/generate_inventory.py::declared_inventory_shape"
     },
     {
+      "dst": "Warehouse/layout/Storage_Primitive.py::FulfillmentBin",
+      "kind": "calls",
+      "src": "Warehouse/generation/generate_inventory.py::fits_fulfillment"
+    },
+    {
       "dst": "Warehouse/generation/generate_inventory.py::Family",
       "kind": "calls",
       "src": "Warehouse/generation/generate_inventory.py::fulfillment_families"
@@ -22769,6 +22804,26 @@
       "dst": "Warehouse/generation/generate_inventory.py::save_inventory_to_db",
       "kind": "calls",
       "src": "Warehouse/generation/generate_inventory.py::generate_run"
+    },
+    {
+      "dst": "Warehouse/generation/generate_inventory.py::sell_in_both_channels",
+      "kind": "calls",
+      "src": "Warehouse/generation/generate_inventory.py::generate_run"
+    },
+    {
+      "dst": "Schema/dataset.py::bind",
+      "kind": "calls",
+      "src": "Warehouse/generation/generate_inventory.py::load_fulfillment_items"
+    },
+    {
+      "dst": "Warehouse/catalog/Demand.py::LineDistribution.from_row",
+      "kind": "calls",
+      "src": "Warehouse/generation/generate_inventory.py::load_fulfillment_items"
+    },
+    {
+      "dst": "Warehouse/catalog/Order.py::Order.build",
+      "kind": "calls",
+      "src": "Warehouse/generation/generate_inventory.py::load_fulfillment_items"
     },
     {
       "dst": "Schema/dataset.py::bind",
@@ -22869,6 +22924,26 @@
       "dst": "Warehouse/generation/generate_inventory.py::_save_creation_plan",
       "kind": "calls",
       "src": "Warehouse/generation/generate_inventory.py::save_inventory_to_db"
+    },
+    {
+      "dst": "Warehouse/catalog/Inventory_Builder.py::Inventory",
+      "kind": "calls",
+      "src": "Warehouse/generation/generate_inventory.py::sell_in_both_channels"
+    },
+    {
+      "dst": "Warehouse/generation/generate_inventory.py::_as",
+      "kind": "calls",
+      "src": "Warehouse/generation/generate_inventory.py::sell_in_both_channels"
+    },
+    {
+      "dst": "Warehouse/generation/generate_inventory.py::fits_fulfillment",
+      "kind": "calls",
+      "src": "Warehouse/generation/generate_inventory.py::sell_in_both_channels"
+    },
+    {
+      "dst": "Warehouse/generation/generate_inventory.py::sample_rate",
+      "kind": "calls",
+      "src": "Warehouse/generation/generate_inventory.py::sell_in_both_channels"
     },
     {
       "dst": "Optimization/config/envfile.py",
@@ -39065,10 +39140,10 @@
     },
     {
       "file": "Optimization/operation/experiment.py",
-      "id": "Optimization/operation/experiment.py::AT_MOST_ONE",
+      "id": "Optimization/operation/experiment.py::AT_LEAST_ONE",
       "kind": "const",
       "module": "Optimization/operation/experiment.py",
-      "name": "AT_MOST_ONE",
+      "name": "AT_LEAST_ONE",
       "public": true
     },
     {
@@ -39358,6 +39433,78 @@
       "module": "Optimization/operation/handoffs.py",
       "name": "hand_over",
       "public": true
+    },
+    {
+      "file": "Optimization/operation/orders.py",
+      "id": "Optimization/operation/orders.py",
+      "kind": "module",
+      "module": "Optimization/operation/orders.py",
+      "name": "Optimization.operation.orders",
+      "public": true
+    },
+    {
+      "file": "Optimization/operation/orders.py",
+      "id": "Optimization/operation/orders.py::Customers",
+      "kind": "class",
+      "module": "Optimization/operation/orders.py",
+      "name": "Customers",
+      "public": true
+    },
+    {
+      "file": "Optimization/operation/orders.py",
+      "id": "Optimization/operation/orders.py::Customers.__init__",
+      "kind": "function",
+      "module": "Optimization/operation/orders.py",
+      "name": "__init__",
+      "public": false
+    },
+    {
+      "file": "Optimization/operation/orders.py",
+      "id": "Optimization/operation/orders.py::Customers.day",
+      "kind": "function",
+      "module": "Optimization/operation/orders.py",
+      "name": "day",
+      "public": true
+    },
+    {
+      "file": "Optimization/operation/orders.py",
+      "id": "Optimization/operation/orders.py::Customers.day_lift",
+      "kind": "function",
+      "module": "Optimization/operation/orders.py",
+      "name": "day_lift",
+      "public": true
+    },
+    {
+      "file": "Optimization/operation/orders.py",
+      "id": "Optimization/operation/orders.py::Customers.days",
+      "kind": "function",
+      "module": "Optimization/operation/orders.py",
+      "name": "days",
+      "public": true
+    },
+    {
+      "file": "Optimization/operation/orders.py",
+      "id": "Optimization/operation/orders.py::Customers.order",
+      "kind": "function",
+      "module": "Optimization/operation/orders.py",
+      "name": "order",
+      "public": true
+    },
+    {
+      "file": "Optimization/operation/orders.py",
+      "id": "Optimization/operation/orders.py::Day",
+      "kind": "class",
+      "module": "Optimization/operation/orders.py",
+      "name": "Day",
+      "public": true
+    },
+    {
+      "file": "Optimization/operation/orders.py",
+      "id": "Optimization/operation/orders.py::_more",
+      "kind": "function",
+      "module": "Optimization/operation/orders.py",
+      "name": "_more",
+      "public": false
     },
     {
       "file": "Optimization/operation/packing.py",
@@ -40169,18 +40316,18 @@
     },
     {
       "file": "Optimization/operation/small.py",
-      "id": "Optimization/operation/small.py::cut_catalogue",
+      "id": "Optimization/operation/small.py::catalogue_files",
       "kind": "function",
       "module": "Optimization/operation/small.py",
-      "name": "cut_catalogue",
+      "name": "catalogue_files",
       "public": true
     },
     {
       "file": "Optimization/operation/small.py",
-      "id": "Optimization/operation/small.py::order_days",
+      "id": "Optimization/operation/small.py::cut_catalogue",
       "kind": "function",
       "module": "Optimization/operation/small.py",
-      "name": "order_days",
+      "name": "cut_catalogue",
       "public": true
     },
     {
@@ -40193,10 +40340,10 @@
     },
     {
       "file": "Optimization/operation/small.py",
-      "id": "Optimization/operation/small.py::share_items",
+      "id": "Optimization/operation/small.py::sold",
       "kind": "function",
       "module": "Optimization/operation/small.py",
-      "name": "share_items",
+      "name": "sold",
       "public": true
     },
     {
@@ -47345,6 +47492,22 @@
     },
     {
       "file": "Optimization/simconfig/models/load.py",
+      "id": "Optimization/simconfig/models/load.py::Demand.ordered",
+      "kind": "function",
+      "module": "Optimization/simconfig/models/load.py",
+      "name": "ordered",
+      "public": true
+    },
+    {
+      "file": "Optimization/simconfig/models/load.py",
+      "id": "Optimization/simconfig/models/load.py::Demand.visit",
+      "kind": "function",
+      "module": "Optimization/simconfig/models/load.py",
+      "name": "visit",
+      "public": true
+    },
+    {
+      "file": "Optimization/simconfig/models/load.py",
       "id": "Optimization/simconfig/models/load.py::Prices",
       "kind": "class",
       "module": "Optimization/simconfig/models/load.py",
@@ -47409,6 +47572,38 @@
     },
     {
       "file": "Optimization/simconfig/models/pick.py",
+      "id": "Optimization/simconfig/models/pick.py::FairShare",
+      "kind": "class",
+      "module": "Optimization/simconfig/models/pick.py",
+      "name": "FairShare",
+      "public": true
+    },
+    {
+      "file": "Optimization/simconfig/models/pick.py",
+      "id": "Optimization/simconfig/models/pick.py::FairShare.__init__",
+      "kind": "function",
+      "module": "Optimization/simconfig/models/pick.py",
+      "name": "__init__",
+      "public": false
+    },
+    {
+      "file": "Optimization/simconfig/models/pick.py",
+      "id": "Optimization/simconfig/models/pick.py::FairShare.add",
+      "kind": "function",
+      "module": "Optimization/simconfig/models/pick.py",
+      "name": "add",
+      "public": true
+    },
+    {
+      "file": "Optimization/simconfig/models/pick.py",
+      "id": "Optimization/simconfig/models/pick.py::FairShare.share",
+      "kind": "function",
+      "module": "Optimization/simconfig/models/pick.py",
+      "name": "share",
+      "public": true
+    },
+    {
+      "file": "Optimization/simconfig/models/pick.py",
       "id": "Optimization/simconfig/models/pick.py::G_B",
       "kind": "const",
       "module": "Optimization/simconfig/models/pick.py",
@@ -47454,6 +47649,14 @@
       "module": "Optimization/simconfig/models/pick.py",
       "name": "TASK_MODEL",
       "public": true
+    },
+    {
+      "file": "Optimization/simconfig/models/pick.py",
+      "id": "Optimization/simconfig/models/pick.py::_nodes",
+      "kind": "function",
+      "module": "Optimization/simconfig/models/pick.py",
+      "name": "_nodes",
+      "public": false
     },
     {
       "file": "Optimization/simconfig/models/pick.py",
@@ -55121,6 +55324,14 @@
     },
     {
       "file": "Warehouse/generation/generate_inventory.py",
+      "id": "Warehouse/generation/generate_inventory.py::DEFAULT_FF_LINE_SPEC",
+      "kind": "const",
+      "module": "Warehouse/generation/generate_inventory.py",
+      "name": "DEFAULT_FF_LINE_SPEC",
+      "public": true
+    },
+    {
+      "file": "Warehouse/generation/generate_inventory.py",
       "id": "Warehouse/generation/generate_inventory.py::DEFAULT_FF_WEIGHT_SPEC",
       "kind": "const",
       "module": "Warehouse/generation/generate_inventory.py",
@@ -55165,6 +55376,14 @@
       "kind": "const",
       "module": "Warehouse/generation/generate_inventory.py",
       "name": "INVENTORY_DB_FAMILY",
+      "public": true
+    },
+    {
+      "file": "Warehouse/generation/generate_inventory.py",
+      "id": "Warehouse/generation/generate_inventory.py::PRE_BOTH_CHANNELS_INVENTORY_SCHEMA_ID",
+      "kind": "const",
+      "module": "Warehouse/generation/generate_inventory.py",
+      "name": "PRE_BOTH_CHANNELS_INVENTORY_SCHEMA_ID",
       "public": true
     },
     {
@@ -55257,6 +55476,14 @@
     },
     {
       "file": "Warehouse/generation/generate_inventory.py",
+      "id": "Warehouse/generation/generate_inventory.py::_FULFILLMENT_COLS",
+      "kind": "const",
+      "module": "Warehouse/generation/generate_inventory.py",
+      "name": "_FULFILLMENT_COLS",
+      "public": false
+    },
+    {
+      "file": "Warehouse/generation/generate_inventory.py",
       "id": "Warehouse/generation/generate_inventory.py::_HANDLINGS",
       "kind": "const",
       "module": "Warehouse/generation/generate_inventory.py",
@@ -55305,6 +55532,14 @@
     },
     {
       "file": "Warehouse/generation/generate_inventory.py",
+      "id": "Warehouse/generation/generate_inventory.py::_NO_FULFILLMENT_ITEMS",
+      "kind": "const",
+      "module": "Warehouse/generation/generate_inventory.py",
+      "name": "_NO_FULFILLMENT_ITEMS",
+      "public": false
+    },
+    {
+      "file": "Warehouse/generation/generate_inventory.py",
       "id": "Warehouse/generation/generate_inventory.py::_PLAN_PARAM_SPECS",
       "kind": "const",
       "module": "Warehouse/generation/generate_inventory.py",
@@ -55341,6 +55576,14 @@
       "kind": "const",
       "module": "Warehouse/generation/generate_inventory.py",
       "name": "_WH",
+      "public": false
+    },
+    {
+      "file": "Warehouse/generation/generate_inventory.py",
+      "id": "Warehouse/generation/generate_inventory.py::_as",
+      "kind": "function",
+      "module": "Warehouse/generation/generate_inventory.py",
+      "name": "_as",
       "public": false
     },
     {
@@ -55441,6 +55684,14 @@
     },
     {
       "file": "Warehouse/generation/generate_inventory.py",
+      "id": "Warehouse/generation/generate_inventory.py::fits_fulfillment",
+      "kind": "function",
+      "module": "Warehouse/generation/generate_inventory.py",
+      "name": "fits_fulfillment",
+      "public": true
+    },
+    {
+      "file": "Warehouse/generation/generate_inventory.py",
       "id": "Warehouse/generation/generate_inventory.py::fulfillment_families",
       "kind": "function",
       "module": "Warehouse/generation/generate_inventory.py",
@@ -55470,6 +55721,14 @@
       "module": "Warehouse/generation/generate_inventory.py",
       "name": "_log",
       "public": false
+    },
+    {
+      "file": "Warehouse/generation/generate_inventory.py",
+      "id": "Warehouse/generation/generate_inventory.py::load_fulfillment_items",
+      "kind": "function",
+      "module": "Warehouse/generation/generate_inventory.py",
+      "name": "load_fulfillment_items",
+      "public": true
     },
     {
       "file": "Warehouse/generation/generate_inventory.py",
@@ -55605,6 +55864,14 @@
       "kind": "function",
       "module": "Warehouse/generation/generate_inventory.py",
       "name": "save_inventory_to_db",
+      "public": true
+    },
+    {
+      "file": "Warehouse/generation/generate_inventory.py",
+      "id": "Warehouse/generation/generate_inventory.py::sell_in_both_channels",
+      "kind": "function",
+      "module": "Warehouse/generation/generate_inventory.py",
+      "name": "sell_in_both_channels",
       "public": true
     },
     {

@@ -177,7 +177,10 @@ python Warehouse/generation/generate_mixed_profile.py --num-skus 150000 --seed 4
 |-----|---------|---------|
 | `--num-skus` | 76500 | SKU count |
 | `--seed` | 42 | RNG seed (reproducibility) |
-| `--fulfillment-fraction` | 0.0 | share of SKUs that are fulfillment SKUs; **> 0 makes the catalogue mixed**, which is what creates the two-channel run |
+| `--fulfillment-fraction` | 0.0 | share of SKUs drawn from the small, light fulfillment families. Who sells an item is decided by its size: the store sells every item, fulfillment every one of which one unit fits its bins |
+| `--popularity` | 0.7 | how closely an item ranks alike in both channels, 0 to 1 (assumed) |
+| `--ff-line-spec` | rate 1 | units on a fulfillment order line: max(1, Poisson(rate)) |
+| `--one-channel` | — | give every item one channel, that of its family. The older simulator (`run_simulation`) needs this for a two-channel run |
 | `--freq-profile` | `uniform` | demand shape: `uniform` or `bell` |
 | `--lead-times` | `1` | one profile leaf per value; `random` uses `--lead-random-range` |
 | `--supply-cv-max` | 0.15 | supply variability cap |

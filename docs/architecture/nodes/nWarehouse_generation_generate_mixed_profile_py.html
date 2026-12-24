@@ -36,6 +36,12 @@ lead_time is therefore the one supply-side dial a leaf varies: a deterministic p
 value (e.g. 0 vs 1 -&gt; two sibling datasets) for how many batches pass before a placed order
 arrives.  Same seed, same cartons; only the lead differs.
 
+WHO SELLS AN ITEM.  The store sells every item, and fulfillment every item of which one unit fits a fulfillment
+bin.  Such an item has a demand of its own in each channel: how often it is ordered in fulfillment, and the units
+on a line there, are drawn apart from its store demand, with ranks that go together as closely as --popularity
+says.  The fulfillment families only add small, light items to the catalogue.  --one-channel gives each item a
+single channel, that of its family, as catalogues had before.
+
 Output layout
 -------------
 &lt;PROFILE_INPUT_DIR&gt;/&lt;run_name&gt;/&lt;profile_name&gt;/

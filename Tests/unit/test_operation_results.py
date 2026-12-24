@@ -479,15 +479,15 @@ def test_the_command_writes_checks_and_runs_a_file(tmp_path, monkeypatch, capsys
     monkeypatch.setattr(small, 'cut_catalogue', lambda *a: asked.append(a) or CUT)
     file, out, where = str(tmp_path / 'e.json'), str(tmp_path / 'out'), _profile(tmp_path)
     write = ['write', file, *where, '--name', 'n', '--question', 'what for?', '--bins', 'naive', 'least', '--seeds', '1', '2',
-             '--set', 'days=4', 'warm=1', 'store.drop_s=20', 'lead_days=[1,2]', '--set', 'shared=none', 'history_days=60',
-             'store_items=25', 'ful_items=26']
+             '--set', 'days=4', 'warm=1', 'store.drop_s=20', 'lead_days=[1,2]', '--set', 'opening=own', 'history_days=60',
+             'items=51']
     assert cli.main(write) == 0
     text = pathlib.Path(file).read_text(encoding='utf-8')
     e = ex.Experiment.from_text(text)
-    assert (e['days'], e['lead_days'], e['shared'], e.values['store']['drop_s']) == (4, (1, 2), 'none', 20.0)     # both --set
-    assert e.profile == 'profile' and str(tmp_path) not in text and len(e.runs) == 4 and asked[-1][1:] == (25, 26)
+    assert (e['days'], e['lead_days'], e['opening'], e.values['store']['drop_s']) == (4, (1, 2), 'own', 20.0)     # both --set
+    assert e.profile == 'profile' and str(tmp_path) not in text and len(e.runs) == 4 and asked[-1][1:] == (51, 'fits')
     capsys.readouterr()
-    assert cli.main(['check', file, *where]) == 0 and asked[-1][1:] == (25, 26)
+    assert cli.main(['check', file, *where]) == 0 and asked[-1][1:] == (51, 'fits')
     said = capsys.readouterr().out
     assert all(r.id in said for r in e.runs) and e.id in said and 'what for?' in said
     assert cli.main(['run', file, *where, '--out', out, '--workers', '2']) == 0

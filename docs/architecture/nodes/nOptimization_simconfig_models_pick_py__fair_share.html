@@ -14,12 +14,13 @@
 <h1><span class="kind kind-function">function</span> <code>fair_share</code></h1>
 <p class="meta">layer <span class="chip">optimization</span> · file <a href="../files/nOptimization_simconfig_models_pick_py.html"><code>Optimization/simconfig/models/pick.py</code></a></p>
 
-<pre class="sig"><code>def fair_share(other_lines: float) -&gt; float</code></pre>
-<section class="doc">The part of an aisle&#x27;s opening that one line pays when all the lines in it that day split it
-evenly: the mean of 1 / (1 + N) for N other lines, Poisson with this average.
+<pre class="sig"><code>def fair_share(others: float) -&gt; float</code></pre>
+<section class="doc">The part of an aisle&#x27;s opening that one visit pays when all the visits to it that day split it
+evenly: the mean of 1 / (1 + N) for N others, Poisson with this average.
 
-Added over every line it comes to exactly the aisles opened, `1 - exp(-all lines)`, which the
-chance of being alone does not: in a busy aisle nobody is alone and yet somebody walks it.</section>
+Added over every visit it comes to the aisles opened, `1 - exp(-all visits)`, which the chance of being
+alone does not: in a busy aisle nobody is alone and yet somebody walks it.  For visits that are many and
+each rare; `FairShare` is for items each visited with a chance of its own.</section>
 <section class="rel"><h2>Callees <span class="count">(0)</span></h2></section><section class="rel"><h2>Callers <span class="count">(1)</span></h2><ul><li><a href="nOptimization_simconfig_models_load_py.html"><code>Optimization.simconfig.models.load</code></a> <span class="dim">Optimization/simconfig/models/load.py</span></li></ul></section>
 <p class="actions"><a class="btn" href="../explorer.html?focus=nOptimization_simconfig_models_pick_py__fair_share">Open in explorer ▸</a><a class="btn" rel="external" href="https://github.com/EdgyPage/Inventory_Location_Optimizer/blob/main/Optimization/simconfig/models/pick.py#:~:text=def%20fair_share">Source ↗</a></p>
 </article>

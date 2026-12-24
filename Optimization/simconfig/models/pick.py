@@ -35,6 +35,8 @@ import math
 from collections import defaultdict
 from typing import NamedTuple
 
+import numpy as np
+
 from Optimization.simconfig.tasks import PICK, Values
 from Warehouse.kernel.closed_form import Call, Equation, Model, Sym
 
@@ -162,13 +164,42 @@ def location_value(sku, aisle, x_b: float, h_b: float, days, where: dict, where_
 
 # ── what one pack will cost to pick ──────────────────────────────────────────────────────────
 
-def fair_share(other_lines: float) -> float:
-    """The part of an aisle's opening that one line pays when all the lines in it that day split it
-    evenly: the mean of 1 / (1 + N) for N other lines, Poisson with this average.
+def fair_share(others: float) -> float:
+    """The part of an aisle's opening that one visit pays when all the visits to it that day split it
+    evenly: the mean of 1 / (1 + N) for N others, Poisson with this average.
 
-    Added over every line it comes to exactly the aisles opened, `1 - exp(-all lines)`, which the
-    chance of being alone does not: in a busy aisle nobody is alone and yet somebody walks it."""
-    return -math.expm1(-other_lines) / other_lines if other_lines > 1e-12 else 1.0
+    Added over every visit it comes to the aisles opened, `1 - exp(-all visits)`, which the chance of being
+    alone does not: in a busy aisle nobody is alone and yet somebody walks it.  For visits that are many and
+    each rare; `FairShare` is for items each visited with a chance of its own."""
+    return -math.expm1(-others) / others if others > 1e-12 else 1.0
+
+
+def _nodes() -> tuple:
+    """Places in (0, 1) and weights that integrate `product(1 - p u)` over it to within 1 part in 10,000,
+    however many the factors: five Gauss points in each of six stretches that get finer towards 0, where it falls off."""
+    x, w = np.polynomial.legendre.leggauss(5)
+    ends = np.array([0.0, 0.001, 0.01, 0.05, 0.2, 0.5, 1.0])
+    half = np.diff(ends) / 2.0
+    return ((ends[:-1] + half)[:, None] + half[:, None] * x).ravel(), (half[:, None] * w).ravel()
+
+
+_U, _W = _nodes()
+
+
+class FairShare:
+    """The same share where every other is an item there that day with a chance of its own, once however
+    often it is ordered: the mean of 1 / (1 + N) is the integral over u in (0, 1) of product(1 - p u).
+    `add` an item's chance, and `share` is the part of an even split with those added so far."""
+
+    def __init__(self):
+        self._left = np.ones_like(_U)
+
+    def add(self, chance: float) -> None:
+        self._left = self._left * (1.0 - chance * _U)
+
+    @property
+    def share(self) -> float:
+        return float(_W @ self._left)
 
 
 class PackPicking(NamedTuple):
@@ -188,9 +219,10 @@ def pack_picking(values: Values, *, x: float, y: float, units: float, line: floa
                  climb: float | None = None) -> PackPicking:
     """The picking a pack causes from the bin at `(x, y)` inches until it is empty.
 
-    Every unit put in a bin is picked from it, by lines of `line` units on average that may begin in
-    the bin before or run on into the next.  So the pack is visited `1 + (units - 1) / line` times:
-    once for its first unit, and again wherever a later unit starts a new line.  Each visit is a
+    Every unit put in a bin is picked from it, `line` units a day it is ordered on average (all of a day's
+    order lines of an item are one visit), which may begin in the bin before or run on into the next.  So the
+    pack is visited `1 + (units - 1) / line` times: once for its first unit, and again wherever a later unit
+    starts a new day's.  Each visit is a
     `tasks.PICK`.  With chance `alone` nothing else opens the aisle that day and the visit pays for
     the whole of it: a one-way aisle end to end with the platform up and down, a two-way one out to
     the bin.  Otherwise it adds only `reach` inches past the farthest other stop (0 on a one-way

@@ -11,7 +11,7 @@ wrong kind, or in another unit.  So a usual value that changes later cannot chan
 
 THE GOODS ARE NAMED BY WHAT THEY ARE.  `fingerprint` is taken from the items and links the runs use, and a
 catalogue that does not match is refused.  The folder is given when it is run, since it differs from one
-computer to the next.  To change how many items there are, write a new file: that is other goods.
+computer to the next.  To change `items` or `shared`, write a new file: that is other goods.
 
 ONE ID IS NEVER TWO DIFFERENT RUNS.  It comes from the goods, settings, task times, strategy and seed, and
 not from the name, the question, a source or a note, the warm days, which only a summary leaves out, or a
@@ -38,11 +38,11 @@ FORMAT = 1
 #: Settings that are one of a few words.
 WORDS = {'shared': ('fits', 'none'), 'opening': ('naive', 'own'), 'store_keeps': ('level', 'point')}
 #: Settings that may be 0; every other number is above it.
-MAY_BE_ZERO = {'warm', 'lines_cv', 'safety_days', 'shared_popularity', 'shelf_days', 'part_pallet'}
-#: Settings that cannot be more than 1.  An item has at most one order line a day.
-AT_MOST_ONE = {'shared_popularity', 'store_lines', 'ful_lines'}
+MAY_BE_ZERO = {'warm', 'lines_cv', 'safety_days', 'shelf_days', 'part_pallet'}
+#: Settings that cannot be less than 1: an order has a line.
+AT_LEAST_ONE = {'store_order_lines', 'ful_order_lines'}
 #: Settings that do nothing when no item is shared.
-ONLY_IF_SHARED = {'shared_popularity', 'shared_draw', 'store_keeps'}
+ONLY_IF_SHARED = {'store_keeps'}
 #: Task times that divide or hold something, so cannot be 0; and those the whole site has one of.
 NOT_ZERO = ('vx', 'vy', 'cart', 'swap_group', 'spacing_ft')
 SITE_WIDE = ('landed_s', 'landed_delay_s')
@@ -143,9 +143,11 @@ class Experiment:
         if fingerprint(cut) != self.goods:
             raise ValueError(f'these are not the goods {self.name!r} was written for (from {self.profile!r}): '
                              f'{fingerprint(cut)}, not {self.goods}')
-        for setting, name in (('store_items', 'store'), ('ful_items', 'fulfillment')):
-            if self[setting] != len(cut['orders'][name]):
-                raise ValueError(f'{setting}: says {self[setting]}, and there are {len(cut["orders"][name])}')
+        store, there = ({o.sku for o in cut['orders'][name]} for name in ('store', 'fulfillment'))
+        if self['items'] != len(store | there):
+            raise ValueError(f'items: says {self["items"]}, and there are {len(store | there)}')
+        if (self['shared'] == 'none') != (not store & there):
+            raise ValueError(f'shared: says {self["shared"]!r}, and {len(store & there)} items are sold by both')
 
     def run(self, cut: dict, one: Run) -> dict:
         """One of its runs: `small.run`'s result under the run's id."""
@@ -253,8 +255,8 @@ def setting(name: str, given: Input) -> Input:
         number = _number(name, value)
         if not number and name not in MAY_BE_ZERO:
             raise ValueError(f'{name}: must be above 0')
-        if number > 1 and name in AT_MOST_ONE:
-            raise ValueError(f'{name}: must be 0 to 1, got {value!r}')
+        if number < 1 and name in AT_LEAST_ONE:
+            raise ValueError(f'{name}: must be at least 1, got {value!r}')
         value = value if type(usual) is int else number
     return given._replace(value=value)
 

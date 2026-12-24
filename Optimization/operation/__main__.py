@@ -77,8 +77,8 @@ def _args(argv):
         ap.error(f'--set gives {sorted(twice)} twice')
     if getattr(a, 'workers', 1) < 1:
         ap.error('--workers must be at least 1')
-    if hasattr(a, 'profile') and not os.path.isfile(os.path.join(a.profile, 'inventory', 'inventory.db')):
-        ap.error(f'--profile {a.profile}: there is no inventory/inventory.db in it')
+    if hasattr(a, 'profile') and not os.path.isfile(small.catalogue_files(a.profile)[0]):
+        ap.error(f'--profile {a.profile}: there is no inventory in it')
     if a.todo == 'write' and (os.path.exists(a.file) or not os.path.isdir(os.path.dirname(os.path.abspath(a.file)))):
         ap.error(f'{a.file}: must be a new file in a folder that is there')     # an old description is never overwritten
     return a
@@ -86,8 +86,7 @@ def _args(argv):
 
 def _write(a) -> None:
     change = dict(a.change)
-    size = [setting(n, small.USUAL[n]._replace(value=change.get(n, small.USUAL[n].value))).value
-            for n in ('store_items', 'ful_items')]
+    size = [setting(n, small.USUAL[n]._replace(value=change.get(n, small.USUAL[n].value))).value for n in ('items', 'shared')]
     e = describe(a.name, a.question, os.path.basename(os.path.normpath(a.profile)), small.cut_catalogue(a.profile, *size),
                  seeds=a.seeds, change=change, strategies=[Strategy(a.trailer, b, a.picks) for b in a.bins])
     with open(a.file, 'x', encoding='utf-8', newline='\n') as f:
@@ -116,7 +115,7 @@ def _do(a) -> int:
     if a.todo in ('check', 'run'):
         with open(a.file, encoding='utf-8') as f:
             e = Experiment.from_text(f.read())
-        cut = small.cut_catalogue(a.profile, e['store_items'], e['ful_items'])
+        cut = small.cut_catalogue(a.profile, e['items'], e['shared'])
         e.check_goods(cut)
         if a.todo == 'check':
             print(f'{e.name}: experiment {e.id}\n{e.question}')

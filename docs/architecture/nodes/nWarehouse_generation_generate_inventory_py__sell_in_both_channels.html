@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>sell_in_both_channels · ILO code map</title>
+<link rel="stylesheet" href="../assets/arch.css">
+</head><body>
+<header class="topbar">
+  <a class="title" href="../index.html">ILO code map</a>
+  <nav><a href="../explorer.html">Explorer</a> · <a href="../layers.html">Layers</a> · <a href="../catalog.html">Files</a> · <a href="../inefficiency.html">Inefficiency</a></nav>
+</header>
+<main>
+<article class="node" id="nWarehouse_generation_generate_inventory_py__sell_in_both_channels" data-id="Warehouse/generation/generate_inventory.py::sell_in_both_channels">
+<nav class="crumbs"><a href="../layers.html">generation</a> <span class="sep">›</span> <a href="../files/nWarehouse_generation_generate_inventory_py.html"><code>Warehouse/generation/generate_inventory.py</code></a> <span class="sep">›</span> <span class="here"><code>sell_in_both_channels</code></span></nav>
+<h1><span class="kind kind-function">function</span> <code>sell_in_both_channels</code></h1>
+<p class="meta">layer <span class="chip">generation</span> · file <a href="../files/nWarehouse_generation_generate_inventory_py.html"><code>Warehouse/generation/generate_inventory.py</code></a></p>
+<div class="badges"><span class="badge crosslayer">cross-layer</span></div>
+<pre class="sig"><code>def sell_in_both_channels(inventory: Inventory, plan: list, *, seed: int, popularity: float, freq_spec: dict | None=None, line_spec: dict | None=None, demand_override: tuple | None=None) -&gt; tuple</code></pre>
+<section class="doc">`(every item as the store sells it, {sku: Order} of those fulfillment sells too)`.
+
+THE STORE SELLS EVERY ITEM; FULFILLMENT EVERY ITEM OF WHICH ONE UNIT FITS ITS BINS, and nothing else
+decides it.  An item keeps its size and weight.  One drawn from a fulfillment family had no store goods
+type or store demand: it gets both from a store family, drawn by share.  `demand_override`, `(freq_spec,
+qty_spec)`, stands for every family&#x27;s store demand, as in `build_inventory_from_plan`.
+
+Its demand in fulfillment is its own: how often it is ordered comes from `freq_spec` and the units on a
+line from `line_spec`.  `popularity` (0 to 1) says how closely an item&#x27;s rank among the items both sell
+goes together in the two channels: normal scores of the ranks are correlated by that much.
+
+Everything here is drawn from streams of its own, so the sizes, weights and store demand of the items
+drawn as store items are what they are without it.</section>
+<section class="rel"><h2>Callees <span class="count">(4)</span></h2><ul><li><a href="nWarehouse_catalog_Inventory_Builder_py__Inventory.html"><code>Inventory</code></a> <span class="dim">Warehouse/catalog/Inventory_Builder.py</span></li><li><a href="nWarehouse_generation_generate_inventory_py___as.html"><code>_as</code></a> <span class="dim">Warehouse/generation/generate_inventory.py</span></li><li><a href="nWarehouse_generation_generate_inventory_py__fits_fulfillment.html"><code>fits_fulfillment</code></a> <span class="dim">Warehouse/generation/generate_inventory.py</span></li><li><a href="nWarehouse_generation_generate_inventory_py__sample_rate.html"><code>sample_rate</code></a> <span class="dim">Warehouse/generation/generate_inventory.py</span></li></ul></section><section class="rel"><h2>Callers <span class="count">(1)</span></h2><ul><li><a href="nWarehouse_generation_generate_inventory_py__generate_run.html"><code>generate_run</code></a> <span class="dim">Warehouse/generation/generate_inventory.py</span></li></ul></section>
+<p class="actions"><a class="btn" href="../explorer.html?focus=nWarehouse_generation_generate_inventory_py__sell_in_both_channels">Open in explorer ▸</a><a class="btn" rel="external" href="https://github.com/EdgyPage/Inventory_Location_Optimizer/blob/main/Warehouse/generation/generate_inventory.py#:~:text=def%20sell_in_both_channels">Source ↗</a></p>
+</article>
+</main>
+</body></html>

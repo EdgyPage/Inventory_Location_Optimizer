@@ -114,7 +114,7 @@ def _compiled(task: Task, hands: str, height: str):
     return compile_model(_model(task, hands, height))
 
 
-PICK = Task('pick', 'One order line picked at one bin.', (
+PICK = Task('pick', "What is picked of an item at one bin for the day's order lines.", (
     Part('walk'), Part('lift'), Part('stop', height=True), Part('label', 'q', height=True),
     Part('hands', 'q', height=True)))
 

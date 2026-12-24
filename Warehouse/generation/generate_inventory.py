@@ -64,6 +64,7 @@ import sys
 import time
 from dataclasses import dataclass, field, asdict
 from datetime import datetime
+from statistics import NormalDist
 from matplotlib.patches import Patch
 
 import matplotlib.pyplot as plt
@@ -88,7 +89,8 @@ from Schema import shape as _shape
 from Warehouse.catalog.Order import Order, StorageHandleConfig
 from Warehouse.catalog.Demand import Demand, LineDistribution
 from Warehouse.catalog.Inventory_Builder import Inventory
-from Warehouse.layout.Storage_Primitive import Storage_Type
+from Warehouse.kernel.regime import FULFILLMENT
+from Warehouse.layout.Storage_Primitive import FulfillmentBin, Storage_Type
 
 _DEFAULT_OUT_DIR  = os.path.join(_WH, 'generated', 'inventories')
 _HANDLINGS        = ['conveyable', 'non-conveyable']
@@ -427,6 +429,71 @@ def build_inventory_from_plan(
     return Inventory(orders)
 
 
+# ── items sold in both channels ────────────────────────────────────────────────
+
+#: One unit on most fulfillment order lines: max(1, Poisson(1)), 1.37 on average.
+DEFAULT_FF_LINE_SPEC = {'dist': 'fixed', 'value': 1}
+
+
+def fits_fulfillment(order: Order) -> bool:
+    """Whether one unit fits a fulfillment bin, turned any way: what decides who sells an item."""
+    try:
+        FulfillmentBin(order, 1)
+    except ValueError:
+        return False
+    return True
+
+
+def sell_in_both_channels(inventory: Inventory, plan: list, *, seed: int, popularity: float,
+                          freq_spec: dict | None = None, line_spec: dict | None = None,
+                          demand_override: tuple | None = None) -> tuple:
+    """`(every item as the store sells it, {sku: Order} of those fulfillment sells too)`.
+
+    THE STORE SELLS EVERY ITEM; FULFILLMENT EVERY ITEM OF WHICH ONE UNIT FITS ITS BINS, and nothing else
+    decides it.  An item keeps its size and weight.  One drawn from a fulfillment family had no store goods
+    type or store demand: it gets both from a store family, drawn by share.  `demand_override`, `(freq_spec,
+    qty_spec)`, stands for every family's store demand, as in `build_inventory_from_plan`.
+
+    Its demand in fulfillment is its own: how often it is ordered comes from `freq_spec` and the units on a
+    line from `line_spec`.  `popularity` (0 to 1) says how closely an item's rank among the items both sell
+    goes together in the two channels: normal scores of the ranks are correlated by that much.
+
+    Everything here is drawn from streams of its own, so the sizes, weights and store demand of the items
+    drawn as store items are what they are without it.
+    """
+    if not 0.0 <= popularity <= 1.0:
+        raise ValueError(f'popularity must be 0 to 1, got {popularity!r}')
+    families = [f for f in plan if not f.handling_override]
+    if not families:
+        raise ValueError('the plan has no store family to give an item its goods type')
+    rng, shares = random.Random(f'{seed}/store side'), [f.share for f in families]
+    orders = []
+    for o in inventory.orders:
+        if o.storage_type[0] == FULFILLMENT:
+            fam = rng.choices(families, weights=shares, k=1)[0]
+            handling = rng.choices(_HANDLING_LABELS, weights=list(fam.handling_split), k=1)[0]
+            often, many = demand_override or (fam.freq_spec, fam.qty_spec)
+            was, o = o, _as(o, handling, fam.category, sample_rate(often, rng), sample_rate(many, rng))
+            o.subtype = was.subtype
+        orders.append(o)
+    both = [o for o in orders if fits_fulfillment(o)]
+    rng, normal = random.Random(f'{seed}/fulfillment side'), NormalDist()
+    freq_spec, line_spec = freq_spec or dict(DEFAULT_FREQ_SPEC), line_spec or dict(DEFAULT_FF_LINE_SPEC)
+    often = sorted(sample_rate(freq_spec, rng) for _ in both)
+    by_store = sorted(both, key=lambda o: (o.demand.relative_frequency, o.sku))
+    score = {o.sku: popularity * normal.inv_cdf((rank + 0.5) / len(both))
+             + math.sqrt(1.0 - popularity ** 2) * rng.gauss(0.0, 1.0) for rank, o in enumerate(by_store)}
+    rate = dict(zip(sorted(score, key=lambda sku: (score[sku], sku)), often))
+    return Inventory(orders), {o.sku: _as(o, FULFILLMENT, FULFILLMENT, rate[o.sku], sample_rate(line_spec, rng)) for o in both}
+
+
+def _as(o: Order, handling: str, category: str, freq: float, qty_rate: float) -> Order:
+    """The same item sold another way."""
+    qty = Order._clamp_int(qty_rate, Order.MIN_QTY, Order.MAX_QTY)
+    return Order.build(o.sku, handling, category, o.length, o.width, o.height, o.weight, freq, qty,
+                       lead_time_mean=o.lead_time_mean, supply_cv=o.supply_cv, line=LineDistribution.poisson(qty))
+
+
 # ── inventory builder ──────────────────────────────────────────────────────────
 
 def build_inventory_with_profile(
@@ -549,10 +616,21 @@ _SCHEMA = '''
         expected_batch_demand REAL    NOT NULL DEFAULT 0,
         lead_time_mean        REAL    NOT NULL DEFAULT 0.0,
         supply_cv             REAL    NOT NULL DEFAULT 0.0,
-        -- Fine-grained family label for distribution plots: store rows carry their
-        -- `category`; fulfillment rows carry 'rect' | 'cube_4' | 'cube_6' | 'cube_8'
+        -- Fine-grained family label for distribution plots: an item drawn from a store family
+        -- carries its `category`; one drawn from a fulfillment family, whoever sells it,
+        -- 'rect' | 'cube_4' | 'cube_6' | 'cube_8'
         -- (the rect/cube split + cube size that is otherwise lost at Order.build).
         subtype               TEXT
+    );
+    -- THE ITEMS FULFILLMENT SELLS TOO, with their demand there.  `cartons` is then every item as the store
+    -- sells it.  An item is here exactly when one unit of it fits a fulfillment bin
+    -- (`sell_in_both_channels`).  Empty on a catalogue whose items belong to one channel each.
+    CREATE TABLE IF NOT EXISTS fulfillment_items (
+        sku                INTEGER PRIMARY KEY,
+        relative_frequency REAL    NOT NULL,
+        demand_qty_rate    REAL    NOT NULL,
+        line_family        TEXT    NOT NULL,
+        line_params        TEXT
     );
     -- THE RUN'S STOCK DECLARATION, and the reason `cartons` no longer holds one (ADR-0002,
     -- department-calibration "Field the floor", decision 5).  A stock level is not a fact
@@ -676,6 +754,10 @@ PRE_PIPELINE_INVENTORY_SCHEMA_ID = '4ff06991df47'
 #: says; whether to keep them is the caller's business, and every run re-derives.
 PRE_STOCK_SPLIT_INVENTORY_SCHEMA_ID = '025f4b1548a9'
 
+#: The vintage BEFORE items were sold in both channels: every file written between the stock split
+#: (2026-09-07) and 2026-12-23, without `fulfillment_items`.  It still loads; its items belong to one channel.
+PRE_BOTH_CHANNELS_INVENTORY_SCHEMA_ID = '4536857cb860'
+
 INVENTORY_DB_FAMILY = _identity.register(_identity.Family(
     name='inventory_db',
     declared_shape=declared_inventory_shape,
@@ -685,7 +767,7 @@ INVENTORY_DB_FAMILY = _identity.register(_identity.Family(
     # (2026-09-07).  Before the first entry landed the tuple was empty by RESULT, not omission:
     # every file from 2026-07-09 on re-derived to one id.
     known_ids=(PRE_LINE_LAW_INVENTORY_SCHEMA_ID, PRE_PIPELINE_INVENTORY_SCHEMA_ID,
-               PRE_STOCK_SPLIT_INVENTORY_SCHEMA_ID),
+               PRE_STOCK_SPLIT_INVENTORY_SCHEMA_ID, PRE_BOTH_CHANNELS_INVENTORY_SCHEMA_ID),
 ))
 
 # ── the read, by NAME (Schema.dataset) ────────────────────────────────────────
@@ -713,6 +795,17 @@ _dataset.register_query(_dataset.Query(
     sql='SELECT ' + ', '.join(_LEVEL_COLS) + ' FROM stock_levels ORDER BY sku LIMIT :limit',
     columns=_LEVEL_COLS,
     tables={'stock_levels': _LEVEL_COLS}))
+
+
+#: The items fulfillment sells too.  An older vintage has no such table and no such item.
+_FULFILLMENT_COLS = ('sku', 'relative_frequency', 'demand_qty_rate', 'line_family', 'line_params')
+_dataset.register_query(_dataset.Query(
+    name='fulfillment_items', family='inventory_db',
+    sql='SELECT ' + ', '.join(_FULFILLMENT_COLS) + ' FROM fulfillment_items ORDER BY sku',
+    columns=_FULFILLMENT_COLS,
+    tables={'fulfillment_items': _FULFILLMENT_COLS}))
+_NO_FULFILLMENT_ITEMS = ('SELECT sku, relative_frequency, demand_qty_rate, NULL AS line_family, NULL AS line_params '
+                         'FROM cartons WHERE 0')
 
 
 def _cartons_override_sql(n_present: int) -> str:
@@ -745,6 +838,11 @@ _dataset.override('inventory_db', 'stock_levels', PRE_PIPELINE_INVENTORY_SCHEMA_
                   _levels_from_cartons_sql(pipeline=False))
 _dataset.override('inventory_db', 'stock_levels', PRE_STOCK_SPLIT_INVENTORY_SCHEMA_ID,
                   _levels_from_cartons_sql(pipeline=True))
+
+
+for _before in (PRE_LINE_LAW_INVENTORY_SCHEMA_ID, PRE_PIPELINE_INVENTORY_SCHEMA_ID, PRE_STOCK_SPLIT_INVENTORY_SCHEMA_ID,
+                PRE_BOTH_CHANNELS_INVENTORY_SCHEMA_ID):
+    _dataset.override('inventory_db', 'fulfillment_items', _before, _NO_FULFILLMENT_ITEMS)
 
 
 def _init_db(db_path: str) -> sqlite3.Connection:
@@ -780,12 +878,13 @@ def _init_db(db_path: str) -> sqlite3.Connection:
 
 # ── save / load ────────────────────────────────────────────────────────────────
 
-def save_inventory_to_db(inventory: Inventory, db_path: str, params: dict) -> None:
+def save_inventory_to_db(inventory: Inventory, db_path: str, params: dict, fulfillment: dict | None = None) -> None:
     """Write an inventory to `db_path`: the SKUs' own facts into `cartons`, and — only for the
     orders a run has DECLARED a level on — the declaration into `stock_levels`.
 
     A generated catalogue declares nothing, so its `stock_levels` is empty; a run's
     `planned_inventory.db` carries one row per fielded SKU (ADR-0002).  Both are one shape.
+    `fulfillment` is `{sku: Order}` of the items fulfillment sells too (`sell_in_both_channels`).
     """
     conn = _init_db(db_path)
     rows = []
@@ -816,6 +915,13 @@ def save_inventory_to_db(inventory: Inventory, db_path: str, params: dict) -> No
         'VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
         rows,
     )
+    if fulfillment:
+        strange = set(fulfillment) - {c.sku for c in inventory.orders}
+        if strange:
+            raise ValueError(f'the store does not sell {sorted(strange)[:5]}, so fulfillment cannot')
+        conn.executemany('INSERT INTO fulfillment_items VALUES (?,?,?,?,?)', [
+            (sku, o.demand.relative_frequency, o.demand.quantity_rate, *o.demand.line.to_row())
+            for sku, o in sorted(fulfillment.items())])
     if levels:
         conn.executemany(
             'INSERT OR REPLACE INTO stock_levels '
@@ -925,6 +1031,23 @@ def load_inventory_from_db(db_path: str, limit: int | None = None) -> Inventory:
 
     Order.next_sku = max_sku + 1
     return Inventory(orders)
+
+
+def load_fulfillment_items(db_path: str, inventory: Inventory) -> dict:
+    """`{sku: Order}`: the items of `inventory`, loaded from the same file, that fulfillment sells too, each with
+    its demand there.  Empty where every item belongs to one channel."""
+    own = {o.sku: o for o in inventory.orders}
+    with _dataset.bind(db_path, 'inventory_db') as ds:
+        rows = ds.query('fulfillment_items')
+    out = {}
+    for r in rows:
+        o = own.get(int(r['sku']))
+        if o is not None:                               # a limited load
+            out[o.sku] = Order.build(
+                o.sku, FULFILLMENT, FULFILLMENT, o.length, o.width, o.height, o.weight, r['relative_frequency'],
+                r['demand_qty_rate'], lead_time_mean=o.lead_time_mean, supply_cv=o.supply_cv,
+                line=LineDistribution.from_row(r['line_family'], r['line_params'], 'declared'))
+    return out
 
 
 def load_run_inventory(path: str, limit: int | None = None) -> Inventory:
@@ -1348,6 +1471,7 @@ def generate_run(
     lead_time_range              : tuple | None       = None,   # (lo,hi): per-SKU lead ~ randint
     supply_cv_max                : float              = 0.15,   # plan builds: supply_cv ~ U(0, max)
     demand_override              : tuple | None       = None,   # (freq_spec, qty_spec) for plan builds
+    both_channels                : dict | None        = None,   # plan builds: `sell_in_both_channels`' keywords
     verbose                      : bool               = True,
 ) -> str:
     """Generate one inventory run and return the path to the created run_dir.
@@ -1392,6 +1516,7 @@ def generate_run(
                 'min_qty': Order.MIN_QTY, 'max_qty': Order.MAX_QTY,
             },
             'creation_plan'                 : [asdict(f) for f in creation_plan],
+            'both_channels'                 : both_channels,
         }
         with open(os.path.join(run_dir, 'params.json'), 'w') as f:
             json.dump(params, f, indent=2)
@@ -1456,6 +1581,14 @@ def generate_run(
             lead_time_cv                 = lead_time_cv,
             supply_cv_mean               = supply_cv_mean,
         )
+    fulfillment = None
+    if both_channels is not None:
+        if creation_plan is None:
+            raise ValueError('both_channels needs a creation plan, whose store families give an item its goods type')
+        inventory, fulfillment = sell_in_both_channels(inventory, creation_plan, seed=seed, demand_override=demand_override,
+                                                       **both_channels)
+        _log(f'[inventory:{name}] {len(fulfillment):,} of {len(inventory.orders):,} items fit a fulfillment bin and are '
+             f'sold in both channels')
     _log(f'[inventory:{name}] Built {len(inventory.orders):,} orders  ({time.perf_counter()-t0:.2f}s)')
     if creation_plan is not None:
         conv = sum(1 for c in inventory.orders if c.storage_type[0] == 'conveyable')
@@ -1464,7 +1597,7 @@ def generate_run(
 
     db_path = os.path.join(run_dir, 'inventory.db')
     t0      = time.perf_counter()
-    save_inventory_to_db(inventory, db_path, params)
+    save_inventory_to_db(inventory, db_path, params, fulfillment)
     # ASCII '->' here and below: U+2192 has no cp1252 mapping and these fire at the END of a
     # long catalogue build, where a UnicodeEncodeError discards the report of work that
     # already succeeded.  `_log` is a `print` wrapper, so these reach the console.

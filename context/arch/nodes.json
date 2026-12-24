@@ -10173,7 +10173,7 @@
     },
     "Optimization/operation/__init__.py": {
       "decorators": [],
-      "doc": "operation -- the whole warehouse run day by day, every second charged from `simconfig.tasks`.\n\n  day       the order of a day: carries each department's list to the next\n  handoffs  those lists, each row with the time it is ready, and what passing one costs\n  clock     workers side by side on the one clock every department shares\n  receiving, packing, putaway, stock, picking    the departments, none of which knows another\n  strategy  the three choices a strategy makes, and every named way of making each\n  shelves   the bins, what is in them, and which are free\n  small     a small warehouse to run it on\n  experiment  one complete description of an experiment, which always gives the same runs\n  results   the saved runs, each with its inputs, equations and code version: all a report may read\n  __main__  the commands: write, check, run, report, trace, verify\n\nThis is the first working path of `.scratch/whole-operation/`.  It uses the engine's own catalogue,\norder sampler, packing rules, trailers and bins, and none of its clocks, crews or cost functions.",
+      "doc": "operation -- the whole warehouse run day by day, every second charged from `simconfig.tasks`.\n\n  day       the order of a day: carries each department's list to the next\n  handoffs  those lists, each row with the time it is ready, and what passing one costs\n  clock     workers side by side on the one clock every department shares\n  receiving, packing, putaway, stock, picking    the departments, none of which knows another\n  strategy  the three choices a strategy makes, and every named way of making each\n  shelves   the bins, what is in them, and which are free\n  orders    what customers order, day by day\n  small     a small warehouse to run it on\n  experiment  one complete description of an experiment, which always gives the same runs\n  results   the saved runs, each with its inputs, equations and code version: all a report may read\n  __main__  the commands: write, check, run, report, trace, verify\n\nThis is the first working path of `.scratch/whole-operation/`.  It uses the engine's own catalogue,\norder sampler, packing rules, trailers and bins, and none of its clocks, crews or cost functions.",
       "kind": "module",
       "signature": null
     },
@@ -10335,16 +10335,16 @@
     },
     "Optimization/operation/experiment.py": {
       "decorators": [],
-      "doc": "experiment.py -- one description of an experiment, which always gives the same runs.\n\nA description is a JSON file with everything that decides a run except the code: which goods, every\nsetting of the warehouse and its demand (`small.USUAL`), every task time of each channel\n(`tasks.Values`), the strategies by name, and the random seeds.  Its runs are every strategy with every\nseed; two strategies with one seed meet the same orders, trailers and opening stock.\n\nNOTHING IS FILLED IN.  `describe` starts from the usual values and writes all of them out, each with its\nunit and where it came from; reading refuses a value that is missing, unknown, given twice or of the\nwrong kind, or in another unit.  So a usual value that changes later cannot change an old experiment.\n\nTHE GOODS ARE NAMED BY WHAT THEY ARE.  `fingerprint` is taken from the items and links the runs use, and a\ncatalogue that does not match is refused.  The folder is given when it is run, since it differs from one\ncomputer to the next.  To change how many items there are, write a new file: that is other goods.\n\nONE ID IS NEVER TWO DIFFERENT RUNS.  It comes from the goods, settings, task times, strategy and seed, and\nnot from the name, the question, a source or a note, the warm days, which only a summary leaves out, or a\nsetting the others switch off.  So one run in two experiments has one id, though the same numbers can also\ncome from inputs that differ, and then have two.  THE CODE IS NOT IN IT: the same id gives the same numbers\nonly from the same code, which also holds the sizes of bins, pallets and trailers and how far a rule looks.\n\nIt holds no prediction and no rule for what counts as a win; those are for the experiment's design.",
+      "doc": "experiment.py -- one description of an experiment, which always gives the same runs.\n\nA description is a JSON file with everything that decides a run except the code: which goods, every\nsetting of the warehouse and its demand (`small.USUAL`), every task time of each channel\n(`tasks.Values`), the strategies by name, and the random seeds.  Its runs are every strategy with every\nseed; two strategies with one seed meet the same orders, trailers and opening stock.\n\nNOTHING IS FILLED IN.  `describe` starts from the usual values and writes all of them out, each with its\nunit and where it came from; reading refuses a value that is missing, unknown, given twice or of the\nwrong kind, or in another unit.  So a usual value that changes later cannot change an old experiment.\n\nTHE GOODS ARE NAMED BY WHAT THEY ARE.  `fingerprint` is taken from the items and links the runs use, and a\ncatalogue that does not match is refused.  The folder is given when it is run, since it differs from one\ncomputer to the next.  To change `items` or `shared`, write a new file: that is other goods.\n\nONE ID IS NEVER TWO DIFFERENT RUNS.  It comes from the goods, settings, task times, strategy and seed, and\nnot from the name, the question, a source or a note, the warm days, which only a summary leaves out, or a\nsetting the others switch off.  So one run in two experiments has one id, though the same numbers can also\ncome from inputs that differ, and then have two.  THE CODE IS NOT IN IT: the same id gives the same numbers\nonly from the same code, which also holds the sizes of bins, pallets and trailers and how far a rule looks.\n\nIt holds no prediction and no rule for what counts as a win; those are for the experiment's design.",
       "kind": "module",
       "signature": null
     },
-    "Optimization/operation/experiment.py::AT_MOST_ONE": {
+    "Optimization/operation/experiment.py::AT_LEAST_ONE": {
       "decorators": [],
       "doc": null,
       "kind": "const",
       "signature": null,
-      "value_preview": "{'shared_popularity', 'store_lines', 'ful_lines'}"
+      "value_preview": "{'store_order_lines', 'ful_order_lines'}"
     },
     "Optimization/operation/experiment.py::Experiment": {
       "decorators": [
@@ -10444,7 +10444,7 @@
       "doc": null,
       "kind": "const",
       "signature": null,
-      "value_preview": "{'warm', 'lines_cv', 'safety_days', 'shared_popularity', 'shelf_days', 'part_pallet'}"
+      "value_preview": "{'warm', 'lines_cv', 'safety_days', 'shelf_days', 'part_pallet'}"
     },
     "Optimization/operation/experiment.py::NOT_ZERO": {
       "decorators": [],
@@ -10458,7 +10458,7 @@
       "doc": null,
       "kind": "const",
       "signature": null,
-      "value_preview": "{'shared_popularity', 'shared_draw', 'store_keeps'}"
+      "value_preview": "{'store_keeps'}"
     },
     "Optimization/operation/experiment.py::Run": {
       "decorators": [],
@@ -10599,6 +10599,66 @@
       "is_async": false,
       "kind": "function",
       "signature": "(name: str, rows: Sequence, values: Values, hours: Hours) -> list"
+    },
+    "Optimization/operation/orders.py": {
+      "decorators": [],
+      "doc": "orders.py -- what customers order, day by day, in one channel.\n\nA day is so many ORDER LINES, about `lines` of them, in orders of about `order_lines` each; the last order of the\nday takes what is left, so where a day has few lines its orders are shorter than that.  The lines of one\norder are different items.  The first is drawn by how often each item is ordered, and every next one the same\nway but `lift` times as likely for each item of the order it is often bought with:\n\n    chance of item i next  ~  frequency_i x product of lift(i, j) over the items j already in the order\n\nAN ITEM CAN BE IN MANY ORDERS OF A DAY, so a fast one keeps its share of the lines however many there are.\nThe day's lines of one item are picked together, since the pick batch is the whole day; so what reaches the\nwarehouse is one number of units for each item.\n\nBuying together happens within an order.  Over a whole day of many orders it shows much less, and\n`Customers.day_lift` says how much: what a rule may count on when it asks which items are picked on the same day.",
+      "kind": "module",
+      "signature": null
+    },
+    "Optimization/operation/orders.py::Customers": {
+      "decorators": [],
+      "doc": "One channel's: `orders` are the items it sells, `lift` is `{(sku, sku): times as likely}`.",
+      "kind": "class",
+      "signature": ""
+    },
+    "Optimization/operation/orders.py::Customers.__init__": {
+      "decorators": [],
+      "doc": null,
+      "is_async": false,
+      "kind": "function",
+      "signature": "(self, orders: Sequence, lift: Mapping | None=None)"
+    },
+    "Optimization/operation/orders.py::Customers.day": {
+      "decorators": [],
+      "doc": null,
+      "is_async": false,
+      "kind": "function",
+      "signature": "(self, rng: random.Random, lines: float, cv: float, order_lines: float) -> Day"
+    },
+    "Optimization/operation/orders.py::Customers.day_lift": {
+      "decorators": [],
+      "doc": "`(sku, other) -> how many times its usual lines` `other` gets on a day `sku` is ordered.\n\nAn order known to hold one item holds `(m^2 + 2m) / (1 + m)` other lines on average, with `m` the mean\nlines after its first, but no more than the day has.  Each is `other` with chance `frequency x lift`\nover the sum of that for every item.  The day's `lines` are a number, so the item's own line and those\nbeside it leave fewer for the rest of the day, which does not know of it.  ASSUMED: neither is a large\npart of all lines, `sku` is ordered about once that day, and an order's later lines go by its first.\nThat last errs low for linked items in long orders: by 5% where the small store's day is one order, by\n15% with links twice as strong.",
+      "is_async": false,
+      "kind": "function",
+      "signature": "(self, lines: float, order_lines: float) -> Callable"
+    },
+    "Optimization/operation/orders.py::Customers.days": {
+      "decorators": [],
+      "doc": "Each day from its own stream, so a day is the same however many are drawn.",
+      "is_async": false,
+      "kind": "function",
+      "signature": "(self, seed: str, days: int, lines: float, cv: float, order_lines: float) -> list"
+    },
+    "Optimization/operation/orders.py::Customers.order": {
+      "decorators": [],
+      "doc": "The places in `items` of `size` different items ordered together.",
+      "is_async": false,
+      "kind": "function",
+      "signature": "(self, rng: random.Random, size: int) -> list"
+    },
+    "Optimization/operation/orders.py::Day": {
+      "decorators": [],
+      "doc": null,
+      "kind": "class",
+      "signature": "(NamedTuple)"
+    },
+    "Optimization/operation/orders.py::_more": {
+      "decorators": [],
+      "doc": "A Poisson draw.",
+      "is_async": false,
+      "kind": "function",
+      "signature": "(mean: float, rng: random.Random) -> int"
     },
     "Optimization/operation/packing.py": {
       "decorators": [],
@@ -11232,7 +11292,7 @@
     },
     "Optimization/operation/small.py": {
       "decorators": [],
-      "doc": "small.py -- a small warehouse to run the whole operation on, built from a description's inputs\n(`experiment`).  `python -m Optimization.operation` runs it.\n\nOne goods type of the store (so carts fill, as they do at full size) and a set of fulfillment items\nthat are often ordered together are cut from a generated catalogue.  Every item keeps its own size,\nweight and line quantity.  Lines a day are declared, for each of a channel's own items.\n\nSIZE DECIDES WHAT BOTH CHANNELS SELL: every item that fits a fulfillment bin (`shared` 'none' for no such\nitems).  The catalogue gives an item one channel and one demand, so its demand in the other is ASSUMED:\na rank there drawn to go with its own rank as closely as `shared_popularity` says, and how often the\nother channel's own item of that rank is ordered.  Units on a line stay the item's own.  Each channel keeps\nits lines a day, now spread over more items.\nItems often ordered together in one channel are taken to be so in the other.\n\nEACH RUN GETS THE SAME orders, lead times and opening stock packs, in the same order.  Only the\nstrategy differs.  THE OPENING STOCK IS PLACED BY THE NAIVE PUT IN EVERY RUN, because\nfilling the building costs nothing here: a run that opened with its own layout would be paid for\nwork nobody did (`opening` 'own' does that, to see it).  A layout changes only as goods turn over, so\nthe report says how much was still picked from the opening stock.  The first days are left out.\n\nWhat an assignment function knows of demand is each item's usual rate, counted over earlier days that\nare not the ones it is run on, and which items are ordered together.",
+      "doc": "small.py -- a small warehouse to run the whole operation on, built from a description's inputs\n(`experiment`).  `python -m Optimization.operation` runs it.\n\nItems of one store goods type, reached from one another by being often ordered together, are cut from a\ngenerated catalogue; one type, so that carts fill as they do at full size.  Every item keeps its own size,\nweight, and demand in each channel.  Lines a day are declared, for each item a channel sells.\n\nTHE STORE SELLS EVERY ITEM AND FULFILLMENT EVERY ONE THAT FITS ITS BINS, as the catalogue says\n(`generate_inventory.sell_in_both_channels`).  `shared` 'none' is for comparison: the items that fit are then\nsold by fulfillment alone, and the store sells the rest.\n\nEACH RUN GETS THE SAME orders, lead times and opening stock packs, in the same order.  Only the\nstrategy differs.  THE OPENING STOCK IS PLACED BY THE NAIVE PUT IN EVERY RUN, because\nfilling the building costs nothing here: a run that opened with its own layout would be paid for\nwork nobody did (`opening` 'own' does that, to see it).  A layout changes only as goods turn over, so\nthe report says how much was still picked from the opening stock.  The first days are left out.\n\nWhat an assignment function knows of demand is each item's usual rate, counted over earlier days that\nare not the ones it is run on, and which items are ordered together, on the scale of a day (`orders`).",
       "kind": "module",
       "signature": null
     },
@@ -11299,19 +11359,19 @@
       "kind": "function",
       "signature": "()"
     },
+    "Optimization/operation/small.py::catalogue_files": {
+      "decorators": [],
+      "doc": "`(items, links)`: the two databases of one generated profile, `<root>/<run>/<profile>`.",
+      "is_async": false,
+      "kind": "function",
+      "signature": "(profile: str) -> tuple"
+    },
     "Optimization/operation/small.py::cut_catalogue": {
       "decorators": [],
       "doc": "`{'orders': {channel: [Order]}, 'lift': {channel: {(sku, sku): lift}}}`, plain and picklable.",
       "is_async": false,
       "kind": "function",
-      "signature": "(profile: str, store_items: int, ful_items: int) -> dict"
-    },
-    "Optimization/operation/small.py::order_days": {
-      "decorators": [],
-      "doc": "`[{sku: units}]`, drawn by the simulator's own sampler, each day from its own stream.",
-      "is_async": false,
-      "kind": "function",
-      "signature": "(orders, lift, lines: float, cv: float, seed: int, days: int) -> list"
+      "signature": "(profile: str, items: int, shared: str='fits') -> dict"
     },
     "Optimization/operation/small.py::run": {
       "decorators": [],
@@ -11320,12 +11380,12 @@
       "kind": "function",
       "signature": "(cut: dict, strategy: Strategy, s: dict, values: dict | None=None) -> dict"
     },
-    "Optimization/operation/small.py::share_items": {
+    "Optimization/operation/small.py::sold": {
       "decorators": [],
-      "doc": "`cut` with every item that fits both channels sold by both; the same for every run of a cut.",
+      "doc": "The cut for `items` as the store sells them and `there`, `{sku: Order}`, as fulfillment does.",
       "is_async": false,
       "kind": "function",
-      "signature": "(cut: dict, how: str, popularity: float, draw: int=1) -> dict"
+      "signature": "(items: list, there: dict, lift: dict, shared: str) -> dict"
     },
     "Optimization/operation/small.py::summary": {
       "decorators": [],
@@ -11343,7 +11403,7 @@
     },
     "Optimization/operation/small.py::usual_rates": {
       "decorators": [],
-      "doc": null,
+      "doc": "What earlier days say of each item: its lines a day, the units on one, and how many days it is ordered.",
       "is_async": false,
       "kind": "function",
       "signature": "(orders, history: list, unseen: float) -> dict"
@@ -17506,7 +17566,7 @@
     },
     "Optimization/simconfig/models/load.py": {
       "decorators": [],
-      "doc": "load.py -- what the assignment functions need to price one load in seconds.\n\n`Warehouse/placement` may not import the task times, so its rules take four functions, and `Prices`\nis all four for one channel:\n\n    reach     the putter's seconds from where they stand to one bin          (`tasks.PUT`, `PUT_PALLET`)\n    trip      the putter's seconds for a whole load, digging and exits too   (`models.put.cart_trip`)\n    digging   the putter's seconds to find a pack, for each cubic inch of other goods on the cart\n    picking   the picker's seconds a pack causes until its bin is empty      (`models.pick.pack_picking`)\n\nTHE CHANCE THAT AN AISLE IS ALREADY OPEN.  A pick pays for opening an aisle only when nothing else\nopens it that day.  `AisleBook` holds what is on each aisle's shelves with each item's expected order\nlines a day.  On a day item s is ordered, item i is ordered `lift(s, i)` times as often as usual, so\nthe other lines expected in the aisle are\n\n    sum over the other items i there of  rate_i x lift(s, i)\n\nand the aisle is empty of them with chance exp(-that).  WHO PAYS for opening an aisle is a choice:\n\n    'alone'   the pack that nothing else would have opened it for: what this one pack adds today.  In\n              a busy aisle that is nobody, so a rule sees no reason to keep goods together.\n    'share'   every line in it, evenly (`models.pick.fair_share`), which adds up to the aisles really\n              opened.\n\nGoods ordered together earn a shared aisle\nthrough the same sum: treating every line as independent (lift 1) gets the sign of that wrong\n(`models.pick`, S07).  On a two-way aisle the same sum over the items beyond a point gives the extra\nwalk past the farthest other stop.\n\nASSUMED: an item has at most one order line a day, as the batch sampler draws them; lines are\notherwise independent; an item's lines count in every aisle that\nholds it, though a line often draws from one, which makes aisles look busier than they are; packs\nof the load being placed do not count for each other until they are in the book; and a visit pays the full height of its bin even when the picker is already up.",
+      "doc": "load.py -- what the assignment functions need to price one load in seconds.\n\n`Warehouse/placement` may not import the task times, so its rules take four functions, and `Prices`\nis all four for one channel:\n\n    reach     the putter's seconds from where they stand to one bin          (`tasks.PUT`, `PUT_PALLET`)\n    trip      the putter's seconds for a whole load, digging and exits too   (`models.put.cart_trip`)\n    digging   the putter's seconds to find a pack, for each cubic inch of other goods on the cart\n    picking   the picker's seconds a pack causes until its bin is empty      (`models.pick.pack_picking`)\n\nTHE CHANCE THAT AN AISLE IS ALREADY OPEN.  A pick pays for opening an aisle only when nothing else\nopens it that day.  `AisleBook` holds what is on each aisle's shelves with each item's expected order\nlines a day.  On a day item s is ordered, item i gets `lift(s, i)` times its usual lines, so\nthe other lines expected in the aisle are\n\n    sum over the other items i there of  rate_i x lift(s, i)\n\nand the aisle is empty of them with chance exp(-that).  WHO PAYS for opening an aisle is a choice:\n\n    'alone'   the pack that nothing else would have opened it for: what this one pack adds today.  In\n              a busy aisle that is nobody, so a rule sees no reason to keep goods together.\n    'share'   every item picked in it that day, evenly (`models.pick.FairShare`), which adds up to the\n              aisles really opened.  A day's lines of one item are one visit and pay one share, so it is\n              the other ITEMS that are counted here, and the other lines only for 'alone'.\n\nGoods ordered together earn a shared aisle\nthrough the same sum: treating every line as independent (lift 1) gets the sign of that wrong\n(`models.pick`, S07).  On a two-way aisle the same sum over the items beyond a point gives the extra\nwalk past the farthest other stop.\n\nASSUMED: lines are otherwise independent (a day has nearly a set number of them, which at 3 lines a day\nmakes the shares add up to 3% less than the aisles opened); an item's lines count in every aisle that\nholds it, though a line often draws from one, which makes aisles look busier than they are; packs\nof the load being placed do not count for each other until they are in the book; and a visit pays the full height of its bin even when the picker is already up.",
       "kind": "module",
       "signature": null
     },
@@ -17539,10 +17599,10 @@
     },
     "Optimization/simconfig/models/load.py::AisleBook.others": {
       "decorators": [],
-      "doc": "`[(x, lines)]`, farthest first: the lines expected of each other item in the aisle on a\nday `sku` is ordered, at the farthest place it is kept.",
+      "doc": "`[(x, lines)]`, farthest first: the lines expected of each other item in the aisle on a\nday `sku` is ordered, at the farthest place it is kept.  With `items`, the chance of any.",
       "is_async": false,
       "kind": "function",
-      "signature": "(self, sku, aisle: int) -> list"
+      "signature": "(self, sku, aisle: int, items: bool=False) -> list"
     },
     "Optimization/simconfig/models/load.py::AisleBook.remove": {
       "decorators": [],
@@ -17553,7 +17613,7 @@
     },
     "Optimization/simconfig/models/load.py::AisleBook.visit": {
       "decorators": [],
-      "doc": "`(alone, reach)` for a visit to `x`: the chance nothing else opens the aisle, and\notherwise the inches walked past the farthest other stop.  With `pays=fair_share`, the part\nof the aisle, and of each stretch of a two-way one, that the visit pays for.",
+      "doc": "`(alone, reach)` for a visit to `x`: the chance nothing else opens the aisle, and\notherwise the inches walked past the farthest other stop.  With `pays=fair_share`, the part\nof the aisle, and of each stretch of a two-way one, that the visit pays for, split evenly among the\nitems picked there (`FairShare`).",
       "is_async": false,
       "kind": "function",
       "signature": "(self, sku, aisle: int, x: float, pays: Callable[[float], float]=alone_chance) -> tuple"
@@ -17563,6 +17623,22 @@
       "doc": null,
       "kind": "class",
       "signature": "(NamedTuple)"
+    },
+    "Optimization/simconfig/models/load.py::Demand.ordered": {
+      "decorators": [],
+      "doc": "The chance of an order that day, at `times` its usual lines.",
+      "is_async": false,
+      "kind": "function",
+      "signature": "(self, times: float=1.0) -> float"
+    },
+    "Optimization/simconfig/models/load.py::Demand.visit": {
+      "decorators": [
+        "property"
+      ],
+      "doc": "Units taken in a day's visit: all of the day's lines are picked together.",
+      "is_async": false,
+      "kind": "function",
+      "signature": "(self) -> float"
     },
     "Optimization/simconfig/models/load.py::Prices": {
       "decorators": [],
@@ -17620,6 +17696,35 @@
       "kind": "module",
       "signature": null
     },
+    "Optimization/simconfig/models/pick.py::FairShare": {
+      "decorators": [],
+      "doc": "The same share where every other is an item there that day with a chance of its own, once however\noften it is ordered: the mean of 1 / (1 + N) is the integral over u in (0, 1) of product(1 - p u).\n`add` an item's chance, and `share` is the part of an even split with those added so far.",
+      "kind": "class",
+      "signature": ""
+    },
+    "Optimization/simconfig/models/pick.py::FairShare.__init__": {
+      "decorators": [],
+      "doc": null,
+      "is_async": false,
+      "kind": "function",
+      "signature": "(self)"
+    },
+    "Optimization/simconfig/models/pick.py::FairShare.add": {
+      "decorators": [],
+      "doc": null,
+      "is_async": false,
+      "kind": "function",
+      "signature": "(self, chance: float) -> None"
+    },
+    "Optimization/simconfig/models/pick.py::FairShare.share": {
+      "decorators": [
+        "property"
+      ],
+      "doc": null,
+      "is_async": false,
+      "kind": "function",
+      "signature": "(self) -> float"
+    },
     "Optimization/simconfig/models/pick.py::G_B": {
       "decorators": [],
       "doc": null,
@@ -17661,6 +17766,13 @@
       "signature": null,
       "value_preview": "Model('tasks', (TASKS,), doc='How many aisles a day opens, if lines were drawn independently.')"
     },
+    "Optimization/simconfig/models/pick.py::_nodes": {
+      "decorators": [],
+      "doc": "Places in (0, 1) and weights that integrate `product(1 - p u)` over it to within 1 part in 10,000,\nhowever many the factors: five Gauss points in each of six stretches that get finer towards 0, where it falls off.",
+      "is_async": false,
+      "kind": "function",
+      "signature": "() -> tuple"
+    },
     "Optimization/simconfig/models/pick.py::alone_chance": {
       "decorators": [],
       "doc": "The chance that no other line opens the aisle, at `other_lines` a day on average and drawn\nindependently.  `palm_open` is the form that knows which items are ordered together.",
@@ -17677,10 +17789,10 @@
     },
     "Optimization/simconfig/models/pick.py::fair_share": {
       "decorators": [],
-      "doc": "The part of an aisle's opening that one line pays when all the lines in it that day split it\nevenly: the mean of 1 / (1 + N) for N other lines, Poisson with this average.\n\nAdded over every line it comes to exactly the aisles opened, `1 - exp(-all lines)`, which the\nchance of being alone does not: in a busy aisle nobody is alone and yet somebody walks it.",
+      "doc": "The part of an aisle's opening that one visit pays when all the visits to it that day split it\nevenly: the mean of 1 / (1 + N) for N others, Poisson with this average.\n\nAdded over every visit it comes to the aisles opened, `1 - exp(-all visits)`, which the chance of being\nalone does not: in a busy aisle nobody is alone and yet somebody walks it.  For visits that are many and\neach rare; `FairShare` is for items each visited with a chance of its own.",
       "is_async": false,
       "kind": "function",
-      "signature": "(other_lines: float) -> float"
+      "signature": "(others: float) -> float"
     },
     "Optimization/simconfig/models/pick.py::location_value": {
       "decorators": [],
@@ -17698,7 +17810,7 @@
     },
     "Optimization/simconfig/models/pick.py::pack_picking": {
       "decorators": [],
-      "doc": "The picking a pack causes from the bin at `(x, y)` inches until it is empty.\n\nEvery unit put in a bin is picked from it, by lines of `line` units on average that may begin in\nthe bin before or run on into the next.  So the pack is visited `1 + (units - 1) / line` times:\nonce for its first unit, and again wherever a later unit starts a new line.  Each visit is a\n`tasks.PICK`.  With chance `alone` nothing else opens the aisle that day and the visit pays for\nthe whole of it: a one-way aisle end to end with the platform up and down, a two-way one out to\nthe bin.  Otherwise it adds only `reach` inches past the farthest other stop (0 on a one-way\naisle) and `climb` inches of height; `climb` defaults to the full height, which\nusually errs high.\nGiven `fair_share` instead of a chance, `alone` is the part of the opening the visit pays.\nCart swaps are not included: they follow volume, not the bin.",
+      "doc": "The picking a pack causes from the bin at `(x, y)` inches until it is empty.\n\nEvery unit put in a bin is picked from it, `line` units a day it is ordered on average (all of a day's\norder lines of an item are one visit), which may begin in the bin before or run on into the next.  So the\npack is visited `1 + (units - 1) / line` times: once for its first unit, and again wherever a later unit\nstarts a new day's.  Each visit is a\n`tasks.PICK`.  With chance `alone` nothing else opens the aisle that day and the visit pays for\nthe whole of it: a one-way aisle end to end with the platform up and down, a two-way one out to\nthe bin.  Otherwise it adds only `reach` inches past the farthest other stop (0 on a one-way\naisle) and `climb` inches of height; `climb` defaults to the full height, which\nusually errs high.\nGiven `fair_share` instead of a chance, `alone` is the part of the opening the visit pays.\nCart swaps are not included: they follow volume, not the bin.",
       "is_async": false,
       "kind": "function",
       "signature": "(values: Values, *, x: float, y: float, units: float, line: float, weight: float, volume: float, alone: float, reach: float=0.0, climb: float | None=None) -> PackPicking"
@@ -18252,7 +18364,7 @@
       "doc": null,
       "kind": "const",
       "signature": null,
-      "value_preview": "Task('pick', 'One order line picked at one bin.', (Part('walk'), Part('lift'), Part('stop', height=True), Part('label', 'q', height=True), Part('hands', 'q', height=True)))"
+      "value_preview": "Task('pick', \"What is picked of an item at one bin for the day's order lines.\", (Part('walk'), Part('lift'), Part('stop', height=True), Part('label', 'q', height=True), Part('hands', 'q', height=Tr..."
     },
     "Optimization/simconfig/tasks.py::PUT": {
       "decorators": [],
@@ -24374,6 +24486,13 @@
       "signature": null,
       "value_preview": "{'dist': 'triangular', 'low': 3, 'high': 48, 'mode': 48}"
     },
+    "Warehouse/generation/generate_inventory.py::DEFAULT_FF_LINE_SPEC": {
+      "decorators": [],
+      "doc": null,
+      "kind": "const",
+      "signature": null,
+      "value_preview": "{'dist': 'fixed', 'value': 1}"
+    },
     "Warehouse/generation/generate_inventory.py::DEFAULT_FF_WEIGHT_SPEC": {
       "decorators": [],
       "doc": null,
@@ -24416,6 +24535,13 @@
       "kind": "const",
       "signature": null,
       "value_preview": "_identity.register(_identity.Family(name='inventory_db', declared_shape=declared_inventory_shape, meta_table='run_metadata', known_ids=(PRE_LINE_LAW_INVENTORY_SCHEMA_ID, PRE_PIPELINE_INVENTORY_SCHE..."
+    },
+    "Warehouse/generation/generate_inventory.py::PRE_BOTH_CHANNELS_INVENTORY_SCHEMA_ID": {
+      "decorators": [],
+      "doc": null,
+      "kind": "const",
+      "signature": null,
+      "value_preview": "'4536857cb860'"
     },
     "Warehouse/generation/generate_inventory.py::PRE_LINE_LAW_INVENTORY_SCHEMA_ID": {
       "decorators": [],
@@ -24494,6 +24620,13 @@
       "signature": null,
       "value_preview": "{'rect': '#70ad47', 'cube_4': '#4472c4', 'cube_6': '#7030a0', 'cube_8': '#c00000'}"
     },
+    "Warehouse/generation/generate_inventory.py::_FULFILLMENT_COLS": {
+      "decorators": [],
+      "doc": null,
+      "kind": "const",
+      "signature": null,
+      "value_preview": "('sku', 'relative_frequency', 'demand_qty_rate', 'line_family', 'line_params')"
+    },
     "Warehouse/generation/generate_inventory.py::_HANDLINGS": {
       "decorators": [],
       "doc": null,
@@ -24536,6 +24669,13 @@
       "signature": null,
       "value_preview": "('sku', 'equilibrium_qty', 'reorder_point', 'stock_plan', 'pipeline_qty')"
     },
+    "Warehouse/generation/generate_inventory.py::_NO_FULFILLMENT_ITEMS": {
+      "decorators": [],
+      "doc": null,
+      "kind": "const",
+      "signature": null,
+      "value_preview": "'SELECT sku, relative_frequency, demand_qty_rate, NULL AS line_family, NULL AS line_params FROM cartons WHERE 0'"
+    },
     "Warehouse/generation/generate_inventory.py::_PLAN_PARAM_SPECS": {
       "decorators": [],
       "doc": null,
@@ -24570,6 +24710,13 @@
       "kind": "const",
       "signature": null,
       "value_preview": "os.path.dirname(_HERE)"
+    },
+    "Warehouse/generation/generate_inventory.py::_as": {
+      "decorators": [],
+      "doc": "The same item sold another way.",
+      "is_async": false,
+      "kind": "function",
+      "signature": "(o: Order, handling: str, category: str, freq: float, qty_rate: float) -> Order"
     },
     "Warehouse/generation/generate_inventory.py::_cartons_override_sql": {
       "decorators": [],
@@ -24655,6 +24802,13 @@
       "kind": "function",
       "signature": "() -> dict"
     },
+    "Warehouse/generation/generate_inventory.py::fits_fulfillment": {
+      "decorators": [],
+      "doc": "Whether one unit fits a fulfillment bin, turned any way: what decides who sells an item.",
+      "is_async": false,
+      "kind": "function",
+      "signature": "(order: Order) -> bool"
+    },
     "Warehouse/generation/generate_inventory.py::fulfillment_families": {
       "decorators": [],
       "doc": "A fulfillment sub-catalog summing to *total_share*: a RECTANGULAR family (independent L/W/H,\neach triangular over [dim_low, dim_high]) plus a small-CUBE family.  Both are tagged\nhandling_override='fulfillment' so the planner routes them to fulfillment bins, and both draw\nweight from *weight_spec* (default: right-skewed, mode ~2.5, max 10).\n\ncube_fraction is the cube share of the fulfillment SKUs (default 0.3 \u21d2 rectangles preferred).\ndim_high is capped at 16 so every SKU fits the 16\u00d716\u00d718 FulfillmentBin envelope (footprint 16,\ntallest tier 18).  Returns [rect_family, cube_family]; omit either when its share rounds to 0.",
@@ -24674,7 +24828,7 @@
       "doc": "Generate one inventory run and return the path to the created run_dir.\n\nParameters\n----------\nname               : folder name under out_dir\nnum_skus           : total SKU count\nhandling_splits    : [conv_weight, nconv_weight]  (normalised internally)\ncategory_splits    : 6 category weights (normalised internally)\nsingleton_fraction : fraction of SKUs capped at singleton dimensions (\u226416)\nseed               : reproducibility seed\nout_dir            : parent directory; run is created at out_dir/name/\ndim_spec           : dict describing the dimension distribution (see module docstring)\nweight_spec        : dict describing the weight distribution\nverbose            : print progress lines",
       "is_async": false,
       "kind": "function",
-      "signature": "(name: str, num_skus: int=76500, handling_splits: list[float] | None=None, category_splits: list[float] | None=None, singleton_fraction: float=0.5, seed: int=42, out_dir: str=_DEFAULT_OUT_DIR, dim_spec: dict | None=None, weight_spec: dict | None=None, lead_time_mean_batches: float=LEAD_TIME_MEAN_BATCHES, lead_time_cv: float=LEAD_TIME_CV, supply_cv_mean: float=SUPPLY_CV_MEAN, creation_plan: list | None=None, lead_time: float=0.0, lead_time_range: tuple | None=None, supply_cv_max: float=0.15, demand_override: tuple | None=None, verbose: bool=True) -> str"
+      "signature": "(name: str, num_skus: int=76500, handling_splits: list[float] | None=None, category_splits: list[float] | None=None, singleton_fraction: float=0.5, seed: int=42, out_dir: str=_DEFAULT_OUT_DIR, dim_spec: dict | None=None, weight_spec: dict | None=None, lead_time_mean_batches: float=LEAD_TIME_MEAN_BATCHES, lead_time_cv: float=LEAD_TIME_CV, supply_cv_mean: float=SUPPLY_CV_MEAN, creation_plan: list | None=None, lead_time: float=0.0, lead_time_range: tuple | None=None, supply_cv_max: float=0.15, demand_override: tuple | None=None, both_channels: dict | None=None, verbose: bool=True) -> str"
     },
     "Warehouse/generation/generate_inventory.py::generate_run._log": {
       "decorators": [],
@@ -24682,6 +24836,13 @@
       "is_async": false,
       "kind": "function",
       "signature": "(msg)"
+    },
+    "Warehouse/generation/generate_inventory.py::load_fulfillment_items": {
+      "decorators": [],
+      "doc": "`{sku: Order}`: the items of `inventory`, loaded from the same file, that fulfillment sells too, each with\nits demand there.  Empty where every item belongs to one channel.",
+      "is_async": false,
+      "kind": "function",
+      "signature": "(db_path: str, inventory: Inventory) -> dict"
     },
     "Warehouse/generation/generate_inventory.py::load_inventory_from_db": {
       "decorators": [],
@@ -24797,14 +24958,21 @@
     },
     "Warehouse/generation/generate_inventory.py::save_inventory_to_db": {
       "decorators": [],
-      "doc": "Write an inventory to `db_path`: the SKUs' own facts into `cartons`, and \u2014 only for the\norders a run has DECLARED a level on \u2014 the declaration into `stock_levels`.\n\nA generated catalogue declares nothing, so its `stock_levels` is empty; a run's\n`planned_inventory.db` carries one row per fielded SKU (ADR-0002).  Both are one shape.",
+      "doc": "Write an inventory to `db_path`: the SKUs' own facts into `cartons`, and \u2014 only for the\norders a run has DECLARED a level on \u2014 the declaration into `stock_levels`.\n\nA generated catalogue declares nothing, so its `stock_levels` is empty; a run's\n`planned_inventory.db` carries one row per fielded SKU (ADR-0002).  Both are one shape.\n`fulfillment` is `{sku: Order}` of the items fulfillment sells too (`sell_in_both_channels`).",
       "is_async": false,
       "kind": "function",
-      "signature": "(inventory: Inventory, db_path: str, params: dict) -> None"
+      "signature": "(inventory: Inventory, db_path: str, params: dict, fulfillment: dict | None=None) -> None"
+    },
+    "Warehouse/generation/generate_inventory.py::sell_in_both_channels": {
+      "decorators": [],
+      "doc": "`(every item as the store sells it, {sku: Order} of those fulfillment sells too)`.\n\nTHE STORE SELLS EVERY ITEM; FULFILLMENT EVERY ITEM OF WHICH ONE UNIT FITS ITS BINS, and nothing else\ndecides it.  An item keeps its size and weight.  One drawn from a fulfillment family had no store goods\ntype or store demand: it gets both from a store family, drawn by share.  `demand_override`, `(freq_spec,\nqty_spec)`, stands for every family's store demand, as in `build_inventory_from_plan`.\n\nIts demand in fulfillment is its own: how often it is ordered comes from `freq_spec` and the units on a\nline from `line_spec`.  `popularity` (0 to 1) says how closely an item's rank among the items both sell\ngoes together in the two channels: normal scores of the ranks are correlated by that much.\n\nEverything here is drawn from streams of its own, so the sizes, weights and store demand of the items\ndrawn as store items are what they are without it.",
+      "is_async": false,
+      "kind": "function",
+      "signature": "(inventory: Inventory, plan: list, *, seed: int, popularity: float, freq_spec: dict | None=None, line_spec: dict | None=None, demand_override: tuple | None=None) -> tuple"
     },
     "Warehouse/generation/generate_mixed_profile.py": {
       "decorators": [],
-      "doc": "Generate ONE realistic mixed inventory (per-category SKU families with multimodal,\nper-dimension distributions) + its affinity matrix, written in the leaf layout that\nrun_simulation's discover_db_pairs consumes.\n\nFamilies = the 6 categories, each with its own multimodal length/width/height/weight\nspecs and a per-family conveyable/non-conveyable propensity (aggregate ~0.75/0.25).\nDimensions are sampled INDEPENDENTLY per axis; every stored number is a grounded\ninteger >= 1, capped (enforced in Order.build).\n\nWhat a leaf carries is the SKU's own facts: geometry, demand (relative frequency, the\nquantity rate, the stamped line law) and the supply side -- lead_time_mean and supply_cv.\nIt carries NO STOCK LEVEL (ADR-0002): an order-up-to quantity, a reorder point and a\npacking plan are a RUN's declaration, derived at setup from a declared coverage in DAYS\n(Optimization/simconfig/coverage.py, in every mode) and written to that run's own\nplanned_inventory.db.  The catalogue's `stock_levels` table is created empty and stays\nempty -- which is why this generator has no coverage knob to offer.\n\nlead_time is therefore the one supply-side dial a leaf varies: a deterministic per-dataset\nvalue (e.g. 0 vs 1 -> two sibling datasets) for how many batches pass before a placed order\narrives.  Same seed, same cartons; only the lead differs.\n\nOutput layout\n-------------\n<PROFILE_INPUT_DIR>/<run_name>/<profile_name>/\n    inventory/  inventory.db, params.json, stats.json, plots/\n    affinity/   affinity.db,  params.json, stats.json, plots/\n\nUsage\n-----\npython generate_mixed_profile.py --estimate\npython generate_mixed_profile.py --num-skus 3000 --lead-times 1 --name smoke\npython generate_mixed_profile.py --num-skus 76500 --lead-times 0   # immediate arrival\npython generate_mixed_profile.py --num-skus 76500 --lead-times 1   # 1-batch transit",
+      "doc": "Generate ONE realistic mixed inventory (per-category SKU families with multimodal,\nper-dimension distributions) + its affinity matrix, written in the leaf layout that\nrun_simulation's discover_db_pairs consumes.\n\nFamilies = the 6 categories, each with its own multimodal length/width/height/weight\nspecs and a per-family conveyable/non-conveyable propensity (aggregate ~0.75/0.25).\nDimensions are sampled INDEPENDENTLY per axis; every stored number is a grounded\ninteger >= 1, capped (enforced in Order.build).\n\nWhat a leaf carries is the SKU's own facts: geometry, demand (relative frequency, the\nquantity rate, the stamped line law) and the supply side -- lead_time_mean and supply_cv.\nIt carries NO STOCK LEVEL (ADR-0002): an order-up-to quantity, a reorder point and a\npacking plan are a RUN's declaration, derived at setup from a declared coverage in DAYS\n(Optimization/simconfig/coverage.py, in every mode) and written to that run's own\nplanned_inventory.db.  The catalogue's `stock_levels` table is created empty and stays\nempty -- which is why this generator has no coverage knob to offer.\n\nlead_time is therefore the one supply-side dial a leaf varies: a deterministic per-dataset\nvalue (e.g. 0 vs 1 -> two sibling datasets) for how many batches pass before a placed order\narrives.  Same seed, same cartons; only the lead differs.\n\nWHO SELLS AN ITEM.  The store sells every item, and fulfillment every item of which one unit fits a fulfillment\nbin.  Such an item has a demand of its own in each channel: how often it is ordered in fulfillment, and the units\non a line there, are drawn apart from its store demand, with ranks that go together as closely as --popularity\nsays.  The fulfillment families only add small, light items to the catalogue.  --one-channel gives each item a\nsingle channel, that of its family, as catalogues had before.\n\nOutput layout\n-------------\n<PROFILE_INPUT_DIR>/<run_name>/<profile_name>/\n    inventory/  inventory.db, params.json, stats.json, plots/\n    affinity/   affinity.db,  params.json, stats.json, plots/\n\nUsage\n-----\npython generate_mixed_profile.py --estimate\npython generate_mixed_profile.py --num-skus 3000 --lead-times 1 --name smoke\npython generate_mixed_profile.py --num-skus 76500 --lead-times 0   # immediate arrival\npython generate_mixed_profile.py --num-skus 76500 --lead-times 1   # 1-batch transit",
       "kind": "module",
       "signature": null
     },

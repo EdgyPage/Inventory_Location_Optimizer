@@ -17,22 +17,25 @@ from Optimization.operation import small
 from Optimization.operation.strategy import PICKS, TRAILERS, Strategy, aisle_by_aisle, first_to_arrive
 from Warehouse.catalog.Demand import Demand, LineDistribution
 from Warehouse.catalog.Order import Order
+from Warehouse.generation.generate_inventory import fits_fulfillment
 from Warehouse.kernel.regime import FULFILLMENT
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
-SMALL = {'store_items': 25, 'ful_items': 26, 'days': 6, 'warm': 1, 'store_lines': 0.2, 'ful_lines': 0.5, 'history_days': 60,
+SMALL = {'items': 51, 'days': 6, 'warm': 1, 'store_lines': 0.2, 'ful_lines': 0.5, 'history_days': 60,
          'aisle_bays': 8, 'aisle_levels': 3}                         # short aisles, so that a run is quick
 
 
-def _cut():
+def _cut(big=25, little=26, shared='fits'):
+    """`big` items of any size and `little` ones that fit a fulfillment bin, each with a demand in every channel that
+    sells it."""
     rng = random.Random(3)
     size = lambda hi: [rng.randint(3, hi) for _ in range(3)]
-    return {'orders': {
-        'store': [Order.build(i, 'conveyable', 'food', *size(40), rng.randint(1, 60), rng.random(), rng.randint(1, 4))
-                  for i in range(25)],
-        'fulfillment': [Order.build(100 + i, FULFILLMENT, FULFILLMENT, *size(14), rng.randint(1, 9), rng.random(),
-                                    rng.randint(1, 4)) for i in range(26)]},
-        'lift': {'store': {(0, 1): 3.0, (2, 5): 2.0}, 'fulfillment': {(100, 101): 4.0, (102, 104): 2.5}}}
+    items = [Order.build(i, 'conveyable', 'food', *size(40), rng.randint(1, 60), rng.random(), rng.randint(1, 4)) for i in range(big)]
+    items += [Order.build(100 + i, 'conveyable', 'food', *size(14), rng.randint(1, 9), rng.random(), rng.randint(1, 4))
+              for i in range(little)]
+    there = {o.sku: Order.build(o.sku, FULFILLMENT, FULFILLMENT, o.length, o.width, o.height, o.weight, rng.random(), rng.randint(1, 2))
+             for o in items if fits_fulfillment(o)}
+    return small.sold(items, there, {(0, 1): 3.0, (2, 5): 2.0, (100, 101): 4.0, (102, 104): 2.5}, shared)
 
 
 CUT = _cut()
@@ -112,8 +115,8 @@ def test_the_order_links_are_listed_in_changes_nothing():
 
 def _other(name, value):
     """Another value of a setting, far enough off to change a run."""
-    return {'warm': 2, 'shared_popularity': 0.1, 'lead_days': [2, 3], 'store_lines': 0.9, 'ful_lines': 0.9, 'headroom': 3.0,
-            'shared_draw': 2, 'dock_load': 3.0, 'day_hours': 0.3, 'lines_cv': 0.9, 'floor_lines': 6.0, 'pickers': 1, 'putters': 1,
+    return {'warm': 2, 'lead_days': [2, 3], 'store_lines': 0.9, 'ful_lines': 0.9, 'headroom': 3.0,
+            'store_order_lines': 1.0, 'ful_order_lines': 6.0, 'dock_load': 3.0, 'day_hours': 0.3, 'lines_cv': 0.9, 'floor_lines': 6.0, 'pickers': 1, 'putters': 1,
             'packers': 1, 'aisle_bays': 20, 'aisle_levels': 4, 'ful_aisle_in': 36, 'days': 7, 'history_days': 200,
             'part_pallet': 0.0, 'unseen_orders': 5.0, 'shelf_days': 6.0,
             }.get(name) or (value * 3 if type(value) in (int, float) else next(w for w in ex.WORDS[name] if w != value))
@@ -122,7 +125,7 @@ def _other(name, value):
 def test_every_setting_and_time_is_in_the_id_except_the_warm_days():
     base = _experiment()
     seen = {base.runs[0].id}
-    items = {'store_items', 'ful_items'}                            # cannot change without other goods
+    items = {'items', 'shared'}                                     # cannot change without other goods
     for name in set(small.USUAL) - items:
         e = _experiment({name: _other(name, base[name])})
         assert e.id != base.id, name
@@ -172,7 +175,7 @@ def test_every_setting_reaches_the_run():
         e = _experiment(change, strategies=(Strategy(bins=bins),))
         return e.run(CUT, e.runs[0])['days']
     ignored = []
-    for name in sorted(set(small.USUAL) - {'store_items', 'ful_items', 'warm', 'store_keeps', 'opening'}):
+    for name in sorted(set(small.USUAL) - {'items', 'shared', 'warm', 'store_keeps', 'opening'}):
         base, other = where.get(name, (calm, _other(name, small.USUAL[name].value)))
         if id(base) not in plain:
             plain[id(base)] = days(base)
@@ -218,13 +221,13 @@ def test_the_usual_values_and_the_walk_to_change_a_cart():
     """Pinned, so that changing one is a decision and not a slip."""
     s = {n: i.value for n, i in small.USUAL.items()}
     assert s == dict(
-        store_items=300, ful_items=300, store_lines=0.02, ful_lines=0.126, days=40, warm=10, history_days=400, shared='fits',
+        items=500, store_lines=0.012, ful_lines=0.7, store_order_lines=6.0, ful_order_lines=2.0, days=40, warm=10, history_days=400, shared='fits',
         opening='naive', store_keeps='level', coverage_days=10.0, aisle_bays=50, aisle_levels=10, lines_cv=0.1, safety_days=2.0,
-        floor_lines=2.0, headroom=1.25, day_hours=10.0, packers=2, putters=2, pickers=3, dock_load=0.75, shared_popularity=0.7,
-        shared_draw=1, lead_days=(1, 1, 2), shelf_days=1.0, unseen_orders=0.5, part_pallet=0.5, ful_aisle_in=72)
+        floor_lines=2.0, headroom=1.25, day_hours=10.0, packers=2, putters=2, pickers=3, dock_load=0.75,
+        lead_days=(1, 1, 2), shelf_days=1.0, unseen_orders=0.5, part_pallet=0.5, ful_aisle_in=72)
     assert {n for n, i in small.USUAL.items() if i.source == 'assumed'} == {
         'lines_cv', 'safety_days', 'floor_lines', 'headroom', 'day_hours', 'packers', 'putters', 'pickers', 'dock_load',
-        'shared_popularity', 'shared_draw', 'lead_days', 'shelf_days', 'unseen_orders', 'part_pallet', 'ful_aisle_in'}
+        'store_order_lines', 'ful_order_lines', 'lead_days', 'shelf_days', 'unseen_orders', 'part_pallet', 'ful_aisle_in'}
     values = small.usual_values()
     assert [(v['swap_group'], v['spacing_ft'], v.inputs['spacing_ft'].source) for v in values.values()] == [
         (10.0, 15.0, 'assumed'), (10.0, 8.0, 'assumed')]
@@ -251,9 +254,8 @@ def test_what_does_not_decide_a_number_is_not_in_the_id():
     # A run shared by two experiments has one id in both.
     assert _experiment(seeds=(2,)).runs[0].id in {r.id for r in e.runs}
     # Nor is a setting that the others switch off, and 0 is 0.
-    alone = {'shared': 'none', 'safety_days': 0}
-    ids = {_experiment({**alone, **more}).id for more in ({}, {'shared_popularity': 0.1}, {'store_keeps': 'point'}, {'shared_draw': 9},
-                                                          {'safety_days': -0.0})}
+    alone, apart = {**SMALL, 'shared': 'none', 'safety_days': 0}, _cut(shared='none')
+    ids = {ex.describe('n', 'q', 'p', apart, change={**alone, **more}).id for more in ({}, {'store_keeps': 'point'}, {'safety_days': -0.0})}
     assert len(ids) == 1
 
 
@@ -288,12 +290,17 @@ def test_the_goods_are_checked_and_every_part_of_them_counts():
     assert len(prints) == 1 + 5 + 6 + 2 + 1
     with pytest.raises(ValueError, match='not the goods'):
         e.run(turned, e.runs[0])
-    # How many there are is said once in the file and must be so.
-    with pytest.raises(ValueError, match='store_items: says 7'):
-        _experiment({'store_items': 7})
-    wrong = ex.Experiment.from_text(_edited(e, lambda d: d['settings']['ful_items'].update(value=300)))
-    with pytest.raises(ValueError, match='ful_items: says 300'):
-        wrong.run(CUT, wrong.runs[0])
+    # How many there are, and whether both channels sell some, is said in the file and must be so.
+    for change, why in (({'items': 7}, 'items: says 7, and there are 51'), ({'shared': 'none'}, "shared: says 'none', and")):
+        with pytest.raises(ValueError, match=why):
+            _experiment(change)
+        wrong = ex.Experiment.from_text(_edited(e, lambda d: d['settings'][next(iter(change))].update(value=next(iter(change.values())))))
+        with pytest.raises(ValueError, match=why):
+            wrong.run(CUT, wrong.runs[0])
+    apart = _cut(shared='none')
+    assert not {o.sku for o in apart['orders']['store']} & {o.sku for o in apart['orders']['fulfillment']}
+    with pytest.raises(ValueError, match="shared: says 'fits', and 0"):
+        ex.describe('n', 'q', 'p', apart, change=SMALL)
 
 
 # ── nothing is filled in ─────────────────────────────────────────────────────────────────────
@@ -310,7 +317,8 @@ def test_a_file_that_is_not_complete_is_refused():
             (lambda d: settings(d)['days'].update(value=True), 'whole number'),
             (lambda d: settings(d)['days'].update(value=0), 'above 0'), (lambda d: settings(d)['headroom'].update(value='1.2'), 'a number'),
             (lambda d: settings(d)['dock_load'].update(value=-1), '0 or more'), (lambda d: settings(d)['warm'].update(value=6), 'at least one day'),
-            (lambda d: settings(d)['shared'].update(value='some'), 'one of'), (lambda d: settings(d)['shared_popularity'].update(value=1.1), '0 to 1'),
+            (lambda d: settings(d)['shared'].update(value='some'), 'one of'), (lambda d: settings(d)['ful_order_lines'].update(value=0.5), 'at least 1'),
+            (lambda d: settings(d)['store_order_lines'].update(value=0.5), 'at least 1'),
             (lambda d: settings(d)['lead_days'].update(value=[0, 1]), 'whole days'), (lambda d: settings(d)['lead_days'].update(value=[]), 'whole days'),
             (lambda d: settings(d)['days'].update(source='guessed'), 'source'),
             (lambda d: times(d)['inputs'].pop('drop_s'), r"store times: missing \['drop_s'\]"),
@@ -333,7 +341,6 @@ def test_a_file_that_is_not_complete_is_refused():
             (lambda d: d.update(settings=None), 'laid out'), (lambda d: d.update(seeds=None), 'laid out'),
             (lambda d: settings(d).update(days=5), 'laid out|missing'), (lambda d: times(d).update(hands=None), 'laid out'),
             # numbers that no run could use
-            (lambda d: settings(d)['store_lines'].update(value=2.0), '0 to 1'), (lambda d: settings(d)['ful_lines'].update(value=1.5), '0 to 1'),
             (lambda d: settings(d)['headroom'].update(value=10 ** 400), 'a number'), (lambda d: d.update(seeds=[True]), 'whole numbers'),
             (lambda d: settings(d)['lead_days'].update(value=[1.5]), 'whole days'),
             (lambda d: times(d)['inputs']['drop_s'].update(value=True), 'a number'),

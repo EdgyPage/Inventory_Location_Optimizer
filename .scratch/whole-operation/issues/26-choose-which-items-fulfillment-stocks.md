@@ -46,7 +46,7 @@ Settled with the user, 2026-12-23: "Agree with all three".
    more picking time than the extra time to fill it, travel counted in both. Fulfillment orders for the rest are picked from the store.
 2. **Short shelves go to the items that save the most time for each bin a day.** This favours faster sellers, and the user knows it does.
 3. **Fulfillment order lines are smaller than the store's,** about 1 to 2 units instead of 10. ASSUMED by Claude and accepted; the user may
-   give a better number.
+   give a better number. Fulfillment keeps the units it sells and so gets about seven times as many order lines (user, "go with option b").
 
 **To build:** units on an order line for each channel, in [Generate items sold in both channels](25-generate-items-sold-in-both-channels.md); then a stocking
 rule that gives each shared item a fulfillment level or none. An item with none has all its fulfillment orders picked from the store,

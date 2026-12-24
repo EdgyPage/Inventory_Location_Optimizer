@@ -17,8 +17,8 @@ the experiements to run, measure in reports". In order:
 2. **Refactor and build:** one working path in this repo (packed, bin chosen, put away, picked, hours added up), with
    the naive put and one assignment function, starting from
    [the first slice](issues/08-prototype-the-thin-slice.md).
-   Before the experiments, the generator makes items sold in both channels itself:
-   [Generate items sold in both channels](issues/25-generate-items-sold-in-both-channels.md).
+   Before the experiments, fulfillment stocks only the items worth it:
+   [Choose which items fulfillment stocks](issues/26-choose-which-items-fulfillment-stocks.md).
 3. **Experiments:** the other assignment functions against the naive put, pallets and small goods apart.
 4. **Reports:** hours by department, missed units, and where choosing a bin paid.
 
@@ -174,6 +174,8 @@ Redrawn from the first destination, which was built to test that claim.
 - [Choose which items fulfillment stocks](issues/26-choose-which-items-fulfillment-stocks.md): every eligible item is sold in both
   channels, but fulfillment stocks it only where a filled bin saves more picking than it costs to fill; short shelves go to the
   most time saved for each bin a day; fulfillment's order lines are 1 to 2 units.
+- [Generate items sold in both channels](issues/25-generate-items-sold-in-both-channels.md): the store sells every item, fulfillment every
+  one that fits its bins, each with a demand of its own in both; orders are drawn one by one, so a fast item can be in many a day.
 - [Write the assignment functions as equations](issues/24-write-the-assignment-functions-as-equations.md): tasks are composed
   from actions in code; the naive put and a lowest-total rule for putter and picker are built on them; none of the 18
   existing functions counts the putter's time.

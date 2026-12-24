@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Optimization.operation.orders · ILO code map</title>
+<link rel="stylesheet" href="../assets/arch.css">
+</head><body>
+<header class="topbar">
+  <a class="title" href="../index.html">ILO code map</a>
+  <nav><a href="../explorer.html">Explorer</a> · <a href="../layers.html">Layers</a> · <a href="../catalog.html">Files</a> · <a href="../inefficiency.html">Inefficiency</a></nav>
+</header>
+<main>
+<article class="node" id="nOptimization_operation_orders_py" data-id="Optimization/operation/orders.py">
+<nav class="crumbs"><a href="../layers.html">optimization</a> <span class="sep">›</span> <span class="here"><code>Optimization/operation/orders.py</code></span></nav>
+<h1><span class="kind kind-module">module</span> <code>Optimization.operation.orders</code></h1>
+<p class="meta">layer <span class="chip">optimization</span> · file <a href="../files/nOptimization_operation_orders_py.html"><code>Optimization/operation/orders.py</code></a></p>
+
+<pre class="sig"><code>Optimization.operation.orders</code></pre>
+<section class="doc">orders.py -- what customers order, day by day, in one channel.
+
+A day is so many ORDER LINES, about `lines` of them, in orders of about `order_lines` each; the last order of the
+day takes what is left, so where a day has few lines its orders are shorter than that.  The lines of one
+order are different items.  The first is drawn by how often each item is ordered, and every next one the same
+way but `lift` times as likely for each item of the order it is often bought with:
+
+    chance of item i next  ~  frequency_i x product of lift(i, j) over the items j already in the order
+
+AN ITEM CAN BE IN MANY ORDERS OF A DAY, so a fast one keeps its share of the lines however many there are.
+The day&#x27;s lines of one item are picked together, since the pick batch is the whole day; so what reaches the
+warehouse is one number of units for each item.
+
+Buying together happens within an order.  Over a whole day of many orders it shows much less, and
+`Customers.day_lift` says how much: what a rule may count on when it asks which items are picked on the same day.</section>
+<section class="rel"><h2>Imports <span class="count">(0)</span></h2></section><section class="rel"><h2>Imported by <span class="count">(1)</span></h2><ul><li><a href="nOptimization_operation_small_py.html"><code>Optimization.operation.small</code></a> <span class="dim">Optimization/operation/small.py</span></li></ul></section><section class="rel"><h2>Defines <span class="count">(8)</span></h2><ul><li><a href="nOptimization_operation_orders_py__Customers.html"><code>Customers</code></a> <span class="dim">Optimization/operation/orders.py</span></li><li><a href="nOptimization_operation_orders_py__Day.html"><code>Day</code></a> <span class="dim">Optimization/operation/orders.py</span></li><li><a href="nOptimization_operation_orders_py__Customers___init__.html"><code>__init__</code></a> <span class="dim">Optimization/operation/orders.py</span></li><li><a href="nOptimization_operation_orders_py___more.html"><code>_more</code></a> <span class="dim">Optimization/operation/orders.py</span></li><li><a href="nOptimization_operation_orders_py__Customers_day.html"><code>day</code></a> <span class="dim">Optimization/operation/orders.py</span></li><li><a href="nOptimization_operation_orders_py__Customers_day_lift.html"><code>day_lift</code></a> <span class="dim">Optimization/operation/orders.py</span></li><li><a href="nOptimization_operation_orders_py__Customers_days.html"><code>days</code></a> <span class="dim">Optimization/operation/orders.py</span></li><li><a href="nOptimization_operation_orders_py__Customers_order.html"><code>order</code></a> <span class="dim">Optimization/operation/orders.py</span></li></ul></section>
+<p class="actions"><a class="btn" href="../explorer.html?focus=nOptimization_operation_orders_py">Open in explorer ▸</a><a class="btn" rel="external" href="https://github.com/EdgyPage/Inventory_Location_Optimizer/blob/main/Optimization/operation/orders.py">Source ↗</a></p>
+</article>
+</main>
+</body></html>
