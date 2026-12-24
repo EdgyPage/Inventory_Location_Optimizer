@@ -56,6 +56,23 @@ class Served(NamedTuple):
     from_opening: int       # units taken from what the building opened with
 
 
+class PackLog:
+    """Every pack put in one channel's bins, followed to its last unit.  A row is `[item, units, aisle, x, y, day put away
+    (0 if the building opened with it), [[day, units picked], ...], [[day, units moved to the other channel], ...]]`."""
+
+    def __init__(self):
+        self.rows: list = []
+        self._in: dict = {}                             # location -> the row of the pack in it
+
+    def put(self, unit, b, day: int) -> None:
+        row = [unit.order.sku, unit.quantity, b.location[0], b.x_phys, b.y_phys, day, [], []]
+        self.rows.append(row)
+        self._in[b.location] = row
+
+    def take(self, b, units: int, day: int, moved: bool) -> None:
+        self._in[b.location][7 if moved else 6].append([day, units])
+
+
 class Stock:
     def __init__(self, orders: Mapping, levels: Mapping, shelves: Shelves):
         self.orders, self.levels, self.shelves = orders, levels, shelves
@@ -65,8 +82,11 @@ class Stock:
         self.given: dict = defaultdict(int)
         self.sold: dict = defaultdict(int)
         self.opening: set = set()                   # bins still holding what the building opened with
+        self.day = 0
+        self.log: PackLog | None = None             # given one, it follows every pack
 
     def open_day(self) -> None:
+        self.day += 1
         self.shelves.open_day()
 
     def stands_at(self, sku) -> int:
@@ -76,6 +96,8 @@ class Stock:
     def receive(self, rows: Sequence[Shelved], *, opening: bool = False) -> None:
         for row in rows:
             self.shelves.put_away(row.unit, row.bin)
+            if self.log is not None:
+                self.log.put(row.unit, row.bin, 0 if opening else self.day)
             if opening:
                 self.opening.add(row.bin.location)
 
@@ -101,8 +123,10 @@ class Stock:
                 from_opening += n * self._pick(b, n)
         return Served(takes, ordered, missed, from_opening)
 
-    def _pick(self, b, units: int) -> bool:
+    def _pick(self, b, units: int, moved: bool = False) -> bool:
         """Take `units` out of bin `b`; whether it held opening stock."""
+        if self.log is not None:
+            self.log.take(b, units, self.day, moved)
         self.shelves.pick(b, units)
         opened = b.location in self.opening
         if opened and b.storage is None:
@@ -115,7 +139,7 @@ class Stock:
         if short:
             raise ValueError(f'item {sku}: {units} units to move, and {short} of them are not there')
         for b, n in taken:
-            self._pick(b, n)
+            self._pick(b, n, moved=True)
         self.given[sku] -= units
         return [Take(self.orders[sku], b, n) for b, n in taken]
 

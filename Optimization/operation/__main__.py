@@ -59,6 +59,7 @@ def _args(argv):
                            help='a setting (days=60) or a task time (store.drop_s=20)')
         if name == 'run':
             p.add_argument('--workers', type=int, default=4)
+            p.add_argument('--packs', action='store_true', help='also save every pack from its bin to its last pick')
             p.add_argument('--out', required=True, help='the results folder: new, or this experiment not yet finished')
     for name, what in (('report', 'the summary of saved results'), ('trace', 'how one line of the summary came about'),
                        ('verify', 'check every file, and every hour against its equations')):
@@ -126,7 +127,7 @@ def _do(a) -> int:
             for r in e.runs:
                 print(f'{r.id}  seed {r.seed}  {r.strategy.trailer} | {r.strategy.bins} | {r.strategy.picks}')
             return 0
-        done = results.run_all(a.out, e, cut, a.workers)
+        done = results.run_all(a.out, e, cut, a.workers, a.packs)
         print(f'{len(done)} runs made, {len(e.runs) - len(done)} already there\n')
         a.folder = a.out
     if a.todo == 'confirm':
@@ -148,6 +149,8 @@ def _do(a) -> int:
     if a.todo == 'verify':
         for r in saved.runs:
             results.replay(r)
+            if os.path.exists(results._path(a.folder, r['id'], 'packs')):
+                results.packs(a.folder, r)
         print('every file is as it was saved, and every hour of labour follows from its equations\n\n' + results.KNOW)
         return 0
     print(f'\n{results.tables(saved.runs)}\n\n{results.KNOW}')

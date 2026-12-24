@@ -10,7 +10,11 @@ THE STORE SELLS EVERY ITEM AND FULFILLMENT EVERY ONE THAT FITS ITS BINS, as the 
 sold by fulfillment alone, and the store sells the rest.
 
 EACH RUN GETS THE SAME orders, lead times and opening stock packs, in the same order.  Only the
-strategy differs.  THE OPENING STOCK IS PLACED BY THE NAIVE PUT IN EVERY RUN, because
+strategy differs.  THE BUILDING HAS THE BINS ITS STOCK SETTLES TO.  It opens with whole pallets and is then bought for in small lots, which take other
+bins, and the most of each kind that are ever in use can come months later.  So the days before the run, those the usual rates are
+counted over, are gone through without bins (`units.bins_needed`), and `headroom` is over the most of each kind they needed.
+
+THE OPENING STOCK IS PLACED BY THE NAIVE PUT IN EVERY RUN, because
 filling the building costs nothing here: a run that opened with its own layout would be paid for
 work nobody did (`opening` 'own' does that, to see it).  A layout changes only as goods turn over, so
 the report says how much was still picked from the opening stock.  The first days are left out.
@@ -26,15 +30,17 @@ import os
 import random
 import time
 from collections import Counter, defaultdict, deque
-from typing import Mapping
+from typing import Mapping, NamedTuple
 
 from Optimization.config.channels import fulfillment_pick_config
 from Optimization.operation.day import Channel, Site
 from Optimization.operation.orders import Customers
 from Optimization.operation.receiving import Receiving
 from Optimization.operation.shelves import Shelves
+from Optimization.operation.stock import PackLog
 from Optimization.operation.stocking import Choice, Lot, Rack, choose
 from Optimization.operation.strategy import BINS, PICKS, TRAILERS, Strategy
+from Optimization.operation.units import bins_needed
 from Optimization.simconfig.configs.store import store
 from Optimization.simconfig.coverage import line_floor, pipeline_qty, stock_levels
 from Optimization.simconfig.models.load import AisleBook, Demand, Prices
@@ -74,7 +80,7 @@ USUAL: dict = {
               units_spread=(1.0, 'x', "variance of the units on a line over the catalogue's, before a line is made at least 1 unit; the average stays"),
               safety_days=(2.0, 'days', 'of usual demand held against a late trailer'),
               floor_lines=(2.0, 'lines', 'least an item is stocked for'),
-              headroom=(1.25, 'x', 'bins built over bins the opening stock fills'),
+              headroom=(1.25, 'x', 'bins built over the most of each kind in use at once in the earlier days, which begin full'),
               day_hours=(10.0, 'h', 'length of the working day'),
               packers=(2, 'workers', ''), putters=(2, 'workers', 'in each channel'),
               pickers=(3, 'workers', 'in each channel'),
@@ -263,18 +269,41 @@ class _Plan:
         return choose(ful, store, times, self.racks, self.s['ful_space'])
 
 
-def build(cut: dict, strategy: Strategy, s: dict, values: dict | None = None) -> tuple:
-    """`(site, [{channel: orders.Day}])` for one strategy.  `s` holds every setting of `DEFAULTS`; `values` is
-    `{channel: Values}`, the usual ones if left out.  A one-way channel's lane is the length of its aisles."""
+class Prepared(NamedTuple):
+    """What is settled before there is a bin: `prepare`."""
+    script: list            # `[{channel: orders.Day}]`, a day each
+    before: list            # the same for the earlier days
+    known: dict             # `{channel: {sku: Demand}}`, from the earlier days
+    links: dict             # `{channel: day_lift}`
+    items: dict             # `{channel: {sku: Order}}`
+    times: dict             # `{channel: Values}`
+    plan: _Plan
+    choice: Choice
+    levels: dict            # `{channel: {sku: (reorder point, level)}}`
+    receiving: Receiving
+    receiving_before: Receiving
+
+
+def prepare(cut: dict, s: dict, values: dict | None = None) -> Prepared:
+    """The orders, what a rule knows of them, how much of what is kept where, and the dock and its trailers.  `s` holds
+    every setting of `DEFAULTS`; `values` is `{channel: Values}`, the usual ones if left out.  A one-way channel's lane
+    is the length of its aisles."""
     values = values or usual_values(s)
-    script: dict = defaultdict(dict)
+    #: What a pallet costs to pass on belongs to no channel, so both must say the same.
+    for time_ in ('landed_s', 'landed_delay_s'):
+        if len({v[time_] for v in values.values()}) > 1:
+            raise ValueError(f'{time_} is for the whole site: give every channel the same')
+    script, before = defaultdict(dict), defaultdict(dict)
     known, links = {}, {}
     for name, per_item, together in (('store', s['store_lines'], s['store_order_lines']),
                                      ('fulfillment', s['ful_lines'], s['ful_order_lines'])):
         orders = cut['orders'][name]
         lines = per_item * len(orders)
         customers, draw = Customers(orders, cut['lift'][name], s['units_spread']), dict(lines=lines, swing=s['day_swing'], order_lines=together)
-        known[name] = usual_rates(orders, customers.days(f'{s["seed"]}/{name}/before', s['history_days'], **draw), s['unseen_orders'])
+        earlier = customers.days(f'{s["seed"]}/{name}/before', s['history_days'], **draw)
+        known[name] = usual_rates(orders, earlier, s['unseen_orders'])
+        for d, day in enumerate(earlier):
+            before[d][name] = day
         links[name] = customers.day_lift(lines, together, s['day_swing'])
         for d, day in enumerate(customers.days(f'{s["seed"]}/{name}', s['days'], **draw)):
             script[d][name] = day
@@ -283,42 +312,57 @@ def build(cut: dict, strategy: Strategy, s: dict, values: dict | None = None) ->
     items = {name: {o.sku: o for o in orders} for name, orders in cut['orders'].items()}
     plan = _Plan(items, known, s)
     choice = plan.stocking(times)
+    levels = {name: {sku: plan.level(name, sku, choice.stocked) for sku in plan.lots(name, choice.stocked)} for name in ('store', 'fulfillment')}
+    volume = sum(d.lines * d.units * items[name][sku].volume() for name, rates in known.items() for sku, d in rates.items())
+    from Inbound.trailer import POSITION_VOLUME
+    pallets = volume / POSITION_VOLUME + s['part_pallet']
+
+    def receiving(stream):
+        leads, drawn = random.Random(f'{s["seed"]}/{stream}'), []
+
+        def lead_days(n):
+            while len(drawn) <= n:
+                drawn.append(leads.choice(s['lead_days']))
+            return drawn[n]
+        return Receiving(dock_pallets=pallets / s['dock_load'], lead_days=lead_days)
+    return Prepared([script[d] for d in range(s['days'])], [before[d] for d in range(s['history_days'])], known, links, items, times,
+                    plan, choice, levels, receiving('leads'), receiving('leads/before'))
+
+
+def build(cut: dict, strategy: Strategy, s: dict, values: dict | None = None) -> tuple:
+    """`(site, [{channel: orders.Day}])` for one strategy: what is `prepare`d, with aisles built for it."""
+    p = prepare(cut, s, values)
+    need = bins_needed(p, s)
     Aisle.next_aisle_id = 1
     channels = []
     for name in ('store', 'fulfillment'):
-        lots, book = plan.lots(name, choice.stocked), AisleBook(known[name], links[name])
-        aisles = build_aisles(Counter(binkey_of(p) for sku in lots for p in plan.stored(name, sku, choice.stocked)), *plan.building)
-        channels.append(Channel(name, items[name], {sku: plan.level(name, sku, choice.stocked) for sku in lots},
-                                Shelves(aisles, book), Prices(times[name], book), BINS[strategy.bins], s['putters'],
-                                s['pickers'], PICKS[strategy.picks]))
-    volume = sum(d.lines * d.units * items[name][sku].volume() for name, rates in known.items() for sku, d in rates.items())
-    leads = random.Random(f'{s["seed"]}/leads')
-    drawn: list = []
-
-    def lead_days(n):
-        while len(drawn) <= n:
-            drawn.append(leads.choice(s['lead_days']))
-        return drawn[n]
-    from Inbound.trailer import POSITION_VOLUME
-    pallets = volume / POSITION_VOLUME + s['part_pallet']
-    site = Site(channels, Receiving(dock_pallets=pallets / s['dock_load'], lead_days=lead_days),
-                packers=s['packers'], day_seconds=s['day_hours'] * 3600.0,
+        book = AisleBook(p.known[name], p.links[name])
+        aisles = build_aisles(need[name], *p.plan.building)
+        channels.append(Channel(name, p.items[name], p.levels[name], Shelves(aisles, book), Prices(p.times[name], book),
+                                BINS[strategy.bins], s['putters'], s['pickers'], PICKS[strategy.picks]))
+    site = Site(channels, p.receiving, packers=s['packers'], day_seconds=s['day_hours'] * 3600.0,
                 next_trailer=TRAILERS[strategy.trailer], store_keeps=s['store_keeps'])
     #: What fulfillment sells and stocks, and for each shared item what a filled bin saves there, the bins it takes up
     #: and the bins filled a day.
-    site.stocking = {'rule': s['stocks'], 'sold': len(items['fulfillment']), 'stocked': len(channels[1].stock.levels),
+    choice = p.choice
+    site.stocking = {'rule': s['stocks'], 'sold': len(p.items['fulfillment']), 'stocked': len(channels[1].stock.levels),
                      'worth': [[sku, sku in choice.stocked, *choice.worth[sku]] for sku in sorted(choice.worth)]}
-    return site, [script[d] for d in range(s['days'])]
+    site.bins_needed = {name: [[*kind, n] for kind, n in sorted(kinds.items())] for name, kinds in need.items()}
+    return site, p.script
 
 
 # ── running it ───────────────────────────────────────────────────────────────────────────────
 
-def run(cut: dict, strategy: Strategy, s: dict, values: dict | None = None) -> dict:
-    """One strategy through every day; plain numbers, one row a day."""
+def run(cut: dict, strategy: Strategy, s: dict, values: dict | None = None, packs: bool = False) -> dict:
+    """One strategy through every day; plain numbers, one row a day.  With `packs`, also every pack from its bin to its last
+    pick (`stock.PackLog`)."""
     t0 = time.perf_counter()
     site, script = build(cut, strategy, s, values)
     if s['opening'] not in ('naive', 'own'):
         raise ValueError(f"opening must be naive or own, got {s['opening']!r}")
+    if packs:
+        for c in site.channels:
+            c.stock.log = PackLog()
     site.stock_up(random.Random(f'{s["seed"]}/stock'), BINS['naive'] if s['opening'] == 'naive' else None)
     filled = time.perf_counter() - t0
     rows, work = [], []
@@ -339,11 +383,12 @@ def run(cut: dict, strategy: Strategy, s: dict, values: dict | None = None) -> d
                      'pallets_unpacked': d.pallets_unpacked, 'pallets_unloaded': d.pallets_unloaded,
                      'pallets_in_yard': d.pallets_in_yard})
     times = {v.name: v.plain() for v in (*(c.values for c in site.channels), site.values)}
-    return {'strategy': dataclasses.asdict(strategy), 'settings': s, 'days': rows, 'work': work, 'times': times,
+    log = {'packs': {c.name: c.stock.log.rows for c in site.channels}} if packs else {}
+    return {**log, 'strategy': dataclasses.asdict(strategy), 'settings': s, 'days': rows, 'work': work, 'times': times,
             'fill_seconds': filled,
             'levels': {c.name: [[sku, *c.stock.levels[sku]] for sku in sorted(c.stock.levels)] for c in site.channels},
             'aisles': {c.name: len(c.shelves.aisles) for c in site.channels},
-            'bins': {c.name: c.shelves.n_bins for c in site.channels},
+            'bins': {c.name: c.shelves.n_bins for c in site.channels}, 'bins_needed': site.bins_needed,
             'items': {c.name: len(c.orders) for c in site.channels}, 'shared_items': len(site.stock.shared),
             'stocking': site.stocking,
             'run_seconds': time.perf_counter() - t0}

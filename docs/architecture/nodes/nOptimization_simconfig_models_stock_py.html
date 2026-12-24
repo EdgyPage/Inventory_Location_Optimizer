@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Optimization.simconfig.models.stock · ILO code map</title>
+<link rel="stylesheet" href="../assets/arch.css">
+</head><body>
+<header class="topbar">
+  <a class="title" href="../index.html">ILO code map</a>
+  <nav><a href="../explorer.html">Explorer</a> · <a href="../layers.html">Layers</a> · <a href="../catalog.html">Files</a> · <a href="../inefficiency.html">Inefficiency</a></nav>
+</header>
+<main>
+<article class="node" id="nOptimization_simconfig_models_stock_py" data-id="Optimization/simconfig/models/stock.py">
+<nav class="crumbs"><a href="../layers.html">optimization</a> <span class="sep">›</span> <span class="here"><code>Optimization/simconfig/models/stock.py</code></span></nav>
+<h1><span class="kind kind-module">module</span> <code>Optimization.simconfig.models.stock</code></h1>
+<p class="meta">layer <span class="chip">optimization</span> · file <a href="../files/nOptimization_simconfig_models_stock_py.html"><code>Optimization/simconfig/models/stock.py</code></a></p>
+
+<pre class="sig"><code>Optimization.simconfig.models.stock</code></pre>
+<section class="doc">stock.py -- one item&#x27;s stock day by day, as chances: what is bought, what is there for new orders, what is missed.
+
+For an item kept in one place, bought up to its level S on any night it stands at its reorder point s or below, with nothing
+lost: what is not there is owed, and filled first.  Two numbers carry everything.
+
+    position   after the night of day t, all that is on the shelf or coming, less what is owed:
+               P(t) = P(t-1) - D(t)   while that is above s, and S otherwise;  P(0) = S
+    net stock  what can be picked as day d begins, less what is owed.  Goods bought the night of day t with k days on the road
+               are put away on day t + k and picked from the next.  So if the last purchase that can have come was on time,
+               net(d) = P(d - 1 - k) - what was sold since.  With two transit times a day apart, the longer one means
+               the purchase of the night before is the last that has.
+
+    missed(d)  = E[D] - E[min(D, net(d))],  counting only a net stock above none
+    bought(t)  = E[P(t)] - E[P(t-1)] + E[D]
+
+D is a day&#x27;s units (`shelf.a_day`).  Exact, for days apart from one another: no draws and no run.  NOT IN IT: waiting for the dock, a
+packer, a full cart or a putter, and an item two channels keep.  `operation.units` has those, with drawn orders; where nothing waits
+the two agree.</section>
+<section class="rel"><h2>Imports <span class="count">(1)</span></h2><ul><li><a href="nOptimization_simconfig_models_shelf_py.html"><code>Optimization.simconfig.models.shelf</code></a> <span class="dim">Optimization/simconfig/models/shelf.py</span></li></ul></section><section class="rel"><h2>Imported by <span class="count">(0)</span></h2></section><section class="rel"><h2>Defines <span class="count">(2)</span></h2><ul><li><a href="nOptimization_simconfig_models_stock_py__StockDays.html"><code>StockDays</code></a> <span class="dim">Optimization/simconfig/models/stock.py</span></li><li><a href="nOptimization_simconfig_models_stock_py__stock_days.html"><code>stock_days</code></a> <span class="dim">Optimization/simconfig/models/stock.py</span></li></ul></section>
+<p class="actions"><a class="btn" href="../explorer.html?focus=nOptimization_simconfig_models_stock_py">Open in explorer ▸</a><a class="btn" rel="external" href="https://github.com/EdgyPage/Inventory_Location_Optimizer/blob/main/Optimization/simconfig/models/stock.py">Source ↗</a></p>
+</article>
+</main>
+</body></html>

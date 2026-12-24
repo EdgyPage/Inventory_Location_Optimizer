@@ -55,30 +55,32 @@ def test_the_saved_counts_are_what_the_departments_had(monkeypatch, more):
     from Optimization.operation.stock import SiteStock
     s = {**small.DEFAULTS, **SMALL, 'days': 25, 'store_lines': 0.6, 'ful_lines': 0.9, 'coverage_days': 3.0, 'seed': 2, **more}
     site, script = small.build(CUT, Strategy(), s)
-    bought, can, carts, shared, today = [], [], [], [], set()
+    bought, can, carts, shared, today, live = [], [], [], [], set(), []           # `live` once the run itself has begun
     send, serve, put, run_day, share = (receiving.Receiving.send, SiteStock.serve, shelves.Shelves.put_away, day.Site.run_day,
                                         SiteStock.share)
 
     def watched(self, demand):
-        today.clear(), shared.append([])
+        live.append(1), today.clear(), shared.append([])
         out = run_day(self, demand)
         carts.append({c.name: sum(u.quantity for (n, *_), us in self.packing.carts.items() if n == c.name for u in us)
                       for c in self.channels})
         return out
 
     def in_bins(self, demand):
-        can.append({n: sum(b.storage.quantity for a in t.shelves.aisles for b in a.bins if b.storage and id(b) not in today)
-                    for n, t in self.stocks.items()})
+        if live:
+            can.append({n: sum(b.storage.quantity for a in t.shelves.aisles for b in a.bins if b.storage and id(b) not in today)
+                        for n, t in self.stocks.items()})
         return serve(self, demand)
 
     def split(self, sku, units):
         out = share(self, sku, units)
-        shared[-1].extend([sku, c, n] for c, n in out.items() if n)
+        if live:
+            shared[-1].extend([sku, c, n] for c, n in out.items() if n)
         return out
     monkeypatch.setattr(day.Site, 'run_day', watched)
     monkeypatch.setattr(SiteStock, 'serve', in_bins)
     monkeypatch.setattr(SiteStock, 'share', split)
-    monkeypatch.setattr(receiving.Receiving, 'send', lambda self, b, d: bought.append([[r.sku, r.units] for r in b]) or send(self, b, d))
+    monkeypatch.setattr(receiving.Receiving, 'send', lambda self, b, d: (live and bought.append([[r.sku, r.units] for r in b])) or send(self, b, d))
     monkeypatch.setattr(shelves.Shelves, 'put_away', lambda self, u, b: today.add(id(b)) or put(self, u, b))
     r = small.run(CUT, Strategy(), s)
     got = lambda name: [d[name] for d in r['days']]
@@ -258,7 +260,7 @@ def test_a_run_during_which_the_code_changed_is_not_saved(tmp_path):
     e = _experiment()
     (tmp_path / 'runs').mkdir()
     with pytest.raises(ValueError, match='code was changed while'):
-        results._one((str(tmp_path), e, CUT, e.runs[0], {**results.code_version(), 'sources': 'before'}))
+        results._one((str(tmp_path), e, CUT, e.runs[0], {**results.code_version(), 'sources': 'before'}, False))
     assert _files(tmp_path) == {}
 
 
@@ -575,8 +577,9 @@ def test_the_command_writes_checks_and_runs_a_file(tmp_path, monkeypatch, capsys
         assert small.table([r for r in saved.runs if r['settings']['seed'] == seed]) in printed
     seen = []
     with monkeypatch.context() as m:
-        m.setattr(results, 'run_all', lambda folder, e, cut, workers: seen.append(workers) or [])
-        assert cli.main(['run', file, *where, '--out', out, '--workers', '3']) == 0 and seen == [3]
+        m.setattr(results, 'run_all', lambda folder, e, cut, workers, packs: seen.append((workers, packs)) or [])
+        assert cli.main(['run', file, *where, '--out', out, '--workers', '3']) == 0
+        assert cli.main(['run', file, *where, '--out', out, '--packs']) == 0 and seen == [(3, False), (4, True)]
     capsys.readouterr()
     # What reads results needs neither the goods nor the description's file.
     pathlib.Path(file).unlink()

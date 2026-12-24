@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Optimization.operation.units · ILO code map</title>
+<link rel="stylesheet" href="../assets/arch.css">
+</head><body>
+<header class="topbar">
+  <a class="title" href="../index.html">ILO code map</a>
+  <nav><a href="../explorer.html">Explorer</a> · <a href="../layers.html">Layers</a> · <a href="../catalog.html">Files</a> · <a href="../inefficiency.html">Inefficiency</a></nav>
+</header>
+<main>
+<article class="node" id="nOptimization_operation_units_py" data-id="Optimization/operation/units.py">
+<nav class="crumbs"><a href="../layers.html">optimization</a> <span class="sep">›</span> <span class="here"><code>Optimization/operation/units.py</code></span></nav>
+<h1><span class="kind kind-module">module</span> <code>Optimization.operation.units</code></h1>
+<p class="meta">layer <span class="chip">optimization</span> · file <a href="../files/nOptimization_operation_units_py.html"><code>Optimization/operation/units.py</code></a></p>
+<div class="badges"><span class="badge cycle">in import cycle</span></div>
+<pre class="sig"><code>Optimization.operation.units</code></pre>
+<section class="doc">units.py -- the site without bins: what is ordered, bought, delivered, packed and missed, day by day.
+
+THE SITE&#x27;S OWN RULES on units alone.  Trailers, the dock, packing, who gets what, whose shelf fills an order and when to
+buy are `receiving`, `packing` and `stock`, unchanged; only the shelves are replaced, by the packs of each item with no
+place.  So it is a calculation and not a second set of rules.  Its days take about a tenth of the full site&#x27;s; what is prepared
+before the first is the same for both.
+
+WHAT IT TAKES FOR GRANTED: every pack is put away the day it is ready, in a bin of its own, and so is picked from tomorrow.  That is the
+one way bins and putters reach back to stock, and it fails when putters cannot keep up or bins run out.  Goods moved from
+the store&#x27;s shelves to fulfillment&#x27;s are not covered, as the store&#x27;s pickers must be done first: `store_keeps`
+&#x27;point&#x27; is refused, and at &#x27;level&#x27; nothing moves.
+
+WHAT IT HANDS ON: `ready`, the packs of each day in the order they leave packing, on their pallet or cart; what each
+channel&#x27;s shelves are asked for (`asked`); how many bins of each kind the day needs (`bins`); and packing&#x27;s hours, which are
+complete.  A bin is needed from the day its pack is ready, and until the day after it is emptied.  ASSUMED: of an item&#x27;s packs of one size
+the older is emptied first, where the site goes by place; it matters only when they are of different kinds.
+
+ORDERS ARE DRAWN, always the same for one seed: the orders, trailers and lots are those of the full site (`small.run`).
+`several` runs many seeds, and chance is told from the spread between them.</section>
+<section class="rel"><h2>Imports <span class="count">(7)</span></h2><ul><li><a href="nOptimization_operation_handoffs_py.html"><code>Optimization.operation.handoffs</code></a> <span class="dim">Optimization/operation/handoffs.py</span></li><li><a href="nOptimization_operation_packing_py.html"><code>Optimization.operation.packing</code></a> <span class="dim">Optimization/operation/packing.py</span></li><li><a href="nOptimization_operation_small_py.html"><code>Optimization.operation.small</code></a> <span class="dim">Optimization/operation/small.py</span></li><li><a href="nOptimization_operation_stock_py.html"><code>Optimization.operation.stock</code></a> <span class="dim">Optimization/operation/stock.py</span></li><li><a href="nOptimization_operation_strategy_py.html"><code>Optimization.operation.strategy</code></a> <span class="dim">Optimization/operation/strategy.py</span></li><li><a href="nOptimization_simconfig_tasks_py.html"><code>Optimization.simconfig.tasks</code></a> <span class="dim">Optimization/simconfig/tasks.py</span></li><li><a href="nWarehouse_inventory_inventory_common_py.html"><code>Warehouse.inventory.inventory_common</code></a> <span class="dim">Warehouse/inventory/inventory_common.py</span></li></ul></section><section class="rel"><h2>Imported by <span class="count">(1)</span></h2><ul><li><a href="nOptimization_operation_small_py.html"><code>Optimization.operation.small</code></a> <span class="dim">Optimization/operation/small.py</span></li></ul></section><section class="rel"><h2>Defines <span class="count">(13)</span></h2><ul><li><a href="nOptimization_operation_units_py__Packs.html"><code>Packs</code></a> <span class="dim">Optimization/operation/units.py</span></li><li><a href="nOptimization_operation_units_py__Units.html"><code>Units</code></a> <span class="dim">Optimization/operation/units.py</span></li><li><a href="nOptimization_operation_units_py__Packs___init__.html"><code>__init__</code></a> <span class="dim">Optimization/operation/units.py</span></li><li><a href="nOptimization_operation_units_py__Units___init__.html"><code>__init__</code></a> <span class="dim">Optimization/operation/units.py</span></li><li><a href="nOptimization_operation_units_py__Units__check.html"><code>_check</code></a> <span class="dim">Optimization/operation/units.py</span></li><li><a href="nOptimization_operation_units_py___one.html"><code>_one</code></a> <span class="dim">Optimization/operation/units.py</span></li><li><a href="nOptimization_operation_units_py__Packs_add.html"><code>add</code></a> <span class="dim">Optimization/operation/units.py</span></li><li><a href="nOptimization_operation_units_py__bins_needed.html"><code>bins_needed</code></a> <span class="dim">Optimization/operation/units.py</span></li><li><a href="nOptimization_operation_units_py__Packs_pickable.html"><code>pickable</code></a> <span class="dim">Optimization/operation/units.py</span></li><li><a href="nOptimization_operation_units_py__run.html"><code>run</code></a> <span class="dim">Optimization/operation/units.py</span></li><li><a href="nOptimization_operation_units_py__Units_run_day.html"><code>run_day</code></a> <span class="dim">Optimization/operation/units.py</span></li><li><a href="nOptimization_operation_units_py__several.html"><code>several</code></a> <span class="dim">Optimization/operation/units.py</span></li><li><a href="nOptimization_operation_units_py__Packs_take.html"><code>take</code></a> <span class="dim">Optimization/operation/units.py</span></li></ul></section>
+<p class="actions"><a class="btn" href="../explorer.html?focus=nOptimization_operation_units_py">Open in explorer ▸</a><a class="btn" rel="external" href="https://github.com/EdgyPage/Inventory_Location_Optimizer/blob/main/Optimization/operation/units.py">Source ↗</a></p>
+</article>
+</main>
+</body></html>

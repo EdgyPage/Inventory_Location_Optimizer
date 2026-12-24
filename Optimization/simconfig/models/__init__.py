@@ -15,6 +15,7 @@ simulator or record function is registered with a `Mirror` and held equal to it 
              one location is worth (the Palm form, where affinity enters)
   shelf      one bin, one shelf and several, day by day from what is sold: when each
              empties, and the stops, walking and hours of picking from it
+  stock      one item's stock day by day as chances: bought, there for new orders, missed
   put        one cart of small goods put away stop by stop, with digging for a particular
              item (the seconds are `simconfig.tasks`)
   dock       the two throughput gates: doors held for whole trailers (rho_door) and the

@@ -29,8 +29,8 @@ itself, is checked against the simulator before the next is added, and says what
 | 1. one bin | units sold by day t | chance it is empty, units left, chance it is visited | built |
 | 2. one shelf | many items share a walk | stops, distance, lift, hours a day | built |
 | 3. several shelves | an item's bins in several aisles; bought together | the same, for a channel | built |
-| 4. inbound | what is bought, trailers, dock, packing, misses | the packs ready to be put away each day | next |
-| 5. puts that take time | goods arrive on the shelf later, in new bins | which bins are filled when, put-away hours | |
+| 4. inbound | what is bought, trailers, dock, packing, misses | the packs ready to be put away each day | built |
+| 5. puts that take time | goods arrive on the shelf later, in new bins | which bins are filled when, put-away hours | next |
 
 ## Steps 1 and 2
 
@@ -62,6 +62,50 @@ No error found in aisles opened, stops, units, distance walked or hours. The sto
 does not place linked items side by side; a rule that does, or smaller batches, would have to be checked again. One layout only.
 
 **Speed:** 2 s for fulfillment and 10 s for the store, for 10 days. The store is slower because its items have more units.
+
+## Step 4: inbound
+
+`Optimization/operation/units.py` runs the site's own trailers, dock, packing and stock rules with the shelves replaced by a count for each item. It gives what is ordered, bought,
+delivered, packed and missed, packing's hours, and what the next step needs: the packs of each day in the order they leave packing, and what each shelf is asked for.
+It takes for granted that every pack is put away the day it is ready.
+
+Against the full site, 500 items, 130 days, four seeds each:
+
+| setting | runs the same on every day | units missed, without bins and in full |
+|---|---|---|
+| usual | 4 of 4 | 48 and 48 |
+| dock load 0.95 | 3 of 4 | 68.25 and 69.25 |
+| one putter in each channel | 3 of 4 | 48 and 48.25 |
+| 5-hour day | 4 of 4 | 48.25 and 48.25 |
+| `headroom` 1.0 (whole aisles still left 39% of the store's bins free) | 4 of 4 | 48 and 48 |
+| units spread 3, busy days 0.3 | 2 of 4 | 277.75 and 277.75 |
+| half the shelf space in fulfillment | 4 of 4 | 48.5 and 48.5 |
+
+"The same" is every unit missed, picked, bought and given to a channel. A difference starts with a cart ready so late that it is put away the next day.
+
+**Where it fails:** when putters cannot keep up, or bins of a kind run out. Two seeds each, one putter in each channel: a 2-hour day misses 50.5 without bins and 52 in full; 1.5 hours, 48 and 197; 1 hour, 53 and 11,561. One packer and a 1-hour
+day, with putters enough: the same in both, since packing is inside it. So the next step must say when put-away falls behind.
+
+**And when bins run out, which the usual building does at 2,000 items.** One seed, 130 days: 267 units missed without bins and 563 in full (554 with six putters in each channel, so
+putters are not the cause). With twice the bins, 268 in both and the same on every day. What runs out is the store's singleton bins:
+
+| store singleton bins, 2,000 items | day 0 | 20 | 40 | 80 | 130 | 200 |
+|---|---|---|---|---|---|---|
+| in use, with room for all (4,500 built) | 2,101 | 2,568 | 2,938 | 3,451 | 3,699 | 3,700 |
+| in use, as usually built (3,000) | 2,103 | 2,559 | 2,922 | 2,934 | 2,935 | 2,932 |
+| packs waiting for a bin, as usually built | 0 | 0 | 32 | 785 | 1,496 | 2,294 |
+
+The building is sized on the opening stock, which comes as pallets where it can. What is bought later comes in small lots, and those take singleton bins: about 1.8 times as many once settled.
+At 500 items whole aisles happen to leave 1,500 for the 940 needed. **Settled with the user, 2026-12-24 ("Yes, size for settled"):** the building is sized on what it settles to. The 400
+earlier days that the usual rates are counted over are gone through without bins, following packs, from a full start (`units.bins_needed`); the building has 1.25 times the most of each kind that were
+in use at once. It rests on inputs alone and is the same for every strategy. Only the store's singleton bins come out larger than the opening stock needs. Over 200 days at 2,000 items, three
+seeds, no pack waited for a bin, and units missed were 361 without bins and 364 in full, 292 and 282, 306 and 309; what is left is loads ready late in the day. The 500-item site keeps the same number of
+aisles as before.
+
+**One item as chances:** `Optimization/simconfig/models/stock.py` gives what is bought, there for new orders and missed on each day for an item kept in one place, exactly and with no draws. Against 4 million
+drawn histories in each of four cases, no number was further off than chance allows. It leaves out waiting for the dock, a packer or a full cart, and items two channels keep.
+
+**The log of packs** (`run --packs`) follows each pack from its bin to its last pick, in a file beside the run.
 
 ## How the steps are linked
 

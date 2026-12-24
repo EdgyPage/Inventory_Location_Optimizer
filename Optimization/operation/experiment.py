@@ -149,11 +149,11 @@ class Experiment:
         if (self['shared'] == 'none') != (not store & there):
             raise ValueError(f'shared: says {self["shared"]!r}, and {len(store & there)} items are sold by both')
 
-    def run(self, cut: dict, one: Run) -> dict:
+    def run(self, cut: dict, one: Run, packs: bool = False) -> dict:
         """One of its runs: `small.run`'s result under the run's id."""
         self.check_goods(cut)
         s = {**{n: i.value for n, i in self.settings.items()}, 'seed': one.seed}
-        return {'id': one.id, **small.run(cut, one.strategy, s, dict(self.values))}
+        return {'id': one.id, **small.run(cut, one.strategy, s, dict(self.values), packs)}
 
     # ── as a file ────────────────────────────────────────────────────────────────────────────
 

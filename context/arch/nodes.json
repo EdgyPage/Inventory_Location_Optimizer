@@ -10503,7 +10503,7 @@
       "doc": "One of its runs: `small.run`'s result under the run's id.",
       "is_async": false,
       "kind": "function",
-      "signature": "(self, cut: dict, one: Run) -> dict"
+      "signature": "(self, cut: dict, one: Run, packs: bool=False) -> dict"
     },
     "Optimization/operation/experiment.py::Experiment.runs": {
       "decorators": [
@@ -11127,7 +11127,7 @@
     },
     "Optimization/operation/results.py": {
       "decorators": [],
-      "doc": "results.py -- the saved results of an experiment, and the only thing a report may read.\n\nA folder holds one experiment: `description.json` and a file for each run, `runs/<run id>.json.gz`, with\n\n    description     everything that decided the run (`experiment`)\n    code            a hash of the source files a run can reach, the commit, whether any of those files was\n                    changed since it, and the versions of Python and numpy\n    times           each channel's inputs with unit and source, and every task's equations as text\n    work            for each day, every different task event and how often it happened\n    days            what each day came to: hours by department, channel and action, and the counts; the item and units\n                    of each purchase, and of each part of a lot given to a channel\n    levels          each channel's items with their reorder point and level\n    seal            a hash of all the rest\n\nA FILE STANDS ALONE.  `replay` prices the work again from the equations and inputs in the file, not from\ntoday's task module, and every hour of labour must come out as it was saved.  So it can be rebuilt after\nthe code has changed.  WHAT WAS COUNTED CANNOT: units missed, aisles picked, the busiest aisle or when a\ndepartment finished are what the run found, and only running it again, with the same code, gives them again.\n\nThe same run saved twice from one commit is the same file, byte for byte on one computer: nothing in it\nsays when it was made or how long it took.  The seal finds a mistake or a damaged file, not someone who means to deceive.\n\nNOTHING IS REPLACED.  A run already in the folder is kept if it was made by the same code, so a stopped\nexperiment goes on where it was; results of other code need another folder.  A file is put in place whole\nor not at all.",
+      "doc": "results.py -- the saved results of an experiment, and the only thing a report may read.\n\nA folder holds one experiment: `description.json` and a file for each run, `runs/<run id>.json.gz`, with\n\n    description     everything that decided the run (`experiment`)\n    code            a hash of the source files a run can reach, the commit, whether any of those files was\n                    changed since it, and the versions of Python and numpy\n    times           each channel's inputs with unit and source, and every task's equations as text\n    work            for each day, every different task event and how often it happened\n    days            what each day came to: hours by department, channel and action, and the counts; the item and units\n                    of each purchase, and of each part of a lot given to a channel\n    levels          each channel's items with their reorder point and level\n    seal            a hash of all the rest\n\nA run can also leave a log of every pack, `packs/<run id>.json.gz`, from its bin to its last pick (`stock.PackLog`).  It is apart, since nothing in\na report needs it and it adds about two fifths to the size, and the run's own file is the same with or without.\n\nA FILE STANDS ALONE.  `replay` prices the work again from the equations and inputs in the file, not from\ntoday's task module, and every hour of labour must come out as it was saved.  So it can be rebuilt after\nthe code has changed.  WHAT WAS COUNTED CANNOT: units missed, aisles picked, the busiest aisle or when a\ndepartment finished are what the run found, and only running it again, with the same code, gives them again.\n\nThe same run saved twice from one commit is the same file, byte for byte on one computer: nothing in it\nsays when it was made or how long it took.  The seal finds a mistake or a damaged file, not someone who means to deceive.\n\nNOTHING IS REPLACED.  A run already in the folder is kept if it was made by the same code, so a stopped\nexperiment goes on where it was; results of other code need another folder.  A file is put in place whole\nor not at all.",
       "kind": "module",
       "signature": null
     },
@@ -11230,6 +11230,13 @@
       "kind": "function",
       "signature": "(strategy: dict, seed: int) -> tuple"
     },
+    "Optimization/operation/results.py::_of": {
+      "decorators": [],
+      "doc": "What a log of packs belongs to: the run and what its days came to, whichever commit made the file.",
+      "is_async": false,
+      "kind": "function",
+      "signature": "(record: dict) -> str"
+    },
     "Optimization/operation/results.py::_one": {
       "decorators": [],
       "doc": null,
@@ -11242,7 +11249,7 @@
       "doc": null,
       "is_async": false,
       "kind": "function",
-      "signature": "(folder: str, run_id: str) -> str"
+      "signature": "(folder: str, run_id: str, kind: str='runs') -> str"
     },
     "Optimization/operation/results.py::_priced": {
       "decorators": [],
@@ -11264,6 +11271,13 @@
       "is_async": false,
       "kind": "function",
       "signature": "(a: dict, b: dict) -> bool"
+    },
+    "Optimization/operation/results.py::_save_packs": {
+      "decorators": [],
+      "doc": null,
+      "is_async": false,
+      "kind": "function",
+      "signature": "(folder: str, record: dict, rows: dict) -> None"
     },
     "Optimization/operation/results.py::_seal": {
       "decorators": [],
@@ -11300,6 +11314,20 @@
       "kind": "function",
       "signature": "(runs: Sequence[dict]) -> str"
     },
+    "Optimization/operation/results.py::packs": {
+      "decorators": [],
+      "doc": "`{channel: rows}` of `stock.PackLog` for a run of `load`, if it was run with them.",
+      "is_async": false,
+      "kind": "function",
+      "signature": "(folder: str, record: dict) -> dict"
+    },
+    "Optimization/operation/results.py::packs_missing": {
+      "decorators": [],
+      "doc": "Whether a saved run has no log.  One that is there and cannot be read is refused.",
+      "is_async": false,
+      "kind": "function",
+      "signature": "(folder: str, run_id: str) -> bool"
+    },
     "Optimization/operation/results.py::read": {
       "decorators": [],
       "doc": "One run's record, or a `ValueError` if it is not what was saved.",
@@ -11316,14 +11344,14 @@
     },
     "Optimization/operation/results.py::run_all": {
       "decorators": [],
-      "doc": "Run what `folder` does not hold yet, saving each as it is done.  Returns the runs that were needed.",
+      "doc": "Run what `folder` does not hold yet, saving each as it is done, with its log of packs if wanted.  Returns the runs that were needed.",
       "is_async": false,
       "kind": "function",
-      "signature": "(folder: str, experiment: Experiment, cut: dict, workers: int=4) -> list"
+      "signature": "(folder: str, experiment: Experiment, cut: dict, workers: int=4, with_packs: bool=False) -> list"
     },
     "Optimization/operation/results.py::save": {
       "decorators": [],
-      "doc": "Save one of `experiment`'s results (`Experiment.run`), after checking that it replays.",
+      "doc": "Save one of `experiment`'s results (`Experiment.run`), after checking that it replays; and its log of packs, if it has one.",
       "is_async": false,
       "kind": "function",
       "signature": "(folder: str, experiment: Experiment, result: dict, code: dict) -> str"
@@ -11458,7 +11486,7 @@
     },
     "Optimization/operation/small.py": {
       "decorators": [],
-      "doc": "small.py -- a small warehouse to run the whole operation on, built from a description's inputs\n(`experiment`).  `python -m Optimization.operation` runs it.\n\nItems of one store goods type, reached from one another by being often ordered together, are cut from a\ngenerated catalogue; one type, so that carts fill as they do at full size.  Every item keeps its own size,\nweight, and demand in each channel.  Lines a day are declared, for each item a channel sells.\n\nTHE STORE SELLS EVERY ITEM AND FULFILLMENT EVERY ONE THAT FITS ITS BINS, as the catalogue says\n(`generate_inventory.sell_in_both_channels`).  `shared` 'none' is for comparison: the items that fit are then\nsold by fulfillment alone, and the store sells the rest.\n\nEACH RUN GETS THE SAME orders, lead times and opening stock packs, in the same order.  Only the\nstrategy differs.  THE OPENING STOCK IS PLACED BY THE NAIVE PUT IN EVERY RUN, because\nfilling the building costs nothing here: a run that opened with its own layout would be paid for\nwork nobody did (`opening` 'own' does that, to see it).  A layout changes only as goods turn over, so\nthe report says how much was still picked from the opening stock.  The first days are left out.\n\nWhat an assignment function knows of demand is each item's usual rate, counted over earlier days that\nare not the ones it is run on, and which items are ordered together, on the scale of a day (`orders`).",
+      "doc": "small.py -- a small warehouse to run the whole operation on, built from a description's inputs\n(`experiment`).  `python -m Optimization.operation` runs it.\n\nItems of one store goods type, reached from one another by being often ordered together, are cut from a\ngenerated catalogue; one type, so that carts fill as they do at full size.  Every item keeps its own size,\nweight, and demand in each channel.  Lines a day are declared, for each item a channel sells.\n\nTHE STORE SELLS EVERY ITEM AND FULFILLMENT EVERY ONE THAT FITS ITS BINS, as the catalogue says\n(`generate_inventory.sell_in_both_channels`).  `shared` 'none' is for comparison: the items that fit are then\nsold by fulfillment alone, and the store sells the rest.\n\nEACH RUN GETS THE SAME orders, lead times and opening stock packs, in the same order.  Only the\nstrategy differs.  THE BUILDING HAS THE BINS ITS STOCK SETTLES TO.  It opens with whole pallets and is then bought for in small lots, which take other\nbins, and the most of each kind that are ever in use can come months later.  So the days before the run, those the usual rates are\ncounted over, are gone through without bins (`units.bins_needed`), and `headroom` is over the most of each kind they needed.\n\nTHE OPENING STOCK IS PLACED BY THE NAIVE PUT IN EVERY RUN, because\nfilling the building costs nothing here: a run that opened with its own layout would be paid for\nwork nobody did (`opening` 'own' does that, to see it).  A layout changes only as goods turn over, so\nthe report says how much was still picked from the opening stock.  The first days are left out.\n\nWhat an assignment function knows of demand is each item's usual rate, counted over earlier days that\nare not the ones it is run on, and which items are ordered together, on the scale of a day (`orders`).",
       "kind": "module",
       "signature": null
     },
@@ -11475,6 +11503,12 @@
       "kind": "const",
       "signature": null,
       "value_preview": "('packing', 'put-away', 'picking', 'cart swaps', 'moves', 'handoffs')"
+    },
+    "Optimization/operation/small.py::Prepared": {
+      "decorators": [],
+      "doc": "What is settled before there is a bin: `prepare`.",
+      "kind": "class",
+      "signature": "(NamedTuple)"
     },
     "Optimization/operation/small.py::_Plan": {
       "decorators": [],
@@ -11575,17 +11609,10 @@
     },
     "Optimization/operation/small.py::build": {
       "decorators": [],
-      "doc": "`(site, [{channel: orders.Day}])` for one strategy.  `s` holds every setting of `DEFAULTS`; `values` is\n`{channel: Values}`, the usual ones if left out.  A one-way channel's lane is the length of its aisles.",
+      "doc": "`(site, [{channel: orders.Day}])` for one strategy: what is `prepare`d, with aisles built for it.",
       "is_async": false,
       "kind": "function",
       "signature": "(cut: dict, strategy: Strategy, s: dict, values: dict | None=None) -> tuple"
-    },
-    "Optimization/operation/small.py::build.lead_days": {
-      "decorators": [],
-      "doc": null,
-      "is_async": false,
-      "kind": "function",
-      "signature": "(n)"
     },
     "Optimization/operation/small.py::build_aisles": {
       "decorators": [],
@@ -11615,12 +11642,33 @@
       "kind": "function",
       "signature": "(profile: str, items: int, shared: str='fits') -> dict"
     },
-    "Optimization/operation/small.py::run": {
+    "Optimization/operation/small.py::prepare": {
       "decorators": [],
-      "doc": "One strategy through every day; plain numbers, one row a day.",
+      "doc": "The orders, what a rule knows of them, how much of what is kept where, and the dock and its trailers.  `s` holds\nevery setting of `DEFAULTS`; `values` is `{channel: Values}`, the usual ones if left out.  A one-way channel's lane\nis the length of its aisles.",
       "is_async": false,
       "kind": "function",
-      "signature": "(cut: dict, strategy: Strategy, s: dict, values: dict | None=None) -> dict"
+      "signature": "(cut: dict, s: dict, values: dict | None=None) -> Prepared"
+    },
+    "Optimization/operation/small.py::prepare.receiving": {
+      "decorators": [],
+      "doc": null,
+      "is_async": false,
+      "kind": "function",
+      "signature": "(stream)"
+    },
+    "Optimization/operation/small.py::prepare.receiving.lead_days": {
+      "decorators": [],
+      "doc": null,
+      "is_async": false,
+      "kind": "function",
+      "signature": "(n)"
+    },
+    "Optimization/operation/small.py::run": {
+      "decorators": [],
+      "doc": "One strategy through every day; plain numbers, one row a day.  With `packs`, also every pack from its bin to its last\npick (`stock.PackLog`).",
+      "is_async": false,
+      "kind": "function",
+      "signature": "(cut: dict, strategy: Strategy, s: dict, values: dict | None=None, packs: bool=False) -> dict"
     },
     "Optimization/operation/small.py::sold": {
       "decorators": [],
@@ -11669,6 +11717,33 @@
       "kind": "const",
       "signature": null,
       "value_preview": "'fulfillment'"
+    },
+    "Optimization/operation/stock.py::PackLog": {
+      "decorators": [],
+      "doc": "Every pack put in one channel's bins, followed to its last unit.  A row is `[item, units, aisle, x, y, day put away\n(0 if the building opened with it), [[day, units picked], ...], [[day, units moved to the other channel], ...]]`.",
+      "kind": "class",
+      "signature": ""
+    },
+    "Optimization/operation/stock.py::PackLog.__init__": {
+      "decorators": [],
+      "doc": null,
+      "is_async": false,
+      "kind": "function",
+      "signature": "(self)"
+    },
+    "Optimization/operation/stock.py::PackLog.put": {
+      "decorators": [],
+      "doc": null,
+      "is_async": false,
+      "kind": "function",
+      "signature": "(self, unit, b, day: int) -> None"
+    },
+    "Optimization/operation/stock.py::PackLog.take": {
+      "decorators": [],
+      "doc": null,
+      "is_async": false,
+      "kind": "function",
+      "signature": "(self, b, units: int, day: int, moved: bool) -> None"
     },
     "Optimization/operation/stock.py::Served": {
       "decorators": [],
@@ -11777,7 +11852,7 @@
       "doc": "Take `units` out of bin `b`; whether it held opening stock.",
       "is_async": false,
       "kind": "function",
-      "signature": "(self, b, units: int) -> bool"
+      "signature": "(self, b, units: int, moved: bool=False) -> bool"
     },
     "Optimization/operation/stock.py::Stock.open_day": {
       "decorators": [],
@@ -11999,6 +12074,101 @@
       "is_async": false,
       "kind": "function",
       "signature": "(packs: list, channel) -> list"
+    },
+    "Optimization/operation/units.py": {
+      "decorators": [],
+      "doc": "units.py -- the site without bins: what is ordered, bought, delivered, packed and missed, day by day.\n\nTHE SITE'S OWN RULES on units alone.  Trailers, the dock, packing, who gets what, whose shelf fills an order and when to\nbuy are `receiving`, `packing` and `stock`, unchanged; only the shelves are replaced, by the packs of each item with no\nplace.  So it is a calculation and not a second set of rules.  Its days take about a tenth of the full site's; what is prepared\nbefore the first is the same for both.\n\nWHAT IT TAKES FOR GRANTED: every pack is put away the day it is ready, in a bin of its own, and so is picked from tomorrow.  That is the\none way bins and putters reach back to stock, and it fails when putters cannot keep up or bins run out.  Goods moved from\nthe store's shelves to fulfillment's are not covered, as the store's pickers must be done first: `store_keeps`\n'point' is refused, and at 'level' nothing moves.\n\nWHAT IT HANDS ON: `ready`, the packs of each day in the order they leave packing, on their pallet or cart; what each\nchannel's shelves are asked for (`asked`); how many bins of each kind the day needs (`bins`); and packing's hours, which are\ncomplete.  A bin is needed from the day its pack is ready, and until the day after it is emptied.  ASSUMED: of an item's packs of one size\nthe older is emptied first, where the site goes by place; it matters only when they are of different kinds.\n\nORDERS ARE DRAWN, always the same for one seed: the orders, trailers and lots are those of the full site (`small.run`).\n`several` runs many seeds, and chance is told from the spread between them.",
+      "kind": "module",
+      "signature": null
+    },
+    "Optimization/operation/units.py::Packs": {
+      "decorators": [],
+      "doc": "A channel's shelves as each item's packs, for `stock.Stock`.  The smallest is emptied first.",
+      "kind": "class",
+      "signature": ""
+    },
+    "Optimization/operation/units.py::Packs.__init__": {
+      "decorators": [],
+      "doc": null,
+      "is_async": false,
+      "kind": "function",
+      "signature": "(self)"
+    },
+    "Optimization/operation/units.py::Packs.add": {
+      "decorators": [],
+      "doc": null,
+      "is_async": false,
+      "kind": "function",
+      "signature": "(self, unit) -> None"
+    },
+    "Optimization/operation/units.py::Packs.pickable": {
+      "decorators": [],
+      "doc": null,
+      "is_async": false,
+      "kind": "function",
+      "signature": "(self, sku) -> int"
+    },
+    "Optimization/operation/units.py::Packs.take": {
+      "decorators": [],
+      "doc": "Nothing to say of places; `(no picks, short)`.",
+      "is_async": false,
+      "kind": "function",
+      "signature": "(self, sku, units: int) -> tuple"
+    },
+    "Optimization/operation/units.py::Units": {
+      "decorators": [],
+      "doc": "The site's day, department by department, as `day.Site` has it.",
+      "kind": "class",
+      "signature": ""
+    },
+    "Optimization/operation/units.py::Units.__init__": {
+      "decorators": [],
+      "doc": null,
+      "is_async": false,
+      "kind": "function",
+      "signature": "(self, prepared, strategy: Strategy, s: dict)"
+    },
+    "Optimization/operation/units.py::Units._check": {
+      "decorators": [],
+      "doc": "Every unit ever bought is on a trailer, unpacked, on a cart, on its way to a shelf, on one, or sold.",
+      "is_async": false,
+      "kind": "function",
+      "signature": "(self) -> None"
+    },
+    "Optimization/operation/units.py::Units.run_day": {
+      "decorators": [],
+      "doc": null,
+      "is_async": false,
+      "kind": "function",
+      "signature": "(self, demand: dict) -> dict"
+    },
+    "Optimization/operation/units.py::_one": {
+      "decorators": [],
+      "doc": null,
+      "is_async": false,
+      "kind": "function",
+      "signature": "(job: tuple) -> dict"
+    },
+    "Optimization/operation/units.py::bins_needed": {
+      "decorators": [],
+      "doc": "`{channel: {kind of bin: the most needed on any of the earlier days}}`, begun with every item at its level.  The usual choice of\ntrailer and no moves, whatever the run has: every strategy gets the same building.",
+      "is_async": false,
+      "kind": "function",
+      "signature": "(prepared, s: dict) -> dict"
+    },
+    "Optimization/operation/units.py::run": {
+      "decorators": [],
+      "doc": "Every day of the site `small.run` would run, without its bins: the same names for the same counts.",
+      "is_async": false,
+      "kind": "function",
+      "signature": "(cut: dict, strategy: Strategy, s: dict, values: dict | None=None) -> dict"
+    },
+    "Optimization/operation/units.py::several": {
+      "decorators": [],
+      "doc": "`run` for each of `seeds`, in their order.",
+      "is_async": false,
+      "kind": "function",
+      "signature": "(cut: dict, strategy: Strategy, s: dict, seeds: Sequence[int], values: dict | None=None, workers: int=4) -> list"
     },
     "Optimization/persistence/Picking_Data.py": {
       "decorators": [],
@@ -17355,7 +17525,7 @@
     },
     "Optimization/simconfig/models/__init__.py": {
       "decorators": [],
-      "doc": "models -- the composed closed-form models, one module per question.\n\nEach module builds `Warehouse.kernel.closed_form.Model`s out of the kernel's expression tree and\nthe existing closed forms beside it (`coverage`, `staffing`, `expected_travel`, `fragmentation`),\nwhich enter through `Call` nodes rather than being re-implemented.  Every equation that models a\nsimulator or record function is registered with a `Mirror` and held equal to it by\n`Tests/unit/test_closed_form.py`.\n\n  levels     where a SKU's equilibrium units come from (the declaration)\n  reorders   when a reorder fires, how often, and what lands\n  churn      how much picking an inbound decision reaches, how long a ranked rule\n             keeps finding good bins, and what any unloading order could move\n  inbound    shipped items to pallets and trailers (next fit), and loads to crews\n  pick       a day's picking under either drain order; the aisles a day opens; what\n             one location is worth (the Palm form, where affinity enters)\n  shelf      one bin, one shelf and several, day by day from what is sold: when each\n             empties, and the stops, walking and hours of picking from it\n  put        one cart of small goods put away stop by stop, with digging for a particular\n             item (the seconds are `simconfig.tasks`)\n  dock       the two throughput gates: doors held for whole trailers (rho_door) and the\n             one-picker-per-aisle ceiling on picking (k*)",
+      "doc": "models -- the composed closed-form models, one module per question.\n\nEach module builds `Warehouse.kernel.closed_form.Model`s out of the kernel's expression tree and\nthe existing closed forms beside it (`coverage`, `staffing`, `expected_travel`, `fragmentation`),\nwhich enter through `Call` nodes rather than being re-implemented.  Every equation that models a\nsimulator or record function is registered with a `Mirror` and held equal to it by\n`Tests/unit/test_closed_form.py`.\n\n  levels     where a SKU's equilibrium units come from (the declaration)\n  reorders   when a reorder fires, how often, and what lands\n  churn      how much picking an inbound decision reaches, how long a ranked rule\n             keeps finding good bins, and what any unloading order could move\n  inbound    shipped items to pallets and trailers (next fit), and loads to crews\n  pick       a day's picking under either drain order; the aisles a day opens; what\n             one location is worth (the Palm form, where affinity enters)\n  shelf      one bin, one shelf and several, day by day from what is sold: when each\n             empties, and the stops, walking and hours of picking from it\n  stock      one item's stock day by day as chances: bought, there for new orders, missed\n  put        one cart of small goods put away stop by stop, with digging for a particular\n             item (the seconds are `simconfig.tasks`)\n  dock       the two throughput gates: doors held for whole trailers (rho_door) and the\n             one-picker-per-aisle ceiling on picking (k*)",
       "kind": "module",
       "signature": null
     },
@@ -18457,6 +18627,25 @@
       "is_async": false,
       "kind": "function",
       "signature": "(places: dict, items: dict, values: Values, days: int) -> Days"
+    },
+    "Optimization/simconfig/models/stock.py": {
+      "decorators": [],
+      "doc": "stock.py -- one item's stock day by day, as chances: what is bought, what is there for new orders, what is missed.\n\nFor an item kept in one place, bought up to its level S on any night it stands at its reorder point s or below, with nothing\nlost: what is not there is owed, and filled first.  Two numbers carry everything.\n\n    position   after the night of day t, all that is on the shelf or coming, less what is owed:\n               P(t) = P(t-1) - D(t)   while that is above s, and S otherwise;  P(0) = S\n    net stock  what can be picked as day d begins, less what is owed.  Goods bought the night of day t with k days on the road\n               are put away on day t + k and picked from the next.  So if the last purchase that can have come was on time,\n               net(d) = P(d - 1 - k) - what was sold since.  With two transit times a day apart, the longer one means\n               the purchase of the night before is the last that has.\n\n    missed(d)  = E[D] - E[min(D, net(d))],  counting only a net stock above none\n    bought(t)  = E[P(t)] - E[P(t-1)] + E[D]\n\nD is a day's units (`shelf.a_day`).  Exact, for days apart from one another: no draws and no run.  NOT IN IT: waiting for the dock, a\npacker, a full cart or a putter, and an item two channels keep.  `operation.units` has those, with drawn orders; where nothing waits\nthe two agree.",
+      "kind": "module",
+      "signature": null
+    },
+    "Optimization/simconfig/models/stock.py::StockDays": {
+      "decorators": [],
+      "doc": "Expected on each day 1, 2, ...",
+      "kind": "class",
+      "signature": "(NamedTuple)"
+    },
+    "Optimization/simconfig/models/stock.py::stock_days": {
+      "decorators": [],
+      "doc": "`lead_days` are equally likely, whole, at least 1 and at most a day apart, so that no trailer passes another.",
+      "is_async": false,
+      "kind": "function",
+      "signature": "(item: Item, mean_line: float, point: int, level: int, lead_days: Sequence[int], days: int) -> StockDays"
     },
     "Optimization/simconfig/staffing.py": {
       "decorators": [],

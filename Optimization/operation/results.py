@@ -12,6 +12,9 @@ A folder holds one experiment: `description.json` and a file for each run, `runs
     levels          each channel's items with their reorder point and level
     seal            a hash of all the rest
 
+A run can also leave a log of every pack, `packs/<run id>.json.gz`, from its bin to its last pick (`stock.PackLog`).  It is apart, since nothing in
+a report needs it and it adds about two fifths to the size, and the run's own file is the same with or without.
+
 A FILE STANDS ALONE.  `replay` prices the work again from the equations and inputs in the file, not from
 today's task module, and every hour of labour must come out as it was saved.  So it can be rebuilt after
 the code has changed.  WHAT WAS COUNTED CANNOT: units missed, aisles picked, the busiest aisle or when a
@@ -32,6 +35,7 @@ import math
 import os
 import platform
 import subprocess
+import zlib
 from collections import defaultdict
 from concurrent.futures import ProcessPoolExecutor
 from functools import lru_cache
@@ -98,8 +102,8 @@ def _seal(record: dict) -> str:
     return sha256(_text({k: v for k, v in record.items() if k != 'seal'}).encode()).hexdigest()
 
 
-def _path(folder: str, run_id: str) -> str:
-    return os.path.join(folder, 'runs', f'{run_id}.json.gz')
+def _path(folder: str, run_id: str, kind: str = 'runs') -> str:
+    return os.path.join(folder, kind, f'{run_id}.json.gz')
 
 
 def _put(path: str, content: bytes) -> None:
@@ -118,12 +122,14 @@ def _put(path: str, content: bytes) -> None:
 
 
 def save(folder: str, experiment: Experiment, result: dict, code: dict) -> str:
-    """Save one of `experiment`'s results (`Experiment.run`), after checking that it replays."""
+    """Save one of `experiment`'s results (`Experiment.run`), after checking that it replays; and its log of packs, if it has one."""
     record = {'format': FORMAT, 'experiment': experiment.id, 'description': json.loads(experiment.to_text()), 'code': code,
-              **{k: v for k, v in result.items() if k not in _CLOCKS}}
+              **{k: v for k, v in result.items() if k not in _CLOCKS and k != 'packs'}}
     record = json.loads(_text(record))                  # what will be read, not what was in memory
     replay(record)
     record['seal'] = _seal(record)
+    if 'packs' in result:
+        _save_packs(folder, record, result['packs'])
     path = _path(folder, record['id'])
     _put(path, gzip.compress(_text(record).encode(), mtime=0))
     return path
@@ -135,13 +141,51 @@ def read(path: str) -> dict:
         with gzip.open(path, 'rb') as f:
             record = json.loads(f.read())
         made, good = record['format'], record['seal'] == _seal(record)
-    except (OSError, EOFError, ValueError, KeyError, TypeError) as e:
+    except (OSError, EOFError, ValueError, KeyError, TypeError, zlib.error) as e:
         raise ValueError(f'{path}: cannot be read as a saved run: {e}') from e
     if not good:
         raise ValueError(f'{path}: is not as it was saved')
     if type(made) is not int or made != FORMAT:
         raise ValueError(f'{path}: format {made!r} cannot be read here, only {FORMAT}')
     return record
+
+
+def _of(record: dict) -> str:
+    """What a log of packs belongs to: the run and what its days came to, whichever commit made the file."""
+    return sha256(_text([record['id'], record['days']]).encode()).hexdigest()
+
+
+def _save_packs(folder: str, record: dict, rows: dict) -> None:
+    os.makedirs(os.path.join(folder, 'packs'), exist_ok=True)
+    log = {'of': _of(record), 'packs': json.loads(_text(rows))}
+    _put(_path(folder, record['id'], 'packs'), gzip.compress(_text({**log, 'seal': _seal(log)}).encode(), mtime=0))
+
+
+def packs(folder: str, record: dict) -> dict:
+    """`{channel: rows}` of `stock.PackLog` for a run of `load`, if it was run with them."""
+    path = _path(folder, record['id'], 'packs')
+    try:
+        with gzip.open(path, 'rb') as f:
+            log = json.loads(f.read())
+        of, rows, good = log['of'], log['packs'], log['seal'] == _seal(log)
+    except (OSError, EOFError, ValueError, KeyError, TypeError, zlib.error) as e:
+        raise ValueError(f'{path}: holds no log of packs: {e}') from e
+    if not good:
+        raise ValueError(f'{path}: is not as it was saved')
+    if of != _of(record):
+        raise ValueError(f'{path}: is the log of another run')
+    return rows
+
+
+def packs_missing(folder: str, run_id: str) -> bool:
+    """Whether a saved run has no log.  One that is there and cannot be read is refused."""
+    if not os.path.exists(_path(folder, run_id, 'packs')):
+        return True
+    try:
+        packs(folder, read(_path(folder, run_id)))
+    except ValueError as e:
+        raise ValueError(f'{e}.  Move it aside and run again to make it anew') from e
+    return False
 
 
 # ── a whole experiment ───────────────────────────────────────────────────────────────────────
@@ -189,15 +233,21 @@ def _key(strategy: dict, seed: int) -> tuple:
 
 
 def _one(job: tuple) -> str:
-    folder, experiment, cut, one, code = job
-    result = experiment.run(cut, one)
+    folder, experiment, cut, one, code, with_packs = job
+    result = experiment.run(cut, one, with_packs)
     if not _same_code(code, code_version()):
         raise ValueError('the code was changed while the experiment ran, so nothing says what made this run')
+    if with_packs and os.path.exists(_path(folder, one.id)):            # saved before without: only the log is new
+        record = read(_path(folder, one.id))
+        if _text(record['days']) != _text(result['days']):
+            raise ValueError(f'{one.id}: did not come out the same when run again for its log of packs')
+        _save_packs(folder, record, result['packs'])
+        return _path(folder, one.id)
     return save(folder, experiment, result, code)
 
 
-def run_all(folder: str, experiment: Experiment, cut: dict, workers: int = 4) -> list:
-    """Run what `folder` does not hold yet, saving each as it is done.  Returns the runs that were needed."""
+def run_all(folder: str, experiment: Experiment, cut: dict, workers: int = 4, with_packs: bool = False) -> list:
+    """Run what `folder` does not hold yet, saving each as it is done, with its log of packs if wanted.  Returns the runs that were needed."""
     if workers < 1:
         raise ValueError(f'workers: needs at least one, got {workers}')
     experiment.check_goods(cut)
@@ -211,10 +261,11 @@ def run_all(folder: str, experiment: Experiment, cut: dict, workers: int = 4) ->
     os.makedirs(folder, exist_ok=True)
     _put(about, text.encode())                          # first, so that a folder with anything in it says what it is
     os.makedirs(os.path.join(folder, 'runs'), exist_ok=True)
-    needed = [r for r in experiment.runs if not _kept(folder, r, code, json.loads(text))]
+    needed = [r for r in experiment.runs if not _kept(folder, r, code, json.loads(text))
+              or with_packs and packs_missing(folder, r.id)]
     if needed:
         with ProcessPoolExecutor(min(workers, len(needed))) as pool:
-            list(pool.map(_one, [(folder, experiment, cut, r, code) for r in needed]))
+            list(pool.map(_one, [(folder, experiment, cut, r, code, with_packs) for r in needed]))
     return needed
 
 

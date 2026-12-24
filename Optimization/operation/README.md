@@ -24,6 +24,7 @@ receiving --landed--> packing --ready--> put-away --shelved--> stock --picked-->
 | `picking.py` | the pickers' aisles and cart |
 | `shelves.py` | bins: free, held, or full; used by stock |
 | `small.py` | a small warehouse cut from a generated catalogue, built from a description's inputs |
+| `units.py` | the same site without its bins, for what is bought, delivered, packed and missed, and packing's hours |
 | `experiment.py` | one complete description of an experiment as a file, and its runs |
 | `results.py` | the saved results: a file for each run with its inputs, equations, events and code version; what a report reads |
 | `confirm.py` | the formulas against saved runs: the error of each, with intervals that all hold together |

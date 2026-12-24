@@ -9236,7 +9236,17 @@
       "src": "Optimization/operation/__main__.py::_do"
     },
     {
+      "dst": "Optimization/operation/results.py::_path",
+      "kind": "calls",
+      "src": "Optimization/operation/__main__.py::_do"
+    },
+    {
       "dst": "Optimization/operation/results.py::load",
+      "kind": "calls",
+      "src": "Optimization/operation/__main__.py::_do"
+    },
+    {
+      "dst": "Optimization/operation/results.py::packs",
       "kind": "calls",
       "src": "Optimization/operation/__main__.py::_do"
     },
@@ -10061,12 +10071,37 @@
       "src": "Optimization/operation/results.py::_kept"
     },
     {
+      "dst": "Optimization/operation/results.py::_text",
+      "kind": "calls",
+      "src": "Optimization/operation/results.py::_of"
+    },
+    {
+      "dst": "Optimization/operation/results.py::_path",
+      "kind": "calls",
+      "src": "Optimization/operation/results.py::_one"
+    },
+    {
       "dst": "Optimization/operation/results.py::_same_code",
       "kind": "calls",
       "src": "Optimization/operation/results.py::_one"
     },
     {
+      "dst": "Optimization/operation/results.py::_save_packs",
+      "kind": "calls",
+      "src": "Optimization/operation/results.py::_one"
+    },
+    {
+      "dst": "Optimization/operation/results.py::_text",
+      "kind": "calls",
+      "src": "Optimization/operation/results.py::_one"
+    },
+    {
       "dst": "Optimization/operation/results.py::code_version",
+      "kind": "calls",
+      "src": "Optimization/operation/results.py::_one"
+    },
+    {
+      "dst": "Optimization/operation/results.py::read",
       "kind": "calls",
       "src": "Optimization/operation/results.py::_one"
     },
@@ -10079,6 +10114,31 @@
       "dst": "Optimization/operation/results.py::_compiled",
       "kind": "calls",
       "src": "Optimization/operation/results.py::_priced"
+    },
+    {
+      "dst": "Optimization/operation/results.py::_of",
+      "kind": "calls",
+      "src": "Optimization/operation/results.py::_save_packs"
+    },
+    {
+      "dst": "Optimization/operation/results.py::_path",
+      "kind": "calls",
+      "src": "Optimization/operation/results.py::_save_packs"
+    },
+    {
+      "dst": "Optimization/operation/results.py::_put",
+      "kind": "calls",
+      "src": "Optimization/operation/results.py::_save_packs"
+    },
+    {
+      "dst": "Optimization/operation/results.py::_seal",
+      "kind": "calls",
+      "src": "Optimization/operation/results.py::_save_packs"
+    },
+    {
+      "dst": "Optimization/operation/results.py::_text",
+      "kind": "calls",
+      "src": "Optimization/operation/results.py::_save_packs"
     },
     {
       "dst": "Optimization/operation/results.py::_text",
@@ -10131,6 +10191,36 @@
       "src": "Optimization/operation/results.py::load"
     },
     {
+      "dst": "Optimization/operation/results.py::_of",
+      "kind": "calls",
+      "src": "Optimization/operation/results.py::packs"
+    },
+    {
+      "dst": "Optimization/operation/results.py::_path",
+      "kind": "calls",
+      "src": "Optimization/operation/results.py::packs"
+    },
+    {
+      "dst": "Optimization/operation/results.py::_seal",
+      "kind": "calls",
+      "src": "Optimization/operation/results.py::packs"
+    },
+    {
+      "dst": "Optimization/operation/results.py::_path",
+      "kind": "calls",
+      "src": "Optimization/operation/results.py::packs_missing"
+    },
+    {
+      "dst": "Optimization/operation/results.py::packs",
+      "kind": "calls",
+      "src": "Optimization/operation/results.py::packs_missing"
+    },
+    {
+      "dst": "Optimization/operation/results.py::read",
+      "kind": "calls",
+      "src": "Optimization/operation/results.py::packs_missing"
+    },
+    {
       "dst": "Optimization/operation/results.py::_seal",
       "kind": "calls",
       "src": "Optimization/operation/results.py::read"
@@ -10161,12 +10251,22 @@
       "src": "Optimization/operation/results.py::run_all"
     },
     {
+      "dst": "Optimization/operation/results.py::packs_missing",
+      "kind": "calls",
+      "src": "Optimization/operation/results.py::run_all"
+    },
+    {
       "dst": "Optimization/operation/results.py::_path",
       "kind": "calls",
       "src": "Optimization/operation/results.py::save"
     },
     {
       "dst": "Optimization/operation/results.py::_put",
+      "kind": "calls",
+      "src": "Optimization/operation/results.py::save"
+    },
+    {
+      "dst": "Optimization/operation/results.py::_save_packs",
       "kind": "calls",
       "src": "Optimization/operation/results.py::save"
     },
@@ -10311,12 +10411,22 @@
       "src": "Optimization/operation/small.py"
     },
     {
+      "dst": "Optimization/operation/stock.py",
+      "kind": "imports",
+      "src": "Optimization/operation/small.py"
+    },
+    {
       "dst": "Optimization/operation/stocking.py",
       "kind": "imports",
       "src": "Optimization/operation/small.py"
     },
     {
       "dst": "Optimization/operation/strategy.py",
+      "kind": "imports",
+      "src": "Optimization/operation/small.py"
+    },
+    {
+      "dst": "Optimization/operation/units.py",
       "kind": "imports",
       "src": "Optimization/operation/small.py"
     },
@@ -10501,22 +10611,7 @@
       "src": "Optimization/operation/small.py::build"
     },
     {
-      "dst": "Optimization/operation/orders.py::Customers",
-      "kind": "calls",
-      "src": "Optimization/operation/small.py::build"
-    },
-    {
-      "dst": "Optimization/operation/receiving.py::Receiving",
-      "kind": "calls",
-      "src": "Optimization/operation/small.py::build"
-    },
-    {
       "dst": "Optimization/operation/shelves.py::Shelves",
-      "kind": "calls",
-      "src": "Optimization/operation/small.py::build"
-    },
-    {
-      "dst": "Optimization/operation/small.py::_Plan",
       "kind": "calls",
       "src": "Optimization/operation/small.py::build"
     },
@@ -10526,12 +10621,12 @@
       "src": "Optimization/operation/small.py::build"
     },
     {
-      "dst": "Optimization/operation/small.py::usual_rates",
+      "dst": "Optimization/operation/small.py::prepare",
       "kind": "calls",
       "src": "Optimization/operation/small.py::build"
     },
     {
-      "dst": "Optimization/operation/small.py::usual_values",
+      "dst": "Optimization/operation/units.py::bins_needed",
       "kind": "calls",
       "src": "Optimization/operation/small.py::build"
     },
@@ -10542,16 +10637,6 @@
     },
     {
       "dst": "Optimization/simconfig/models/load.py::Prices",
-      "kind": "calls",
-      "src": "Optimization/operation/small.py::build"
-    },
-    {
-      "dst": "Warehouse/inventory/inventory_common.py::binkey_of",
-      "kind": "calls",
-      "src": "Optimization/operation/small.py::build"
-    },
-    {
-      "dst": "Warehouse/layout/Aisle_Dimensions.py::aisle_width_for",
       "kind": "calls",
       "src": "Optimization/operation/small.py::build"
     },
@@ -10611,7 +10696,47 @@
       "src": "Optimization/operation/small.py::cut_catalogue"
     },
     {
+      "dst": "Optimization/operation/orders.py::Customers",
+      "kind": "calls",
+      "src": "Optimization/operation/small.py::prepare"
+    },
+    {
+      "dst": "Optimization/operation/small.py::Prepared",
+      "kind": "calls",
+      "src": "Optimization/operation/small.py::prepare"
+    },
+    {
+      "dst": "Optimization/operation/small.py::_Plan",
+      "kind": "calls",
+      "src": "Optimization/operation/small.py::prepare"
+    },
+    {
+      "dst": "Optimization/operation/small.py::usual_rates",
+      "kind": "calls",
+      "src": "Optimization/operation/small.py::prepare"
+    },
+    {
+      "dst": "Optimization/operation/small.py::usual_values",
+      "kind": "calls",
+      "src": "Optimization/operation/small.py::prepare"
+    },
+    {
+      "dst": "Warehouse/layout/Aisle_Dimensions.py::aisle_width_for",
+      "kind": "calls",
+      "src": "Optimization/operation/small.py::prepare"
+    },
+    {
+      "dst": "Optimization/operation/receiving.py::Receiving",
+      "kind": "calls",
+      "src": "Optimization/operation/small.py::prepare.receiving"
+    },
+    {
       "dst": "Optimization/operation/small.py::build",
+      "kind": "calls",
+      "src": "Optimization/operation/small.py::run"
+    },
+    {
+      "dst": "Optimization/operation/stock.py::PackLog",
       "kind": "calls",
       "src": "Optimization/operation/small.py::run"
     },
@@ -10894,6 +11019,131 @@
       "dst": "Warehouse/placement/naive.py::naive_put",
       "kind": "calls",
       "src": "Optimization/operation/strategy.py::naive"
+    },
+    {
+      "dst": "Optimization/operation/handoffs.py",
+      "kind": "imports",
+      "src": "Optimization/operation/units.py"
+    },
+    {
+      "dst": "Optimization/operation/packing.py",
+      "kind": "imports",
+      "src": "Optimization/operation/units.py"
+    },
+    {
+      "dst": "Optimization/operation/small.py",
+      "kind": "imports",
+      "src": "Optimization/operation/units.py"
+    },
+    {
+      "dst": "Optimization/operation/stock.py",
+      "kind": "imports",
+      "src": "Optimization/operation/units.py"
+    },
+    {
+      "dst": "Optimization/operation/strategy.py",
+      "kind": "imports",
+      "src": "Optimization/operation/units.py"
+    },
+    {
+      "dst": "Optimization/simconfig/tasks.py",
+      "kind": "imports",
+      "src": "Optimization/operation/units.py"
+    },
+    {
+      "dst": "Warehouse/inventory/inventory_common.py",
+      "kind": "imports",
+      "src": "Optimization/operation/units.py"
+    },
+    {
+      "dst": "Warehouse/inventory/inventory_common.py::binkey_of",
+      "kind": "calls",
+      "src": "Optimization/operation/units.py::Packs.add"
+    },
+    {
+      "dst": "Optimization/operation/units.py::Packs.pickable",
+      "kind": "calls",
+      "src": "Optimization/operation/units.py::Packs.take"
+    },
+    {
+      "dst": "Optimization/operation/packing.py::Goods",
+      "kind": "calls",
+      "src": "Optimization/operation/units.py::Units.__init__"
+    },
+    {
+      "dst": "Optimization/operation/packing.py::Packing",
+      "kind": "calls",
+      "src": "Optimization/operation/units.py::Units.__init__"
+    },
+    {
+      "dst": "Optimization/operation/packing.py::packs_of",
+      "kind": "calls",
+      "src": "Optimization/operation/units.py::Units.__init__"
+    },
+    {
+      "dst": "Optimization/operation/stock.py::SiteStock",
+      "kind": "calls",
+      "src": "Optimization/operation/units.py::Units.__init__"
+    },
+    {
+      "dst": "Optimization/operation/stock.py::Stock",
+      "kind": "calls",
+      "src": "Optimization/operation/units.py::Units.__init__"
+    },
+    {
+      "dst": "Optimization/operation/units.py::Packs",
+      "kind": "calls",
+      "src": "Optimization/operation/units.py::Units.__init__"
+    },
+    {
+      "dst": "Optimization/operation/handoffs.py::hand_over",
+      "kind": "calls",
+      "src": "Optimization/operation/units.py::Units.run_day"
+    },
+    {
+      "dst": "Optimization/operation/units.py::Units._check",
+      "kind": "calls",
+      "src": "Optimization/operation/units.py::Units.run_day"
+    },
+    {
+      "dst": "Optimization/simconfig/tasks.py::Hours",
+      "kind": "calls",
+      "src": "Optimization/operation/units.py::Units.run_day"
+    },
+    {
+      "dst": "Warehouse/inventory/inventory_common.py::binkey_of",
+      "kind": "ref",
+      "src": "Optimization/operation/units.py::Units.run_day"
+    },
+    {
+      "dst": "Optimization/operation/units.py::run",
+      "kind": "calls",
+      "src": "Optimization/operation/units.py::_one"
+    },
+    {
+      "dst": "Optimization/operation/strategy.py::Strategy",
+      "kind": "calls",
+      "src": "Optimization/operation/units.py::bins_needed"
+    },
+    {
+      "dst": "Optimization/operation/units.py::Units",
+      "kind": "calls",
+      "src": "Optimization/operation/units.py::bins_needed"
+    },
+    {
+      "dst": "Optimization/operation/small.py::prepare",
+      "kind": "calls",
+      "src": "Optimization/operation/units.py::run"
+    },
+    {
+      "dst": "Optimization/operation/units.py::Units",
+      "kind": "calls",
+      "src": "Optimization/operation/units.py::run"
+    },
+    {
+      "dst": "Optimization/operation/units.py::_one",
+      "kind": "ref",
+      "src": "Optimization/operation/units.py::several"
     },
     {
       "dst": "Optimization/persistence/Picking_Data.py::_batch_frame_sql",
@@ -17004,6 +17254,21 @@
       "dst": "Optimization/simconfig/models/shelf.py::shelf_days",
       "kind": "calls",
       "src": "Optimization/simconfig/models/shelf.py::shelves_days"
+    },
+    {
+      "dst": "Optimization/simconfig/models/shelf.py",
+      "kind": "imports",
+      "src": "Optimization/simconfig/models/stock.py"
+    },
+    {
+      "dst": "Optimization/simconfig/models/shelf.py::a_day",
+      "kind": "calls",
+      "src": "Optimization/simconfig/models/stock.py::stock_days"
+    },
+    {
+      "dst": "Optimization/simconfig/models/stock.py::StockDays",
+      "kind": "calls",
+      "src": "Optimization/simconfig/models/stock.py::stock_days"
     },
     {
       "dst": "Inbound/pack.py",
@@ -40562,6 +40827,14 @@
     },
     {
       "file": "Optimization/operation/results.py",
+      "id": "Optimization/operation/results.py::_of",
+      "kind": "function",
+      "module": "Optimization/operation/results.py",
+      "name": "_of",
+      "public": false
+    },
+    {
+      "file": "Optimization/operation/results.py",
       "id": "Optimization/operation/results.py::_one",
       "kind": "function",
       "module": "Optimization/operation/results.py",
@@ -40602,6 +40875,14 @@
     },
     {
       "file": "Optimization/operation/results.py",
+      "id": "Optimization/operation/results.py::_save_packs",
+      "kind": "function",
+      "module": "Optimization/operation/results.py",
+      "name": "_save_packs",
+      "public": false
+    },
+    {
+      "file": "Optimization/operation/results.py",
       "id": "Optimization/operation/results.py::_seal",
       "kind": "function",
       "module": "Optimization/operation/results.py",
@@ -40638,6 +40919,22 @@
       "kind": "function",
       "module": "Optimization/operation/results.py",
       "name": "made_by",
+      "public": true
+    },
+    {
+      "file": "Optimization/operation/results.py",
+      "id": "Optimization/operation/results.py::packs",
+      "kind": "function",
+      "module": "Optimization/operation/results.py",
+      "name": "packs",
+      "public": true
+    },
+    {
+      "file": "Optimization/operation/results.py",
+      "id": "Optimization/operation/results.py::packs_missing",
+      "kind": "function",
+      "module": "Optimization/operation/results.py",
+      "name": "packs_missing",
       "public": true
     },
     {
@@ -40842,6 +41139,14 @@
     },
     {
       "file": "Optimization/operation/small.py",
+      "id": "Optimization/operation/small.py::Prepared",
+      "kind": "class",
+      "module": "Optimization/operation/small.py",
+      "name": "Prepared",
+      "public": true
+    },
+    {
+      "file": "Optimization/operation/small.py",
       "id": "Optimization/operation/small.py::_Plan",
       "kind": "class",
       "module": "Optimization/operation/small.py",
@@ -40962,14 +41267,6 @@
     },
     {
       "file": "Optimization/operation/small.py",
-      "id": "Optimization/operation/small.py::build.lead_days",
-      "kind": "function",
-      "module": "Optimization/operation/small.py",
-      "name": "lead_days",
-      "public": true
-    },
-    {
-      "file": "Optimization/operation/small.py",
       "id": "Optimization/operation/small.py::build_aisles",
       "kind": "function",
       "module": "Optimization/operation/small.py",
@@ -40998,6 +41295,30 @@
       "kind": "function",
       "module": "Optimization/operation/small.py",
       "name": "cut_catalogue",
+      "public": true
+    },
+    {
+      "file": "Optimization/operation/small.py",
+      "id": "Optimization/operation/small.py::prepare",
+      "kind": "function",
+      "module": "Optimization/operation/small.py",
+      "name": "prepare",
+      "public": true
+    },
+    {
+      "file": "Optimization/operation/small.py",
+      "id": "Optimization/operation/small.py::prepare.receiving",
+      "kind": "function",
+      "module": "Optimization/operation/small.py",
+      "name": "receiving",
+      "public": true
+    },
+    {
+      "file": "Optimization/operation/small.py",
+      "id": "Optimization/operation/small.py::prepare.receiving.lead_days",
+      "kind": "function",
+      "module": "Optimization/operation/small.py",
+      "name": "lead_days",
       "public": true
     },
     {
@@ -41062,6 +41383,38 @@
       "kind": "const",
       "module": "Optimization/operation/stock.py",
       "name": "FIRST",
+      "public": true
+    },
+    {
+      "file": "Optimization/operation/stock.py",
+      "id": "Optimization/operation/stock.py::PackLog",
+      "kind": "class",
+      "module": "Optimization/operation/stock.py",
+      "name": "PackLog",
+      "public": true
+    },
+    {
+      "file": "Optimization/operation/stock.py",
+      "id": "Optimization/operation/stock.py::PackLog.__init__",
+      "kind": "function",
+      "module": "Optimization/operation/stock.py",
+      "name": "__init__",
+      "public": false
+    },
+    {
+      "file": "Optimization/operation/stock.py",
+      "id": "Optimization/operation/stock.py::PackLog.put",
+      "kind": "function",
+      "module": "Optimization/operation/stock.py",
+      "name": "put",
+      "public": true
+    },
+    {
+      "file": "Optimization/operation/stock.py",
+      "id": "Optimization/operation/stock.py::PackLog.take",
+      "kind": "function",
+      "module": "Optimization/operation/stock.py",
+      "name": "take",
       "public": true
     },
     {
@@ -41446,6 +41799,118 @@
       "kind": "function",
       "module": "Optimization/operation/strategy.py",
       "name": "naive",
+      "public": true
+    },
+    {
+      "file": "Optimization/operation/units.py",
+      "id": "Optimization/operation/units.py",
+      "kind": "module",
+      "module": "Optimization/operation/units.py",
+      "name": "Optimization.operation.units",
+      "public": true
+    },
+    {
+      "file": "Optimization/operation/units.py",
+      "id": "Optimization/operation/units.py::Packs",
+      "kind": "class",
+      "module": "Optimization/operation/units.py",
+      "name": "Packs",
+      "public": true
+    },
+    {
+      "file": "Optimization/operation/units.py",
+      "id": "Optimization/operation/units.py::Packs.__init__",
+      "kind": "function",
+      "module": "Optimization/operation/units.py",
+      "name": "__init__",
+      "public": false
+    },
+    {
+      "file": "Optimization/operation/units.py",
+      "id": "Optimization/operation/units.py::Packs.add",
+      "kind": "function",
+      "module": "Optimization/operation/units.py",
+      "name": "add",
+      "public": true
+    },
+    {
+      "file": "Optimization/operation/units.py",
+      "id": "Optimization/operation/units.py::Packs.pickable",
+      "kind": "function",
+      "module": "Optimization/operation/units.py",
+      "name": "pickable",
+      "public": true
+    },
+    {
+      "file": "Optimization/operation/units.py",
+      "id": "Optimization/operation/units.py::Packs.take",
+      "kind": "function",
+      "module": "Optimization/operation/units.py",
+      "name": "take",
+      "public": true
+    },
+    {
+      "file": "Optimization/operation/units.py",
+      "id": "Optimization/operation/units.py::Units",
+      "kind": "class",
+      "module": "Optimization/operation/units.py",
+      "name": "Units",
+      "public": true
+    },
+    {
+      "file": "Optimization/operation/units.py",
+      "id": "Optimization/operation/units.py::Units.__init__",
+      "kind": "function",
+      "module": "Optimization/operation/units.py",
+      "name": "__init__",
+      "public": false
+    },
+    {
+      "file": "Optimization/operation/units.py",
+      "id": "Optimization/operation/units.py::Units._check",
+      "kind": "function",
+      "module": "Optimization/operation/units.py",
+      "name": "_check",
+      "public": false
+    },
+    {
+      "file": "Optimization/operation/units.py",
+      "id": "Optimization/operation/units.py::Units.run_day",
+      "kind": "function",
+      "module": "Optimization/operation/units.py",
+      "name": "run_day",
+      "public": true
+    },
+    {
+      "file": "Optimization/operation/units.py",
+      "id": "Optimization/operation/units.py::_one",
+      "kind": "function",
+      "module": "Optimization/operation/units.py",
+      "name": "_one",
+      "public": false
+    },
+    {
+      "file": "Optimization/operation/units.py",
+      "id": "Optimization/operation/units.py::bins_needed",
+      "kind": "function",
+      "module": "Optimization/operation/units.py",
+      "name": "bins_needed",
+      "public": true
+    },
+    {
+      "file": "Optimization/operation/units.py",
+      "id": "Optimization/operation/units.py::run",
+      "kind": "function",
+      "module": "Optimization/operation/units.py",
+      "name": "run",
+      "public": true
+    },
+    {
+      "file": "Optimization/operation/units.py",
+      "id": "Optimization/operation/units.py::several",
+      "kind": "function",
+      "module": "Optimization/operation/units.py",
+      "name": "several",
       "public": true
     },
     {
@@ -48846,6 +49311,30 @@
       "kind": "function",
       "module": "Optimization/simconfig/models/shelf.py",
       "name": "shelves_days",
+      "public": true
+    },
+    {
+      "file": "Optimization/simconfig/models/stock.py",
+      "id": "Optimization/simconfig/models/stock.py",
+      "kind": "module",
+      "module": "Optimization/simconfig/models/stock.py",
+      "name": "Optimization.simconfig.models.stock",
+      "public": true
+    },
+    {
+      "file": "Optimization/simconfig/models/stock.py",
+      "id": "Optimization/simconfig/models/stock.py::StockDays",
+      "kind": "class",
+      "module": "Optimization/simconfig/models/stock.py",
+      "name": "StockDays",
+      "public": true
+    },
+    {
+      "file": "Optimization/simconfig/models/stock.py",
+      "id": "Optimization/simconfig/models/stock.py::stock_days",
+      "kind": "function",
+      "module": "Optimization/simconfig/models/stock.py",
+      "name": "stock_days",
       "public": true
     },
     {

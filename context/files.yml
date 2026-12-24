@@ -1147,6 +1147,8 @@ files:
       - {name: "code_version", file: "Optimization/operation/results.py", kind: "function"}
       - {name: "save", file: "Optimization/operation/results.py", kind: "function"}
       - {name: "read", file: "Optimization/operation/results.py", kind: "function"}
+      - {name: "packs", file: "Optimization/operation/results.py", kind: "function"}
+      - {name: "packs_missing", file: "Optimization/operation/results.py", kind: "function"}
       - {name: "Saved", file: "Optimization/operation/results.py", kind: "class"}
       - {name: "load", file: "Optimization/operation/results.py", kind: "function"}
       - {name: "run_all", file: "Optimization/operation/results.py", kind: "function"}
@@ -1175,6 +1177,8 @@ files:
       - {name: "sold", file: "Optimization/operation/small.py", kind: "function"}
       - {name: "usual_rates", file: "Optimization/operation/small.py", kind: "function"}
       - {name: "build_aisles", file: "Optimization/operation/small.py", kind: "function"}
+      - {name: "Prepared", file: "Optimization/operation/small.py", kind: "class"}
+      - {name: "prepare", file: "Optimization/operation/small.py", kind: "function"}
       - {name: "build", file: "Optimization/operation/small.py", kind: "function"}
       - {name: "run", file: "Optimization/operation/small.py", kind: "function"}
       - {name: "summary", file: "Optimization/operation/small.py", kind: "function"}
@@ -1186,6 +1190,7 @@ files:
     key_symbols:
       - {name: "FIRST", file: "Optimization/operation/stock.py", kind: "const"}
       - {name: "Served", file: "Optimization/operation/stock.py", kind: "class"}
+      - {name: "PackLog", file: "Optimization/operation/stock.py", kind: "class"}
       - {name: "Stock", file: "Optimization/operation/stock.py", kind: "class"}
       - {name: "top_off", file: "Optimization/operation/stock.py", kind: "function"}
       - {name: "SiteStock", file: "Optimization/operation/stock.py", kind: "class"}
@@ -1213,6 +1218,16 @@ files:
       - {name: "BINS", file: "Optimization/operation/strategy.py", kind: "const"}
       - {name: "PICKS", file: "Optimization/operation/strategy.py", kind: "const"}
       - {name: "Strategy", file: "Optimization/operation/strategy.py", kind: "class"}
+    notes: ""
+  "Optimization/operation/units.py":
+    purpose: "The site without places: orders, trailers, dock, packing, stock and misses day by day by the site's own rules, the packs ready to be put away, and how many bins of each kind it settles to."
+    layer: "optimization"
+    key_symbols:
+      - {name: "Packs", file: "Optimization/operation/units.py", kind: "class"}
+      - {name: "Units", file: "Optimization/operation/units.py", kind: "class"}
+      - {name: "bins_needed", file: "Optimization/operation/units.py", kind: "function"}
+      - {name: "run", file: "Optimization/operation/units.py", kind: "function"}
+      - {name: "several", file: "Optimization/operation/units.py", kind: "function"}
     notes: ""
   "Optimization/persistence/Picking_Data.py":
     purpose: "CSV + SQLite persistence for a run's picks, batch/task stats, keyframes, and scores."
@@ -1830,6 +1845,13 @@ files:
       - {name: "Days", file: "Optimization/simconfig/models/shelf.py", kind: "class"}
       - {name: "shelf_days", file: "Optimization/simconfig/models/shelf.py", kind: "function"}
       - {name: "shelves_days", file: "Optimization/simconfig/models/shelf.py", kind: "function"}
+    notes: ""
+  "Optimization/simconfig/models/stock.py":
+    purpose: "One item's stock day by day as chances: what is bought, there for new orders and missed, exactly, where nothing waits."
+    layer: "optimization"
+    key_symbols:
+      - {name: "StockDays", file: "Optimization/simconfig/models/stock.py", kind: "class"}
+      - {name: "stock_days", file: "Optimization/simconfig/models/stock.py", kind: "function"}
     notes: ""
   "Optimization/simconfig/staffing.py":
     purpose: "the calibrated era's staffing DERIVATION, as a pure module."
@@ -6134,6 +6156,28 @@ files:
       - {name: "test_the_choice_does_not_depend_on_the_strategy_or_the_days_run", file: "Tests/unit/test_operation_stocking.py", kind: "function"}
       - {name: "test_the_times_it_goes_by_are_near_what_a_run_comes_to", file: "Tests/unit/test_operation_stocking.py", kind: "function"}
       - {name: "test_the_number_stocked_can_be_traced", file: "Tests/unit/test_operation_stocking.py", kind: "function"}
+    notes: ""
+  "Tests/unit/test_operation_units.py":
+    purpose: "The site without bins against the full one, one item's chances against drawn orders, the bins built against those needed, and the log of packs."
+    layer: "tests"
+    key_symbols:
+      - {name: "BUSY", file: "Tests/unit/test_operation_units.py", kind: "const"}
+      - {name: "SAME", file: "Tests/unit/test_operation_units.py", kind: "const"}
+      - {name: "test_it_is_the_full_site_where_goods_are_put_away_the_day_they_are_ready", file: "Tests/unit/test_operation_units.py", kind: "function"}
+      - {name: "test_an_item_where_nothing_waits_is_as_its_chances_say", file: "Tests/unit/test_operation_units.py", kind: "function"}
+      - {name: "test_what_it_hands_on_is_what_is_put_away_and_picked", file: "Tests/unit/test_operation_units.py", kind: "function"}
+      - {name: "test_goods_ready_after_the_day_ends_wait_a_day", file: "Tests/unit/test_operation_units.py", kind: "function"}
+      - {name: "test_many_seeds_are_the_same_as_one_by_one_and_moves_are_refused", file: "Tests/unit/test_operation_units.py", kind: "function"}
+      - {name: "test_a_lost_unit_is_found", file: "Tests/unit/test_operation_units.py", kind: "function"}
+      - {name: "test_the_loads_are_handed_on_as_put_away_gets_them", file: "Tests/unit/test_operation_units.py", kind: "function"}
+      - {name: "test_transit_is_drawn_by_the_seed", file: "Tests/unit/test_operation_units.py", kind: "function"}
+      - {name: "test_the_building_has_the_bins_its_stock_settles_to", file: "Tests/unit/test_operation_units.py", kind: "function"}
+      - {name: "ONES", file: "Tests/unit/test_operation_units.py", kind: "const"}
+      - {name: "test_one_item_by_hand", file: "Tests/unit/test_operation_units.py", kind: "function"}
+      - {name: "test_one_item_against_drawn_orders", file: "Tests/unit/test_operation_units.py", kind: "function"}
+      - {name: "test_the_log_accounts_for_every_unit_and_changes_nothing", file: "Tests/unit/test_operation_units.py", kind: "function"}
+      - {name: "test_the_log_says_where_each_pack_is", file: "Tests/unit/test_operation_units.py", kind: "function"}
+      - {name: "test_the_log_is_saved_beside_the_run_and_read_with_it", file: "Tests/unit/test_operation_units.py", kind: "function"}
     notes: ""
   "Tests/unit/test_operations_actors.py":
     purpose: "who does the work, and the two id spaces."
