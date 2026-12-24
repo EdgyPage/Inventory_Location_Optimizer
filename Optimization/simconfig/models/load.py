@@ -28,8 +28,8 @@ through the same sum: treating every line as independent (lift 1) gets the sign 
 (`models.pick`, S07).  On a two-way aisle the same sum over the items beyond a point gives the extra
 walk past the farthest other stop.
 
-ASSUMED: lines are otherwise independent (a day has nearly a set number of them, which at 3 lines a day
-makes the shares add up to 3% less than the aisles opened); an item's lines count in every aisle that
+ASSUMED: lines are otherwise independent (where whole days are busy or quiet they are not, and the shares then add
+up to less than the aisles opened); an item's lines count in every aisle that
 holds it, though a line often draws from one, which makes aisles look busier than they are; packs
 of the load being placed do not count for each other until they are in the book; and a visit pays the full height of its bin even when the picker is already up.
 """

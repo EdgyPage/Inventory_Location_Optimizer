@@ -9616,6 +9616,21 @@
       "src": "Optimization/operation/handoffs.py"
     },
     {
+      "dst": "Optimization/operation/orders.py::_wider",
+      "kind": "calls",
+      "src": "Optimization/operation/orders.py::Customers.__init__"
+    },
+    {
+      "dst": "Optimization/operation/orders.py::_more",
+      "kind": "calls",
+      "src": "Optimization/operation/orders.py::Customers._units"
+    },
+    {
+      "dst": "Optimization/operation/orders.py::Customers._units",
+      "kind": "calls",
+      "src": "Optimization/operation/orders.py::Customers.day"
+    },
+    {
       "dst": "Optimization/operation/orders.py::Customers.order",
       "kind": "calls",
       "src": "Optimization/operation/orders.py::Customers.day"
@@ -9629,6 +9644,16 @@
       "dst": "Optimization/operation/orders.py::_more",
       "kind": "calls",
       "src": "Optimization/operation/orders.py::Customers.day"
+    },
+    {
+      "dst": "Optimization/operation/orders.py::_beside",
+      "kind": "calls",
+      "src": "Optimization/operation/orders.py::Customers.day_lift"
+    },
+    {
+      "dst": "Optimization/operation/orders.py::Customers._parts",
+      "kind": "calls",
+      "src": "Optimization/operation/orders.py::Customers.day_lift.beside"
     },
     {
       "dst": "Optimization/operation/orders.py::Customers.day",
@@ -39670,6 +39695,22 @@
     },
     {
       "file": "Optimization/operation/orders.py",
+      "id": "Optimization/operation/orders.py::Customers._parts",
+      "kind": "function",
+      "module": "Optimization/operation/orders.py",
+      "name": "_parts",
+      "public": false
+    },
+    {
+      "file": "Optimization/operation/orders.py",
+      "id": "Optimization/operation/orders.py::Customers._units",
+      "kind": "function",
+      "module": "Optimization/operation/orders.py",
+      "name": "_units",
+      "public": false
+    },
+    {
+      "file": "Optimization/operation/orders.py",
       "id": "Optimization/operation/orders.py::Customers.day",
       "kind": "function",
       "module": "Optimization/operation/orders.py",
@@ -39682,6 +39723,46 @@
       "kind": "function",
       "module": "Optimization/operation/orders.py",
       "name": "day_lift",
+      "public": true
+    },
+    {
+      "file": "Optimization/operation/orders.py",
+      "id": "Optimization/operation/orders.py::Customers.day_lift.around",
+      "kind": "function",
+      "module": "Optimization/operation/orders.py",
+      "name": "around",
+      "public": true
+    },
+    {
+      "file": "Optimization/operation/orders.py",
+      "id": "Optimization/operation/orders.py::Customers.day_lift.beside",
+      "kind": "function",
+      "module": "Optimization/operation/orders.py",
+      "name": "beside",
+      "public": true
+    },
+    {
+      "file": "Optimization/operation/orders.py",
+      "id": "Optimization/operation/orders.py::Customers.day_lift.lift",
+      "kind": "function",
+      "module": "Optimization/operation/orders.py",
+      "name": "lift",
+      "public": true
+    },
+    {
+      "file": "Optimization/operation/orders.py",
+      "id": "Optimization/operation/orders.py::Customers.day_lift.row",
+      "kind": "function",
+      "module": "Optimization/operation/orders.py",
+      "name": "row",
+      "public": true
+    },
+    {
+      "file": "Optimization/operation/orders.py",
+      "id": "Optimization/operation/orders.py::Customers.day_lift.shared",
+      "kind": "function",
+      "module": "Optimization/operation/orders.py",
+      "name": "shared",
       "public": true
     },
     {
@@ -39710,11 +39791,43 @@
     },
     {
       "file": "Optimization/operation/orders.py",
+      "id": "Optimization/operation/orders.py::_NO_SWING",
+      "kind": "const",
+      "module": "Optimization/operation/orders.py",
+      "name": "_NO_SWING",
+      "public": false
+    },
+    {
+      "file": "Optimization/operation/orders.py",
+      "id": "Optimization/operation/orders.py::_beside",
+      "kind": "function",
+      "module": "Optimization/operation/orders.py",
+      "name": "_beside",
+      "public": false
+    },
+    {
+      "file": "Optimization/operation/orders.py",
       "id": "Optimization/operation/orders.py::_more",
       "kind": "function",
       "module": "Optimization/operation/orders.py",
       "name": "_more",
       "public": false
+    },
+    {
+      "file": "Optimization/operation/orders.py",
+      "id": "Optimization/operation/orders.py::_wider",
+      "kind": "function",
+      "module": "Optimization/operation/orders.py",
+      "name": "_wider",
+      "public": false
+    },
+    {
+      "file": "Optimization/operation/orders.py",
+      "id": "Optimization/operation/orders.py::_wider.got",
+      "kind": "function",
+      "module": "Optimization/operation/orders.py",
+      "name": "got",
+      "public": true
     },
     {
       "file": "Optimization/operation/packing.py",
@@ -40363,6 +40476,14 @@
       "module": "Optimization/operation/shelves.py",
       "name": "_suits",
       "public": false
+    },
+    {
+      "file": "Optimization/operation/shelves.py",
+      "id": "Optimization/operation/shelves.py::Shelves.can_pick",
+      "kind": "function",
+      "module": "Optimization/operation/shelves.py",
+      "name": "can_pick",
+      "public": true
     },
     {
       "file": "Optimization/operation/shelves.py",

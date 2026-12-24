@@ -89,6 +89,10 @@ class Day:
     from_store: int = 0
     moved: int = 0                                          # units carried from the store's shelves to fulfillment's
     picked_from_opening: dict = field(default_factory=dict)
+    can_pick: dict = field(default_factory=dict)            # on the shelves when the day's picking begins
+    on_carts: dict = field(default_factory=dict)            # packed, and waiting for a full cart when the day ends
+    bought: list = field(default_factory=list)              # [item, units]
+    given: list = field(default_factory=list)               # [item, channel, units], a part of a lot as it is packed
     loads_put: dict = field(default_factory=dict)
     loads_left: dict = field(default_factory=dict)
     aisles_picked: dict = field(default_factory=dict)
@@ -155,6 +159,7 @@ class Site:
         for c in self.channels:
             c.stock.open_day()
             c.put_away.open_day()
+            out.can_pick[c.name] = c.shelves.can_pick()
 
         landed = self.receiving.unload(self.day, until, lambda yard, off: self.next_trailer(yard, off, self))
         landed = hand_over('landed', landed, self.values, hours)
@@ -184,7 +189,12 @@ class Site:
             out.free_share[c.name] = c.shelves.n_free / c.shelves.n_bins if c.shelves.n_bins else 0.0
             out.no_bin[c.name] = sum(len(load.units) for load in c.put_away.no_bin)
 
-        self.receiving.send(self.stock.reorder(), self.day)
+            out.on_carts[c.name] = sum(self.packing.on_carts(c.name).values())
+        out.given = self.packing.given
+
+        bought = self.stock.reorder()
+        out.bought = [[row.sku, row.units] for row in bought]
+        self.receiving.send(bought, self.day)
         self._check_balance()
         return out
 

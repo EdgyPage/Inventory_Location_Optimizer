@@ -70,7 +70,8 @@ USUAL: dict = {
               aisle_bays=(50, 'bays', 'length of every aisle, in pallet bays'),
               aisle_levels=(10, 'levels', 'height of a store aisle, in full-height pallets')),
     **_inputs('assumed',
-              lines_cv=(0.1, 'x', "spread of a day's lines about their mean"),
+              day_swing=(0.0, 'x', "spread of a day's average lines, for busy and quiet days; 0 is chance alone"),
+              units_spread=(1.0, 'x', "variance of the units on a line over the catalogue's, before a line is made at least 1 unit; the average stays"),
               safety_days=(2.0, 'days', 'of usual demand held against a late trailer'),
               floor_lines=(2.0, 'lines', 'least an item is stocked for'),
               headroom=(1.25, 'x', 'bins built over bins the opening stock fills'),
@@ -263,7 +264,7 @@ class _Plan:
 
 
 def build(cut: dict, strategy: Strategy, s: dict, values: dict | None = None) -> tuple:
-    """`(site, [demand of each day])` for one strategy.  `s` holds every setting of `DEFAULTS`; `values` is
+    """`(site, [{channel: orders.Day}])` for one strategy.  `s` holds every setting of `DEFAULTS`; `values` is
     `{channel: Values}`, the usual ones if left out.  A one-way channel's lane is the length of its aisles."""
     values = values or usual_values(s)
     script: dict = defaultdict(dict)
@@ -272,11 +273,11 @@ def build(cut: dict, strategy: Strategy, s: dict, values: dict | None = None) ->
                                      ('fulfillment', s['ful_lines'], s['ful_order_lines'])):
         orders = cut['orders'][name]
         lines = per_item * len(orders)
-        customers, draw = Customers(orders, cut['lift'][name]), dict(lines=lines, cv=s['lines_cv'], order_lines=together)
+        customers, draw = Customers(orders, cut['lift'][name], s['units_spread']), dict(lines=lines, swing=s['day_swing'], order_lines=together)
         known[name] = usual_rates(orders, customers.days(f'{s["seed"]}/{name}/before', s['history_days'], **draw), s['unseen_orders'])
-        links[name] = customers.day_lift(lines, together)
+        links[name] = customers.day_lift(lines, together, s['day_swing'])
         for d, day in enumerate(customers.days(f'{s["seed"]}/{name}', s['days'], **draw)):
-            script[d][name] = day.units
+            script[d][name] = day
     times = {name: dataclasses.replace(v, lane=float(aisle_width_for(s['aisle_bays'])) if v.lane else 0.0)
              for name, v in values.items()}
     items = {name: {o.sku: o for o in orders} for name, orders in cut['orders'].items()}
@@ -322,9 +323,12 @@ def run(cut: dict, strategy: Strategy, s: dict, values: dict | None = None) -> d
     filled = time.perf_counter() - t0
     rows, work = [], []
     for demand in script:
-        d = site.run_day(demand)
+        d = site.run_day({c: day.units for c, day in demand.items()})
         work.append(d.hours.work())
         rows.append({'hours': [[*k, h] for k, h in sorted(d.hours.by('dept', 'channel', 'action').items())],
+                     'lines': {c: sum(day.lines.values()) for c, day in demand.items()},
+                     'items_ordered': {c: len(day.lines) for c, day in demand.items()},
+                     'can_pick': d.can_pick, 'on_carts': d.on_carts, 'bought': d.bought, 'given': d.given,
                      'ordered': dict(d.ordered), 'missed': dict(d.missed), 'loads_put': dict(d.loads_put),
                      'picked': dict(d.picked), 'from_store': d.from_store, 'moved': d.moved,
                      'picked_from_opening': dict(d.picked_from_opening),
@@ -337,6 +341,7 @@ def run(cut: dict, strategy: Strategy, s: dict, values: dict | None = None) -> d
     times = {v.name: v.plain() for v in (*(c.values for c in site.channels), site.values)}
     return {'strategy': dataclasses.asdict(strategy), 'settings': s, 'days': rows, 'work': work, 'times': times,
             'fill_seconds': filled,
+            'levels': {c.name: [[sku, *c.stock.levels[sku]] for sku in sorted(c.stock.levels)] for c in site.channels},
             'aisles': {c.name: len(c.shelves.aisles) for c in site.channels},
             'bins': {c.name: c.shelves.n_bins for c in site.channels},
             'items': {c.name: len(c.orders) for c in site.channels}, 'shared_items': len(site.stock.shared),

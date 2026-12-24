@@ -34,13 +34,13 @@ from Optimization.simconfig.equation_text import parse_expr, to_text
 from Optimization.simconfig.tasks import SOURCES, TASKS, Input, Values
 from Warehouse.layout.Aisle_Dimensions import aisle_width_for
 
-FORMAT = 1
+FORMAT = 2
 #: Settings that are one of a few words.
 WORDS = {'shared': ('fits', 'none'), 'stocks': ('worth', 'all'), 'opening': ('naive', 'own'), 'store_keeps': ('level', 'point')}
 #: Settings that may be 0; every other number is above it.
-MAY_BE_ZERO = {'warm', 'lines_cv', 'safety_days', 'shelf_days', 'part_pallet', 'ful_space'}
-#: Settings that cannot be less than 1: an order has a line.
-AT_LEAST_ONE = {'store_order_lines', 'ful_order_lines'}
+MAY_BE_ZERO = {'warm', 'day_swing', 'safety_days', 'shelf_days', 'part_pallet', 'ful_space'}
+#: Settings that cannot be less than 1: an order has a line, and units vary at least as the catalogue says.
+AT_LEAST_ONE = {'store_order_lines', 'ful_order_lines', 'units_spread'}
 #: Settings that do nothing when no item is shared.
 ONLY_IF_SHARED = {'store_keeps', 'stocks', 'ful_space'}
 #: Task times that divide or hold something, so cannot be 0; and those the whole site has one of.

@@ -10344,7 +10344,7 @@
       "doc": null,
       "kind": "const",
       "signature": null,
-      "value_preview": "{'store_order_lines', 'ful_order_lines'}"
+      "value_preview": "{'store_order_lines', 'ful_order_lines', 'units_spread'}"
     },
     "Optimization/operation/experiment.py::Experiment": {
       "decorators": [
@@ -10437,14 +10437,14 @@
       "doc": null,
       "kind": "const",
       "signature": null,
-      "value_preview": "1"
+      "value_preview": "2"
     },
     "Optimization/operation/experiment.py::MAY_BE_ZERO": {
       "decorators": [],
       "doc": null,
       "kind": "const",
       "signature": null,
-      "value_preview": "{'warm', 'lines_cv', 'safety_days', 'shelf_days', 'part_pallet', 'ful_space'}"
+      "value_preview": "{'warm', 'day_swing', 'safety_days', 'shelf_days', 'part_pallet', 'ful_space'}"
     },
     "Optimization/operation/experiment.py::NOT_ZERO": {
       "decorators": [],
@@ -10602,13 +10602,13 @@
     },
     "Optimization/operation/orders.py": {
       "decorators": [],
-      "doc": "orders.py -- what customers order, day by day, in one channel.\n\nA day is so many ORDER LINES, about `lines` of them, in orders of about `order_lines` each; the last order of the\nday takes what is left, so where a day has few lines its orders are shorter than that.  The lines of one\norder are different items.  The first is drawn by how often each item is ordered, and every next one the same\nway but `lift` times as likely for each item of the order it is often bought with:\n\n    chance of item i next  ~  frequency_i x product of lift(i, j) over the items j already in the order\n\nAN ITEM CAN BE IN MANY ORDERS OF A DAY, so a fast one keeps its share of the lines however many there are.\nThe day's lines of one item are picked together, since the pick batch is the whole day; so what reaches the\nwarehouse is one number of units for each item.\n\nBuying together happens within an order.  Over a whole day of many orders it shows much less, and\n`Customers.day_lift` says how much: what a rule may count on when it asks which items are picked on the same day.",
+      "doc": "orders.py -- what customers order, day by day, in one channel.\n\nA day is so many ORDER LINES, `lines` of them on average, in orders of about `order_lines` each; the last order of\nthe day takes what is left, so where a day has few lines its orders are shorter than that.  HOW MANY IS CHANCE: a\nPoisson draw, which can be none.  `swing` adds busy and quiet days beyond that: the day's average is itself drawn,\nwith that spread over its mean.  The lines of one\norder are different items.  The first is drawn by how often each item is ordered, and every next one the same\nway but `lift` times as likely for each item of the order it is often bought with:\n\n    chance of item i next  ~  frequency_i x product of lift(i, j) over the items j already in the order\n\nAN ITEM CAN BE IN MANY ORDERS OF A DAY, so a fast one keeps its share of the lines however many there are.\nThe day's lines of one item are picked together, since the pick batch is the whole day; so what reaches the\nwarehouse is one number of units for each item.\n\nTHE UNITS ON A LINE are the catalogue's law, a Poisson draw and at least 1.  `spread` widens it without moving its\naverage: the draw's variance, before it is made at least 1, is that many times its mean, 1 being the catalogue's own.\nUnits have a stream of their own, so they never change which items are ordered.\n\nBuying together happens within an order.  Over a whole day of many orders it shows much less, and\n`Customers.day_lift` says how much: what a rule may count on when it asks which items are picked on the same day.",
       "kind": "module",
       "signature": null
     },
     "Optimization/operation/orders.py::Customers": {
       "decorators": [],
-      "doc": "One channel's: `orders` are the items it sells, `lift` is `{(sku, sku): times as likely}`.",
+      "doc": "One channel's: `orders` are the items it sells, `lift` is `{(sku, sku): times as likely}`, `spread` how\nmuch wider the units on a line vary than the catalogue says.",
       "kind": "class",
       "signature": ""
     },
@@ -10617,28 +10617,77 @@
       "doc": null,
       "is_async": false,
       "kind": "function",
-      "signature": "(self, orders: Sequence, lift: Mapping | None=None)"
+      "signature": "(self, orders: Sequence, lift: Mapping | None=None, spread: float=1.0)"
+    },
+    "Optimization/operation/orders.py::Customers._parts": {
+      "decorators": [],
+      "doc": "For each of the next `lines` lines of an order begun with item `i`, `{j: the chance it is j}` for the items\nlinked to `i`.  The first two are worked out, the second over every linked first; after that each change\nis taken as half the one before.",
+      "is_async": false,
+      "kind": "function",
+      "signature": "(self, i: int, lines: int) -> list"
+    },
+    "Optimization/operation/orders.py::Customers._units": {
+      "decorators": [],
+      "doc": "On one line of item `i`.",
+      "is_async": false,
+      "kind": "function",
+      "signature": "(self, i: int, rng: random.Random) -> int"
     },
     "Optimization/operation/orders.py::Customers.day": {
+      "decorators": [],
+      "doc": "`amounts` is the stream the units on each line are drawn from.",
+      "is_async": false,
+      "kind": "function",
+      "signature": "(self, rng: random.Random, lines: float, swing: float, order_lines: float, amounts: random.Random) -> Day"
+    },
+    "Optimization/operation/orders.py::Customers.day_lift": {
+      "decorators": [],
+      "doc": "`(sku, other) -> how many times its usual lines` `other` gets on a day `sku` is ordered.\n\nWhat is usual already counts what `other` sells because its partners do.  Split it by whether the order holds\n`sku`: `r x beside` lines a day are in such orders, with r the usual lines of `sku` and `beside` the lines of\n`other` in the order of one of them, and the rest are in orders without it.  On a day `sku` is ordered it is in\n`a` orders, and since a day is so many lines and not so many orders, those leave fewer lines to the others.\n\n    a      =  r / (chance that it is ordered)\n    busy   =  E[g (1 - exp(-r g))] / E[1 - exp(-r g)]      over the day's level g, of mean 1 and spread `swing`\n    rest   =  busy x (lines - r)  -  a x (all lines beside)             in orders without it, that day\n    lift   =  (a x beside  +  rest x part) / usual,        part = (usual - r x beside) / (the sum of that over all others)\n\n`busy` is above 1 because a busy day is likelier to be such a day.  `_parts` says which lines are beside, and two\nitems share as many orders whichever is asked about, so the lower of the two answers is used.  ASSUMED: the item\nwas its order's first line, and links between two items neither of which is linked to it are left out.  Against\ncounted days, linked items came within 1% in orders of two and up to 9% low in orders of six.",
+      "is_async": false,
+      "kind": "function",
+      "signature": "(self, lines: float, order_lines: float, swing: float=0.0) -> Callable"
+    },
+    "Optimization/operation/orders.py::Customers.day_lift.around": {
       "decorators": [],
       "doc": null,
       "is_async": false,
       "kind": "function",
-      "signature": "(self, rng: random.Random, lines: float, cv: float, order_lines: float) -> Day"
+      "signature": "(i)"
     },
-    "Optimization/operation/orders.py::Customers.day_lift": {
+    "Optimization/operation/orders.py::Customers.day_lift.beside": {
       "decorators": [],
-      "doc": "`(sku, other) -> how many times its usual lines` `other` gets on a day `sku` is ordered.\n\nAn order known to hold one item holds `(m^2 + 2m) / (1 + m)` other lines on average, with `m` the mean\nlines after its first, but no more than the day has.  Each is `other` with chance `frequency x lift`\nover the sum of that for every item.  The day's `lines` are a number, so the item's own line and those\nbeside it leave fewer for the rest of the day, which does not know of it.  ASSUMED: neither is a large\npart of all lines, `sku` is ordered about once that day, and an order's later lines go by its first.\nThat last errs low for linked items in long orders: by 5% where the small store's day is one order, by\n15% with links twice as strong.",
+      "doc": "`({linked item: lines}, lines of any other for each of its frequency)` in an order begun with item `i`.",
       "is_async": false,
       "kind": "function",
-      "signature": "(self, lines: float, order_lines: float) -> Callable"
+      "signature": "(i, chances)"
+    },
+    "Optimization/operation/orders.py::Customers.day_lift.lift": {
+      "decorators": [],
+      "doc": null,
+      "is_async": false,
+      "kind": "function",
+      "signature": "(sku, other)"
+    },
+    "Optimization/operation/orders.py::Customers.day_lift.row": {
+      "decorators": [],
+      "doc": null,
+      "is_async": false,
+      "kind": "function",
+      "signature": "(i)"
+    },
+    "Optimization/operation/orders.py::Customers.day_lift.shared": {
+      "decorators": [],
+      "doc": "The lines of `j` beside one of `i`.",
+      "is_async": false,
+      "kind": "function",
+      "signature": "(i, j)"
     },
     "Optimization/operation/orders.py::Customers.days": {
       "decorators": [],
       "doc": "Each day from its own stream, so a day is the same however many are drawn.",
       "is_async": false,
       "kind": "function",
-      "signature": "(self, seed: str, days: int, lines: float, cv: float, order_lines: float) -> list"
+      "signature": "(self, seed: str, days: int, lines: float, swing: float, order_lines: float) -> list"
     },
     "Optimization/operation/orders.py::Customers.order": {
       "decorators": [],
@@ -10653,12 +10702,40 @@
       "kind": "class",
       "signature": "(NamedTuple)"
     },
+    "Optimization/operation/orders.py::_NO_SWING": {
+      "decorators": [],
+      "doc": null,
+      "kind": "const",
+      "signature": null,
+      "value_preview": "0.001"
+    },
+    "Optimization/operation/orders.py::_beside": {
+      "decorators": [],
+      "doc": "`[chance that an order line has at least k others in its order]`, k from 1: orders of 1 + Poisson(m)\nlines, the day's last cut to what is left, over days of `lines` lines on average.",
+      "is_async": false,
+      "kind": "function",
+      "signature": "(lines: float, m: float, swing: float) -> list"
+    },
     "Optimization/operation/orders.py::_more": {
       "decorators": [],
       "doc": "A Poisson draw.",
       "is_async": false,
       "kind": "function",
       "signature": "(mean: float, rng: random.Random) -> int"
+    },
+    "Optimization/operation/orders.py::_wider": {
+      "decorators": [],
+      "doc": "The mean of a draw whose variance is `spread` times its mean, so that the larger of it and 1 has\n`average`.",
+      "is_async": false,
+      "kind": "function",
+      "signature": "(average: float, spread: float) -> float"
+    },
+    "Optimization/operation/orders.py::_wider.got": {
+      "decorators": [],
+      "doc": null,
+      "is_async": false,
+      "kind": "function",
+      "signature": "(mean)"
     },
     "Optimization/operation/packing.py": {
       "decorators": [],
@@ -10961,7 +11038,7 @@
     },
     "Optimization/operation/results.py": {
       "decorators": [],
-      "doc": "results.py -- the saved results of an experiment, and the only thing a report may read.\n\nA folder holds one experiment: `description.json` and a file for each run, `runs/<run id>.json.gz`, with\n\n    description     everything that decided the run (`experiment`)\n    code            a hash of the source files a run can reach, the commit, whether any of those files was\n                    changed since it, and the versions of Python and numpy\n    times           each channel's inputs with unit and source, and every task's equations as text\n    work            for each day, every different task event and how often it happened\n    days            what each day came to: hours by department, channel and action, and the counts\n    seal            a hash of all the rest\n\nA FILE STANDS ALONE.  `replay` prices the work again from the equations and inputs in the file, not from\ntoday's task module, and every hour of labour must come out as it was saved.  So it can be rebuilt after\nthe code has changed.  WHAT WAS COUNTED CANNOT: units missed, aisles picked, the busiest aisle or when a\ndepartment finished are what the run found, and only running it again, with the same code, gives them again.\n\nThe same run saved twice from one commit is the same file, byte for byte on one computer: nothing in it\nsays when it was made or how long it took.  The seal finds a mistake or a damaged file, not someone who means to deceive.\n\nNOTHING IS REPLACED.  A run already in the folder is kept if it was made by the same code, so a stopped\nexperiment goes on where it was; results of other code need another folder.  A file is put in place whole\nor not at all.",
+      "doc": "results.py -- the saved results of an experiment, and the only thing a report may read.\n\nA folder holds one experiment: `description.json` and a file for each run, `runs/<run id>.json.gz`, with\n\n    description     everything that decided the run (`experiment`)\n    code            a hash of the source files a run can reach, the commit, whether any of those files was\n                    changed since it, and the versions of Python and numpy\n    times           each channel's inputs with unit and source, and every task's equations as text\n    work            for each day, every different task event and how often it happened\n    days            what each day came to: hours by department, channel and action, and the counts; the item and units\n                    of each purchase, and of each part of a lot given to a channel\n    levels          each channel's items with their reorder point and level\n    seal            a hash of all the rest\n\nA FILE STANDS ALONE.  `replay` prices the work again from the equations and inputs in the file, not from\ntoday's task module, and every hour of labour must come out as it was saved.  So it can be rebuilt after\nthe code has changed.  WHAT WAS COUNTED CANNOT: units missed, aisles picked, the busiest aisle or when a\ndepartment finished are what the run found, and only running it again, with the same code, gives them again.\n\nThe same run saved twice from one commit is the same file, byte for byte on one computer: nothing in it\nsays when it was made or how long it took.  The seal finds a mistake or a damaged file, not someone who means to deceive.\n\nNOTHING IS REPLACED.  A run already in the folder is kept if it was made by the same code, so a stopped\nexperiment goes on where it was; results of other code need another folder.  A file is put in place whole\nor not at all.",
       "kind": "module",
       "signature": null
     },
@@ -10977,7 +11054,7 @@
       "doc": null,
       "kind": "const",
       "signature": null,
-      "value_preview": "1"
+      "value_preview": "2"
     },
     "Optimization/operation/results.py::KNOW": {
       "decorators": [],
@@ -11218,6 +11295,13 @@
       "kind": "function",
       "signature": "(unit) -> list"
     },
+    "Optimization/operation/shelves.py::Shelves.can_pick": {
+      "decorators": [],
+      "doc": "Units of every item that can be picked today.",
+      "is_async": false,
+      "kind": "function",
+      "signature": "(self) -> int"
+    },
     "Optimization/operation/shelves.py::Shelves.free": {
       "decorators": [],
       "doc": "The free bins that suit `unit` as `{aisle: bins}`, one a size, smallest size first.",
@@ -11402,7 +11486,7 @@
     },
     "Optimization/operation/small.py::build": {
       "decorators": [],
-      "doc": "`(site, [demand of each day])` for one strategy.  `s` holds every setting of `DEFAULTS`; `values` is\n`{channel: Values}`, the usual ones if left out.  A one-way channel's lane is the length of its aisles.",
+      "doc": "`(site, [{channel: orders.Day}])` for one strategy.  `s` holds every setting of `DEFAULTS`; `values` is\n`{channel: Values}`, the usual ones if left out.  A one-way channel's lane is the length of its aisles.",
       "is_async": false,
       "kind": "function",
       "signature": "(cut: dict, strategy: Strategy, s: dict, values: dict | None=None) -> tuple"
@@ -17744,7 +17828,7 @@
     },
     "Optimization/simconfig/models/load.py": {
       "decorators": [],
-      "doc": "load.py -- what the assignment functions need to price one load in seconds.\n\n`Warehouse/placement` may not import the task times, so its rules take four functions, and `Prices`\nis all four for one channel:\n\n    reach     the putter's seconds from where they stand to one bin          (`tasks.PUT`, `PUT_PALLET`)\n    trip      the putter's seconds for a whole load, digging and exits too   (`models.put.cart_trip`)\n    digging   the putter's seconds to find a pack, for each cubic inch of other goods on the cart\n    picking   the picker's seconds a pack causes until its bin is empty      (`models.pick.pack_picking`)\n\nTHE CHANCE THAT AN AISLE IS ALREADY OPEN.  A pick pays for opening an aisle only when nothing else\nopens it that day.  `AisleBook` holds what is on each aisle's shelves with each item's expected order\nlines a day.  On a day item s is ordered, item i gets `lift(s, i)` times its usual lines, so\nthe other lines expected in the aisle are\n\n    sum over the other items i there of  rate_i x lift(s, i)\n\nand the aisle is empty of them with chance exp(-that).  WHO PAYS for opening an aisle is a choice:\n\n    'alone'   the pack that nothing else would have opened it for: what this one pack adds today.  In\n              a busy aisle that is nobody, so a rule sees no reason to keep goods together.\n    'share'   every item picked in it that day, evenly (`models.pick.FairShare`), which adds up to the\n              aisles really opened.  A day's lines of one item are one visit and pay one share, so it is\n              the other ITEMS that are counted here, and the other lines only for 'alone'.\n\nGoods ordered together earn a shared aisle\nthrough the same sum: treating every line as independent (lift 1) gets the sign of that wrong\n(`models.pick`, S07).  On a two-way aisle the same sum over the items beyond a point gives the extra\nwalk past the farthest other stop.\n\nASSUMED: lines are otherwise independent (a day has nearly a set number of them, which at 3 lines a day\nmakes the shares add up to 3% less than the aisles opened); an item's lines count in every aisle that\nholds it, though a line often draws from one, which makes aisles look busier than they are; packs\nof the load being placed do not count for each other until they are in the book; and a visit pays the full height of its bin even when the picker is already up.",
+      "doc": "load.py -- what the assignment functions need to price one load in seconds.\n\n`Warehouse/placement` may not import the task times, so its rules take four functions, and `Prices`\nis all four for one channel:\n\n    reach     the putter's seconds from where they stand to one bin          (`tasks.PUT`, `PUT_PALLET`)\n    trip      the putter's seconds for a whole load, digging and exits too   (`models.put.cart_trip`)\n    digging   the putter's seconds to find a pack, for each cubic inch of other goods on the cart\n    picking   the picker's seconds a pack causes until its bin is empty      (`models.pick.pack_picking`)\n\nTHE CHANCE THAT AN AISLE IS ALREADY OPEN.  A pick pays for opening an aisle only when nothing else\nopens it that day.  `AisleBook` holds what is on each aisle's shelves with each item's expected order\nlines a day.  On a day item s is ordered, item i gets `lift(s, i)` times its usual lines, so\nthe other lines expected in the aisle are\n\n    sum over the other items i there of  rate_i x lift(s, i)\n\nand the aisle is empty of them with chance exp(-that).  WHO PAYS for opening an aisle is a choice:\n\n    'alone'   the pack that nothing else would have opened it for: what this one pack adds today.  In\n              a busy aisle that is nobody, so a rule sees no reason to keep goods together.\n    'share'   every item picked in it that day, evenly (`models.pick.FairShare`), which adds up to the\n              aisles really opened.  A day's lines of one item are one visit and pay one share, so it is\n              the other ITEMS that are counted here, and the other lines only for 'alone'.\n\nGoods ordered together earn a shared aisle\nthrough the same sum: treating every line as independent (lift 1) gets the sign of that wrong\n(`models.pick`, S07).  On a two-way aisle the same sum over the items beyond a point gives the extra\nwalk past the farthest other stop.\n\nASSUMED: lines are otherwise independent (where whole days are busy or quiet they are not, and the shares then add\nup to less than the aisles opened); an item's lines count in every aisle that\nholds it, though a line often draws from one, which makes aisles look busier than they are; packs\nof the load being placed do not count for each other until they are in the book; and a visit pays the full height of its bin even when the picker is already up.",
       "kind": "module",
       "signature": null
     },

@@ -43,9 +43,11 @@ class Packing:
         self.goods, self.packers, self.share = goods, packers, share
         self.waiting: list = []                         # `Landed` pallets not begun
         self.carts: dict = defaultdict(list)            # (channel, goods type) -> packs, the last on top
+        self.given: list = []                           # [item, channel, units] packed since the day opened
 
     def open_day(self) -> None:
         """What yesterday left is ready at once."""
+        self.given = []
         self.waiting = [p._replace(at=0.0) for p in self.waiting]
 
     def work(self, landed: Sequence[Landed], day_seconds: float, hours: Hours) -> tuple:
@@ -60,6 +62,7 @@ class Packing:
             at = start
             for sku, units in self.waiting.pop(0).lots:
                 for channel, n in self._share(sku, units):
+                    self.given.append([sku, channel, n])
                     o, values = self.goods[sku][channel]
                     each = hours.charge('packing', values, PACK, times=n, a=o.length, b=o.width,
                                         c=o.height, w=o.weight) / n

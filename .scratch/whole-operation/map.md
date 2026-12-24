@@ -169,6 +169,9 @@ Redrawn from the first destination, which was built to test that claim.
   cart is packed; the move to the aisles is a cost set to 0; no function is picked until they are written as equations.
 - [Decide rebuild or refactor](issues/09-decide-rebuild-or-refactor.md): refactor in this repo and add new code beside it;
   no second engine.
+- [Design how the formulas are confirmed](issues/10-design-the-experiment.md): errors and differences are reported with intervals, no fixed
+  percentages; 40 runs, 130 days for a formula and 360 for a strategy; fewer hours with unclear misses is a trade-off, not a win; churn is
+  calculated from the inputs, item by item.
 - [Choose which items fulfillment stocks](issues/26-choose-which-items-fulfillment-stocks.md): every eligible item is sold in both
   channels, but fulfillment stocks it only where a filled bin saves more picking than it costs to fill; short shelves go to the
   most time saved for each bin a day; fulfillment's order lines are 1 to 2 units.

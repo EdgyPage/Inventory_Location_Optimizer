@@ -484,7 +484,7 @@ def test_lines_a_day_are_for_each_item_a_channel_sells():
     # Two lines an item a day, of about 1.4 or 2.1 units: far more than one line an item can be had.
     n = {name: len(os_) for name, os_ in cut['orders'].items()}
     units = {name: sum(o.demand.line.mean() for o in os_) / len(os_) for name, os_ in cut['orders'].items()}
-    got = {name: sum(sum(day[name].values()) for day in script) / 60 for name in n}
+    got = {name: sum(sum(day[name].units.values()) for day in script) / 60 for name in n}
     assert got['fulfillment'] == pytest.approx(2.0 * n['fulfillment'] * units['fulfillment'], rel=0.15)
     assert got['store'] == pytest.approx(0.1 * n['store'] * units['store'], rel=0.35)
 

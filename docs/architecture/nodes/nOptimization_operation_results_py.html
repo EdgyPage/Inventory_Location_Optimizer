@@ -24,7 +24,9 @@ A folder holds one experiment: `description.json` and a file for each run, `runs
                     changed since it, and the versions of Python and numpy
     times           each channel&#x27;s inputs with unit and source, and every task&#x27;s equations as text
     work            for each day, every different task event and how often it happened
-    days            what each day came to: hours by department, channel and action, and the counts
+    days            what each day came to: hours by department, channel and action, and the counts; the item and units
+                    of each purchase, and of each part of a lot given to a channel
+    levels          each channel&#x27;s items with their reorder point and level
     seal            a hash of all the rest
 
 A FILE STANDS ALONE.  `replay` prices the work again from the equations and inputs in the file, not from

@@ -3,6 +3,7 @@ else (`Optimization/operation/results.py` and the commands)."""
 from __future__ import annotations
 
 import copy
+from collections import Counter
 import gzip
 import json
 import math
@@ -46,6 +47,80 @@ def _files(folder):
 
 
 # ── what is saved ────────────────────────────────────────────────────────────────────────────
+
+@pytest.mark.parametrize('more', [{}, {'store_keeps': 'point'}, {'day_hours': 0.1, 'packers': 1, 'putters': 1, 'headroom': 1.0}])
+def test_the_saved_counts_are_what_the_departments_had(monkeypatch, more):
+    """Against the orders drawn, the trailers loaded, the bins and carts themselves and how each lot was shared out."""
+    from Optimization.operation import day, receiving, shelves
+    from Optimization.operation.stock import SiteStock
+    s = {**small.DEFAULTS, **SMALL, 'days': 25, 'store_lines': 0.6, 'ful_lines': 0.9, 'coverage_days': 3.0, 'seed': 2, **more}
+    site, script = small.build(CUT, Strategy(), s)
+    bought, can, carts, shared, today = [], [], [], [], set()
+    send, serve, put, run_day, share = (receiving.Receiving.send, SiteStock.serve, shelves.Shelves.put_away, day.Site.run_day,
+                                        SiteStock.share)
+
+    def watched(self, demand):
+        today.clear(), shared.append([])
+        out = run_day(self, demand)
+        carts.append({c.name: sum(u.quantity for (n, *_), us in self.packing.carts.items() if n == c.name for u in us)
+                      for c in self.channels})
+        return out
+
+    def in_bins(self, demand):
+        can.append({n: sum(b.storage.quantity for a in t.shelves.aisles for b in a.bins if b.storage and id(b) not in today)
+                    for n, t in self.stocks.items()})
+        return serve(self, demand)
+
+    def split(self, sku, units):
+        out = share(self, sku, units)
+        shared[-1].extend([sku, c, n] for c, n in out.items() if n)
+        return out
+    monkeypatch.setattr(day.Site, 'run_day', watched)
+    monkeypatch.setattr(SiteStock, 'serve', in_bins)
+    monkeypatch.setattr(SiteStock, 'share', split)
+    monkeypatch.setattr(receiving.Receiving, 'send', lambda self, b, d: bought.append([[r.sku, r.units] for r in b]) or send(self, b, d))
+    monkeypatch.setattr(shelves.Shelves, 'put_away', lambda self, u, b: today.add(id(b)) or put(self, u, b))
+    r = small.run(CUT, Strategy(), s)
+    got = lambda name: [d[name] for d in r['days']]
+    assert got('lines') == [{c: sum(x.lines.values()) for c, x in d.items()} for d in script]
+    assert got('items_ordered') == [{c: len(x.lines) for c, x in d.items()} for d in script]
+    assert (got('bought'), got('given'), got('can_pick'), got('on_carts')) == (bought, shared, can, carts)
+    assert r['levels'] == {c.name: [[k, *v] for k, v in sorted(c.stock.levels.items())] for c in site.channels}
+    if 'day_hours' in more:                                         # work is left over, or this shows less than it says
+        assert sum(got('pallets_unpacked')) and sum(sum(d.values()) for d in got('loads_left'))
+
+
+def test_the_counts_a_formula_is_checked_against_agree_with_each_other(folder):
+    """Units in, units out: levels, what was bought, given, picked and is left, and the day's order lines."""
+    out, e = folder
+    for r in results.load(out).runs:
+        levels = {c: {sku: (at, up_to) for sku, at, up_to in rows} for c, rows in r['levels'].items()}
+        opened = {c: sum(up for _at, up in rows.values()) for c, rows in levels.items()}
+        assert all(0 < at <= up for rows in levels.values() for at, up in rows.values())
+        assert sum(len(v) for v in levels['fulfillment'].items()) / 2 == r['stocking']['stocked']
+        given, bought, picked, sent = Counter(), Counter(), Counter(), 0
+        assert r['days'][0]['can_pick'] == opened
+        for d, day in enumerate(r['days']):
+            for c in opened:
+                # What can be picked is what is there and not on a cart, waiting for a putter, or put away since.
+                there = opened[c] + sum(n for (_s, to), n in given.items() if to == c) - picked[c] + (sent if c == 'fulfillment' else -sent)
+                assert 0 <= day['can_pick'][c] <= there
+                if d:
+                    assert day['can_pick'][c] <= there - r['days'][d - 1]['on_carts'][c]
+                    if not r['days'][d - 1]['loads_left'][c] and not r['days'][d - 1]['no_bin'][c]:
+                        assert day['can_pick'][c] == there - r['days'][d - 1]['on_carts'][c]
+                assert day['picked'][c] <= day['can_pick'][c]
+                assert day['items_ordered'][c] <= day['lines'][c] <= day['ordered'][c]
+            for sku, c, n in day['given']:
+                given[sku, c] += n
+            assert all(sum(n for (s, _c), n in given.items() if s == sku) <= bought[sku] for sku in {s for s, _c, _n in day['given']})
+            for sku, n in day['bought']:
+                bought[sku] += n
+            picked.update(day['picked'])
+            sent += day['moved']
+            picked['store'] += 0
+        assert sum(given.values()) > 100 and sum(n for d in r['days'] for n in d['on_carts'].values()) > 0
+
 
 def test_a_saved_run_is_the_run(folder):
     out, e = folder
@@ -298,8 +373,9 @@ def test_a_changed_file_is_found(folder, tmp_path):
         results._put(path, junk)
         with pytest.raises(ValueError, match='cannot be read'):
             results.read(path)
-    with pytest.raises(ValueError, match='not as it was saved'):
-        results.read(written(_sealed({**record, 'format': 2})))
+    for old in (1, 3, True, 2.0):
+        with pytest.raises(ValueError, match='cannot be read here, only 2'):
+            results.read(written(_sealed({**record, 'format': old})))
 
 
 def test_an_hour_that_does_not_follow_is_refused_even_with_a_good_seal(folder):

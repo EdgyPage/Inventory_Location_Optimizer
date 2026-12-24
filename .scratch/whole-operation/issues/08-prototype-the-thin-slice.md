@@ -200,5 +200,16 @@ day with how often it happened. A report, a trace and a check read only those fi
 **2026-12-23: fulfillment stocks only what is worth it there,** `stocking.py`:
 [Choose which items fulfillment stocks](26-choose-which-items-fulfillment-stocks.md).
 
-**Next:** [Design how the formulas are confirmed](10-design-the-experiment.md) with the user, and with it
+**2026-12-24: what the experiments need,** after [Design how the formulas are confirmed](10-design-the-experiment.md).
+
+- **Order lines a day are pure chance** (a Poisson draw, which can be none). `day_swing` adds busy and quiet days; it replaces `lines_cv`, which gave
+  the store 6 lines give or take 0.6. How often linked items share a day was worked out again for it.
+- **`units_spread` widens the units on a line** at the same average. The same items are ordered on the same days at any spread. Stock is planned on averages, so it is a surprise to the plan, on purpose.
+- **Saved with every run now:** each item's reorder point and level; every purchase; every part of a lot and the channel it went to; order lines and items
+  ordered a day; units that can be picked as the day's picking begins; units waiting on part-filled carts. Older files are refused.
+- **Runs differ about as much as before.** 40 naive runs of 130 days, first 30 left out: total hours 1.2%, fulfillment departments 0.6 to 1.0%, store departments
+  4.6 to 5.7%, the store's misses 0.15 points on 0.37%. So 40 runs give total hours to 0.4%, store departments to 1.6% (cart changes 1.8%)
+  and store misses to 0.05 points.
+
+**Next:** redo the formulas in the order of [Which formulas match today's rules](../assets/formulas-under-todays-rules.md), and with the user
 [Give every input a value, a spread and a certainty](21-give-every-input-its-variation.md).

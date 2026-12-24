@@ -485,8 +485,8 @@ def test_the_rates_a_rule_knows_are_not_the_days_it_is_run_on():
     cut = _cut()
     site, script = small.build(cut, Strategy(), SETTINGS)
     known = site.channels[1].prices.book.demand
-    counts = {s: sum(s in day['fulfillment'] for day in script) / len(script) for s in known}
-    assert any(abs(known[s].lines - counts[s]) > 0.05 for s in known)
+    counts = {s: sum(s in day['fulfillment'].units for day in script) / len(script) for s in known}
+    assert max(counts.values()) > 0 and any(abs(known[s].lines - counts[s]) > 0.05 for s in known)
     assert sum(d.lines for d in known.values()) == pytest.approx(0.2 * 40, rel=0.15)
 
 

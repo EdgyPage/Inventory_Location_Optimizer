@@ -1,7 +1,7 @@
 # Design how the formulas are confirmed
 
 Type: grilling
-Status: open
+Status: resolved
 Blocked by: 06, 18, 21, 24
 
 ## Question
@@ -81,3 +81,44 @@ tested by a run; counts, order, fill and misses are.
 
 From [Derive the hours for every department](06-derive-the-predicted-effect.md): counts to confirm, in order: packs per lot, bins per line, aisles opened, cart trips, swaps, moves. Bins that tie
 on quantity are now broken by location, which opened 6% fewer store aisles than chance in the check.
+
+## Facts gathered 2026-12-24, before the decisions
+
+- **How much runs differ by chance.** Naive put only, usual settings. 500 items, 12 runs of 130 days, first 30 left out: the standard deviation between
+  runs is 1.0% for total hours, 0.8 to 1.2% for each fulfillment department, 4.2 to 4.7% for each store department, and 0.17 points for the
+  store's missed units (average 0.36%; fulfillment 0.03%, 0.01 points). 40 such runs would give the average to within about 0.3% of total
+  hours, 1.5% of a store department and 0.05 points of store misses. A run takes about 20 seconds.
+- **Settling.** Hours a day are level from about day 20. The store's opening stock lasts far longer: it still gives 30% of store picks in days 100
+  to 130, and almost none of fulfillment's.
+- **Formulas.** Of 22, 2 are ready, 13 need redoing for today's rules, 7 are missing, none is confirmed:
+  [Which formulas match today's rules](../assets/formulas-under-todays-rules.md). Some counts must be saved with a run first.
+- **Inputs.** 110, of which 35 of the 40 task times only reprice work already counted, if the items stocked, the bins and the schedule stay the
+  same: [Every input of the operation](../assets/input-table.md).
+
+## Decided by the user, 2026-12-24
+
+- **Closeness is measured with intervals, not fixed percentages.** "use confidence intervals and stats to measure chance without hard coding percent
+  difference rules". This also removes the 0.1 points and 1% first offered for a win.
+- **Churn is to be modelled, not waited out:** "How do we set what the churn rate is mathematically?" See
+  [Churn as a calculation, and confirming with statistics](../assets/churn-and-statistics.md).
+- **40 repeats, a fixed number,** on the 500-item site, first 30 days left out.
+- **A day-by-day calculation on averages is allowed** where no formula works, tried second and labelled. It was offered as having no random draws.
+- **Inputs are varied one at a time,** low, usual and high, starting with least stock, spread of units on a line, transit and dock load. The spread
+  of units on a line becomes a setting.
+- **Daily order lines vary by pure chance** in both channels as the usual value; then the spread between runs is measured again.
+- **The bad dock spell waits** for a second round.
+- **A mixed result is a trade-off, not a win:** fewer hours with misses unclear or higher. Show the hours saved, the most extra misses it could cause and
+  how many hours a missed unit would have to be worth before it stops paying. The user judges. A plain win needs clearly fewer misses in one
+  channel, with neither the other channel's misses nor total hours clearly higher.
+- **Strategies are compared over 360 days,** reported by period, so the early cost and the settled result both show. Formulas are checked over 130 days.
+- **The item-by-item churn calculation may use random orders,** with fixed draws and its own error range shown.
+
+## Answer
+
+A formula is checked with 40 runs of 130 days and reported as an average error with an interval, never as right or wrong. A strategy is compared with the naive
+put over the same 40 sets of orders for 360 days, all intervals made together. Which goods are new is predicted from the inputs, item by item.
+Missed units come first, and a saving in hours that may cost misses is shown as a trade-off. The method and its evidence:
+[Churn as a calculation, and confirming with statistics](../assets/churn-and-statistics.md). Which formulas to redo, and in what order:
+[Which formulas match today's rules](../assets/formulas-under-todays-rules.md). The warehouses and the stock-level ablation stay as set in
+[Choose the ratios that define a warehouse](05-choose-the-scaling-ratios.md); the values of the inputs are for
+[Give every input a value, a spread and a certainty](21-give-every-input-its-variation.md).

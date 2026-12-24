@@ -116,7 +116,7 @@ def test_the_order_links_are_listed_in_changes_nothing():
 def _other(name, value):
     """Another value of a setting, far enough off to change a run."""
     return {'warm': 2, 'lead_days': [2, 3], 'store_lines': 0.9, 'ful_lines': 0.9, 'headroom': 3.0,
-            'ful_space': 0.4, 'store_order_lines': 1.0, 'ful_order_lines': 6.0, 'dock_load': 3.0, 'day_hours': 0.3, 'lines_cv': 0.9, 'floor_lines': 6.0, 'pickers': 1, 'putters': 1,
+            'ful_space': 0.4, 'store_order_lines': 1.0, 'ful_order_lines': 6.0, 'dock_load': 3.0, 'day_hours': 0.3, 'day_swing': 0.9, 'units_spread': 3.0, 'floor_lines': 6.0, 'pickers': 1, 'putters': 1,
             'packers': 1, 'aisle_bays': 20, 'aisle_levels': 4, 'ful_aisle_in': 36, 'days': 7, 'history_days': 200,
             'part_pallet': 0.0, 'unseen_orders': 5.0, 'shelf_days': 6.0,
             }.get(name) or (value * 3 if type(value) in (int, float) else next(w for w in ex.WORDS[name] if w != value))
@@ -189,7 +189,7 @@ def test_every_setting_reaches_the_run():
 
 def test_every_task_time_reaches_the_run():
     """Small carts, so that they are changed; everything else as usual."""
-    base = {'days': 6, 'coverage_days': 3.0, 'ful_lines': 0.9, 'store_lines': 0.6, 'store.cart': 25000, 'fulfillment.cart': 7000}
+    base = {'days': 9, 'coverage_days': 3.0, 'ful_lines': 0.9, 'store_lines': 0.6, 'store.cart': 25000, 'fulfillment.cart': 7000}
 
     def hours(change, edit=lambda d: None):
         e = ex.Experiment.from_text(_edited(_experiment({**base, **change}), edit))
@@ -223,11 +223,11 @@ def test_the_usual_values_and_the_walk_to_change_a_cart():
     s = {n: i.value for n, i in small.USUAL.items()}
     assert s == dict(
         items=500, store_lines=0.012, ful_lines=0.7, store_order_lines=6.0, ful_order_lines=2.0, days=40, warm=10, history_days=400, shared='fits', stocks='worth', ful_space=1.0,
-        opening='naive', store_keeps='level', coverage_days=10.0, aisle_bays=50, aisle_levels=10, lines_cv=0.1, safety_days=2.0,
+        opening='naive', store_keeps='level', coverage_days=10.0, aisle_bays=50, aisle_levels=10, day_swing=0.0, units_spread=1.0, safety_days=2.0,
         floor_lines=2.0, headroom=1.25, day_hours=10.0, packers=2, putters=2, pickers=3, dock_load=0.75,
         lead_days=(1, 1, 2), shelf_days=1.0, unseen_orders=0.5, part_pallet=0.5, ful_aisle_in=72)
     assert {n for n, i in small.USUAL.items() if i.source == 'assumed'} == {
-        'lines_cv', 'safety_days', 'floor_lines', 'headroom', 'day_hours', 'packers', 'putters', 'pickers', 'dock_load',
+        'day_swing', 'units_spread', 'safety_days', 'floor_lines', 'headroom', 'day_hours', 'packers', 'putters', 'pickers', 'dock_load',
         'store_order_lines', 'ful_order_lines', 'lead_days', 'shelf_days', 'unseen_orders', 'part_pallet', 'ful_aisle_in'}
     values = small.usual_values()
     assert [(v['swap_group'], v['spacing_ft'], v.inputs['spacing_ft'].source) for v in values.values()] == [
@@ -312,7 +312,7 @@ def test_a_file_that_is_not_complete_is_refused():
     settings, times = lambda d: d['settings'], lambda d: d['times']['store']
     for edit, why in (
             (lambda d: d.pop('seeds'), 'missing'), (lambda d: d.update(extra=1), 'unknown'),
-            (lambda d: d.update(format=2), 'format 2'),
+            (lambda d: d.update(format=1), 'format 1'), (lambda d: d.update(format=3), 'format 3'),
             (lambda d: settings(d).pop('headroom'), r"settings: missing \['headroom'\]"),
             (lambda d: settings(d).update(speed=settings(d)['days']), r"unknown \['speed'\]"),
             (lambda d: settings(d)['days'].pop('source'), 'missing'), (lambda d: settings(d)['days'].update(value=5.5), 'whole number'),
@@ -320,7 +320,7 @@ def test_a_file_that_is_not_complete_is_refused():
             (lambda d: settings(d)['days'].update(value=0), 'above 0'), (lambda d: settings(d)['headroom'].update(value='1.2'), 'a number'),
             (lambda d: settings(d)['dock_load'].update(value=-1), '0 or more'), (lambda d: settings(d)['warm'].update(value=6), 'at least one day'),
             (lambda d: settings(d)['shared'].update(value='some'), 'one of'), (lambda d: settings(d)['ful_order_lines'].update(value=0.5), 'at least 1'),
-            (lambda d: settings(d)['store_order_lines'].update(value=0.5), 'at least 1'),
+            (lambda d: settings(d)['store_order_lines'].update(value=0.5), 'at least 1'), (lambda d: settings(d)['units_spread'].update(value=0.9), 'at least 1'),
             (lambda d: settings(d)['lead_days'].update(value=[0, 1]), 'whole days'), (lambda d: settings(d)['lead_days'].update(value=[]), 'whole days'),
             (lambda d: settings(d)['days'].update(source='guessed'), 'source'),
             (lambda d: times(d)['inputs'].pop('drop_s'), r"store times: missing \['drop_s'\]"),
@@ -338,7 +338,7 @@ def test_a_file_that_is_not_complete_is_refused():
             (lambda d: d.update(name=5), 'name: must be words'), (lambda d: d.update(name=' '), 'name: must be words'),
             (lambda d: d['goods'].update(profile=None), 'profile'), (lambda d: d['goods'].update(fingerprint=None), 'goods'),
             (lambda d: d['goods'].update(more=1), 'unknown'), (lambda d: d.update(format=True), 'format True'),
-            (lambda d: d.update(format=0), 'format 0'), (lambda d: d.update(format=1.0), 'format 1.0'),
+            (lambda d: d.update(format=0), 'format 0'), (lambda d: d.update(format=2.0), 'format 2.0'),
             # laid out some other way
             (lambda d: d.update(settings=None), 'laid out'), (lambda d: d.update(seeds=None), 'laid out'),
             (lambda d: settings(d).update(days=5), 'laid out|missing'), (lambda d: times(d).update(hands=None), 'laid out'),
@@ -354,7 +354,10 @@ def test_a_file_that_is_not_complete_is_refused():
             ex.Experiment.from_text(_edited(e, edit))
     text = e.to_text()
     with pytest.raises(ValueError, match='given twice'):
-        ex.Experiment.from_text(text.replace('"format": 1,', '"format": 1, "name": "x",'))
+        ex.Experiment.from_text(text.replace('"format": 2,', '"format": 2, "name": "x",'))
+    with pytest.raises(ValueError, match='swing of days'):
+        far = _experiment({'day_swing': 1e200})
+        far.run(CUT, far.runs[0])
     with pytest.raises(ValueError, match='NaN'):
         ex.Experiment.from_text(text.replace('"value": 1.25', '"value": NaN'))
     with pytest.raises(ValueError, match='a number'):

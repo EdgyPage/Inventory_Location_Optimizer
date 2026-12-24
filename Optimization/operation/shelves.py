@@ -78,6 +78,10 @@ class Shelves:
             self._stock[b.storage.order.sku][b.location] = b
         self._today = []
 
+    def can_pick(self) -> int:
+        """Units of every item that can be picked today."""
+        return sum(map(self.pickable, self._stock))
+
     def pickable(self, sku) -> int:
         return sum(b.storage.quantity for b in self._stock.get(sku, {}).values())
 

@@ -7,7 +7,9 @@ A folder holds one experiment: `description.json` and a file for each run, `runs
                     changed since it, and the versions of Python and numpy
     times           each channel's inputs with unit and source, and every task's equations as text
     work            for each day, every different task event and how often it happened
-    days            what each day came to: hours by department, channel and action, and the counts
+    days            what each day came to: hours by department, channel and action, and the counts; the item and units
+                    of each purchase, and of each part of a lot given to a channel
+    levels          each channel's items with their reorder point and level
     seal            a hash of all the rest
 
 A FILE STANDS ALONE.  `replay` prices the work again from the equations and inputs in the file, not from
@@ -45,7 +47,7 @@ from Optimization.simconfig.equation_text import parse_model
 from Schema.fingerprint import update_files
 from Schema.provenance import repo_provenance
 
-FORMAT = 1
+FORMAT = 2
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..'))
 #: Where the code a run can reach lives.  More than it uses, so that nothing it uses is left out.
 SOURCES = ('Warehouse', 'Inbound', 'Schema', 'Optimization/config', 'Optimization/metrics', 'Optimization/operation',
@@ -132,11 +134,13 @@ def read(path: str) -> dict:
     try:
         with gzip.open(path, 'rb') as f:
             record = json.loads(f.read())
-        good = record['format'] == FORMAT and record['seal'] == _seal(record)
+        made, good = record['format'], record['seal'] == _seal(record)
     except (OSError, EOFError, ValueError, KeyError, TypeError) as e:
         raise ValueError(f'{path}: cannot be read as a saved run: {e}') from e
     if not good:
         raise ValueError(f'{path}: is not as it was saved')
+    if type(made) is not int or made != FORMAT:
+        raise ValueError(f'{path}: format {made!r} cannot be read here, only {FORMAT}')
     return record
 
 

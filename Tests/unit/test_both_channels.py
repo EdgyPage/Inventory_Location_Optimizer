@@ -269,7 +269,7 @@ def test_an_item_is_ordered_as_often_as_its_share_however_many_lines():
         n = Counter()
         for d in Customers(_items(0.8, 0.4, 0.2, 0.2)).days('a', 4000, lines, 0.0, 1.0):
             n.update(d.lines)
-        assert [n[i] / (4000 * lines) for i in range(4)] == pytest.approx([0.5, 0.25, 0.125, 0.125], abs=0.01)
+        assert [n[i] / sum(n.values()) for i in range(4)] == pytest.approx([0.5, 0.25, 0.125, 0.125], abs=0.01)
 
 
 def test_the_next_line_of_an_order_goes_by_frequency_times_lift():
@@ -297,8 +297,12 @@ def test_a_day_is_so_many_lines_in_orders_of_so_many():
     c = Customers(_items(*[0.5] * 50, qty=3))
     days = c.days('b', 3000, 30.0, 0.2, 4.0)
     size = [sum(d.lines.values()) for d in days]
-    mean = sum(size) / len(size)
-    assert mean == pytest.approx(30.0, abs=0.5) and math.sqrt(sum((x - mean) ** 2 for x in size) / len(size)) == pytest.approx(6.0, rel=0.08)
+    # Chance alone has a variance equal to the mean; busy and quiet days of a fifth add the square of six lines.
+    for lines, swing in ((30.0, 0.2), (30.0, 0.0), (6.0, 0.0), (300.0, 0.0), (300.0, 0.1), (6.0, 1.5)):
+        n = size if (lines, swing) == (30.0, 0.2) else [sum(d.lines.values()) for d in c.days('v', 3000, lines, swing, 4.0)]
+        mean, want = sum(n) / len(n), lines + (swing * lines) ** 2
+        assert mean == pytest.approx(lines, abs=4.5 * math.sqrt(want / 3000)), (lines, swing)
+        assert sum((x - mean) ** 2 for x in n) / len(n) == pytest.approx(want, rel=0.35 if swing > 1 else 0.12), (lines, swing)
     # Units are drawn for each line and added up.
     assert sum(sum(d.units.values()) for d in days) / sum(size) == pytest.approx(c.items[0].demand.line.mean(), rel=0.02)
     assert all(set(d.units) == set(d.lines) and all(d.units[s] >= n for s, n in d.lines.items()) for d in days)
@@ -313,8 +317,8 @@ def test_a_day_is_so_many_lines_in_orders_of_so_many():
 def test_an_order_cannot_hold_more_than_there_is():
     c = Customers(_items(0.5, 0.5, 1e-6))
     assert sorted(c.order(random.Random(1), 9)) == [0, 1, 2]
-    day = c.day(random.Random(1), 40.0, 0.0, 30.0)
-    assert sum(day.lines.values()) == 40
+    day = c.day(random.Random(1), 40.0, 0.0, 30.0, random.Random(2))
+    assert sum(day.lines.values()) > 30 and set(day.lines) == {0, 1, 2}
     for bad, why in ((lambda: Customers([]), 'nothing here'), (lambda: Customers(_items(0.5, 0.5), {(0, 1): 0.5}), 'below 1'),
                      (lambda: c.days('x', 1, 5.0, 0.0, 0.5), 'at least one line')):
         with pytest.raises(ValueError, match=why):
@@ -327,9 +331,11 @@ def test_what_buying_together_comes_to_over_a_day():
     items = _items(*[rng.uniform(0.1, 1.0) for _ in range(120)])
     lift = {(i, j): rng.uniform(2.0, 5.0) for i in range(120) for j in range(i + 1, 120) if i // 12 == j // 12}
     c = Customers(items, lift)
-    for lines, together, near, linked_near in ((6.0, 6.0, 0.08, 0.17), (24.0, 2.0, 0.03, 0.03)):
-        says, total, on, seen = c.day_lift(lines, together), Counter(), Counter(), Counter()
-        days = c.days('d', 12000, lines, 0.0, together)
+    for lines, together, swing, linked_near in ((6.0, 6.0, 0.0, 0.1), (24.0, 2.0, 0.0, 0.03), (24.0, 6.0, 0.0, 0.1), (3.0, 6.0, 0.0, 0.1),
+                                                (60.0, 2.0, 0.6, 0.04)):
+        near = 0.03
+        says, total, on, seen = c.day_lift(lines, together, swing), Counter(), Counter(), Counter()
+        days = c.days('d', 8000, lines, swing, together)
         for d in days:
             total.update(d.lines), on.update(d.lines.keys())
             for i in d.lines:
@@ -343,15 +349,106 @@ def test_what_buying_together_comes_to_over_a_day():
             got[linked] = seen[linked] / sum(u for u, _ in usual)
             assert sum(u * s for u, s in usual) / sum(u for u, _ in usual) == pytest.approx(
                 got[linked], rel=linked_near if linked else near), (lines, linked, got)
-        assert got[True] > 1.05 and got[False] < 0.98
-    # A day of one line has no other.
-    assert Customers(items).day_lift(1.0, 3.0)(0, 1) == 0.0
+        assert got[True] > 1.05 and (swing or got[False] < 1.0)
+    # Orders of one line link nothing: what else is ordered that day is as usual, and more where busy days are likelier.
+    for swing in (0.0, 0.5):
+        c = Customers(_items(0.5, 0.3, 0.2), {(0, 1): 4.0})
+        days, usual = c.days('s', 40000, 0.5, swing, 1.0), 1 + swing ** 2
+        n = [(d.lines.get(0, 0), d.lines.get(1, 0)) for d in days]
+        # The item's own 0.25 lines a day say a little less of the day than one hardly ever ordered.
+        says = c.day_lift(0.5, 1.0, swing)(0, 1)
+        assert (says == pytest.approx(1.0)) if not swing else 1.2 < says < usual
+        there = [b for a, b in n if a]
+        assert sum(there) / len(there) / 0.15 == pytest.approx(says, rel=0.09)
 
 
-def test_a_day_of_few_lines_keeps_its_number():
-    days = Customers(_items(0.5, 0.5, 0.5)).days('r', 20000, 6.0, 0.1, 1.0)
+def test_an_item_much_ordered_does_not_bring_what_is_usual_already():
+    """Item 0 has a third of all lines, and most of what 1 sells is because of it: that is in 1's usual lines."""
+    c = Customers(_items(0.45, 0.02, *[0.025] * 40), {(0, 1): 6.0})
+    for together, near in ((2.0, 0.17), (4.0, 0.2)):
+        says = c.day_lift(8.0, together)
+        days = [d.lines for d in c.days('m', 40000, 8.0, 0.0, together)]
+        usual = Counter()
+        for d in days:
+            usual.update(d)
+        for this, other in ((0, 1), (1, 0)):
+            on = [d for d in days if this in d]
+            linked = sum(d.get(other, 0) for d in on) / len(on) / usual[other] * len(days)
+            rest = sum(sum(n for j, n in d.items() if j > 1) for d in on) / len(on) / sum(n for j, n in usual.items() if j > 1) * len(days)
+            assert says(this, other) == pytest.approx(linked, rel=near) and says(this, 5) == pytest.approx(rest, rel=0.08)
+
+
+def test_lines_beside_a_line_with_the_days_last_order_cut_short():
+    """Counted from the sizes alone, against the chances worked out."""
+    from Optimization.operation.orders import _beside, _more
+    for lines, m, swing in ((6.0, 5.0, 0.0), (2.0, 5.0, 0.0), (24.0, 1.0, 0.0), (6.0, 5.0, 1.0)):
+        rng, n = random.Random(6), Counter()
+        for _ in range(60000):
+            left = _more(lines * rng.gammavariate(swing ** -2.0, swing ** 2.0) if swing else lines, rng)
+            while left:
+                size = min(left, 1 + _more(m, rng))
+                n[size] += size
+                left -= size
+        want = [sum(x for s, x in n.items() if s > k) / sum(n.values()) for k in range(1, 9)]
+        assert (_beside(lines, m, swing) + [0.0] * 9)[:8] == pytest.approx(want, abs=0.012), (lines, m, swing)
+    assert _beside(6.0, 0.0, 0.0) == [] and sum(_beside(1e5, 5.0, 0.0)) == pytest.approx(35 / 6)      # (m^2 + 2m) / (1 + m)
+    assert _beside(1990.0, 5.0, 0.2) == pytest.approx(_beside(2010.0, 5.0, 0.2), abs=0.004)
+
+
+def test_a_wider_spread_of_units_keeps_the_average():
+    """The variance of the draw is `spread` times its mean, so for a line that is never near 1 so is that of the units."""
+    for qty in (1, 2, 10, 40):
+        for spread in (1.0, 1.5, 3.0, 8.0):
+            c, rng = Customers(_items(1.0, qty=qty), spread=spread), random.Random(qty)
+            n = [c._units(0, rng) for _ in range(40000)]
+            mean = c.items[0].demand.line.mean()
+            var = sum((x - mean) ** 2 for x in n) / len(n)
+            assert min(n) >= 1 and sum(n) / len(n) == pytest.approx(mean, abs=5 * math.sqrt(var / len(n))), (qty, spread)
+            if qty == 40:
+                assert var == pytest.approx(spread * mean, rel=0.05)
+    # One is the catalogue's own draw, number for number.
+    a, b = random.Random(1), random.Random(1)
+    one = Customers(_items(1.0, qty=5))
+    assert [one._units(0, a) for _ in range(50)] == [one.items[0].demand.line.sample(b) for _ in range(50)]
+    # An item always ordered one at a time stays so, however wide.
+    from types import SimpleNamespace as NS
+    from Warehouse.catalog.Demand import LineDistribution
+    alone = NS(sku=0, demand=NS(relative_frequency=1.0, line=LineDistribution.poisson(0.0)))
+    assert {Customers([alone], spread=4.0)._units(0, rng) for _ in range(2000)} == {1}
+    with pytest.raises(ValueError, match='cannot vary less'):
+        Customers(_items(1.0), spread=0.5)
+
+
+def test_the_warehouse_uses_both_kinds_of_variation(monkeypatch):
+    cut = _cut(20, 60)
+    s = {**small.DEFAULTS, 'days': 400, 'store_lines': 0.3, 'ful_lines': 0.5, 'history_days': 80, 'coverage_days': 4.0}
+    seen, plans, told = {}, [], []
+    days, links = Customers.days, Customers.day_lift
+    monkeypatch.setattr(Customers, 'days', lambda self, seed, n, **k: told.append((k['swing'], self.spread)) or days(self, seed, n, **k))
+    monkeypatch.setattr(Customers, 'day_lift', lambda self, a, b, swing: told.append((swing, self.spread)) or links(self, a, b, swing))
+    for how in ({}, {'day_swing': 0.5}, {'units_spread': 5.0}):
+        told.clear()
+        site, script = small.build(cut, Strategy(), {**s, **how})
+        # Both channels, the earlier days as well as those run, and the links a rule is told.
+        assert told == [(how.get('day_swing', 0.0), how.get('units_spread', 1.0))] * 6
+        plans.append(([c.stock.levels for c in site.channels], site.receiving.dock_pallets, site.stocking, [{c: x.lines for c, x in d.items()} for d in script]))
+        assert (sum(sum(d['store'].units.values()) for d in script) > 0)
+        n = [(sum(d['fulfillment'].lines.values()), sum(d['fulfillment'].units.values())) for d in script]
+        lines, units = (sum(x) / 400 for x in zip(*n))
+        seen[tuple(how)] = lines, sum((x - lines) ** 2 for x, _ in n) / 400, units, {c.name: dict(c.stock.levels) for c in site.channels}
+    usual, swing, spread = seen.values()
+    assert usual[1] == pytest.approx(usual[0], rel=0.25) and swing[1] > 4 * usual[1] and spread[1] < 2 * usual[1]
+    assert spread[2] == pytest.approx(usual[2], rel=0.15)
+    # Stock is planned on averages, so it does not know that the units on a line vary more; and the same items are
+    # ordered on the same days.
+    assert plans[2] == plans[0] and plans[1] != plans[0]
+
+
+def test_a_day_of_few_lines_can_have_none():
+    days = Customers(_items(0.5, 0.5, 0.5)).days('r', 20000, 2.0, 0.0, 1.0)
     size = Counter(sum(d.lines.values()) for d in days)
-    assert sum(k * n for k, n in size.items()) / 20000 == pytest.approx(6.0, abs=0.03) and set(size) >= {5, 6, 7}
+    assert [size[k] / 20000 for k in range(4)] == pytest.approx([math.exp(-2) * x for x in (1, 2, 2, 4 / 3)], abs=0.012)
+    assert all(d == ({}, {}) for d in days if not sum(d.lines.values()))
 
 
 # ── what it means for a rule ─────────────────────────────────────────────────────────────────
@@ -362,14 +459,13 @@ def test_fair_shares_add_up_to_the_aisles_opened_when_items_have_many_lines():
     items = _items(*[rng.uniform(0.05, 1.0) for _ in range(60)])
     c = Customers(items)
     aisle = {o.sku: o.sku % 12 for o in items}                     # five items to an aisle
-    # A day of few lines has nearly a set number of them, so its visits spread over a few more aisles.
-    for lines, near in ((3.0, 0.04), (40.0, 0.012), (150.0, 0.012)):
-        known = small.usual_rates(items, c.days('before', 3000, lines, 0.1, 2.0), 0.5)
+    for lines, near in ((3.0, 0.03), (40.0, 0.012), (150.0, 0.012)):
+        known = small.usual_rates(items, c.days('before', 3000, lines, 0.0, 2.0), 0.5)
         book = AisleBook(known)
         for sku, a in aisle.items():
             book.add(sku, a, 100.0)
         charged = sum(known[s].days * book.visit(s, a, 100.0, fair_share)[0] for s, a in aisle.items())
-        days = c.days('then', 3000, lines, 0.1, 2.0)
+        days = c.days('then', 3000, lines, 0.0, 2.0)
         opened = sum(len({aisle[s] for s in d.lines}) for d in days) / 3000
         assert charged == pytest.approx(opened, rel=near), lines
         # And the chance that nothing else opens it still goes by lines.
@@ -412,18 +508,18 @@ def test_a_rule_is_told_of_a_days_visit_and_a_days_links(monkeypatch):
         c.prices.picking(unit, next(iter(next(bins for size in c.shelves.free(unit) for bins in size.values()))))
         monkeypatch.undo()
         d = book.demand[o.sku]
-        assert seen == [d.visit] and (d.visit > 1.2 * d.units) == (c.name == 'fulfillment')
+        assert seen == [d.visit] and d.visit == pytest.approx(d.units * d.lines / d.days) and d.visit > 1.1 * d.units
         # Stock is planned on units a day, however many visits they are.
         up_to = c.stock.levels[o.sku][1]
         assert up_to <= 1 + max(line_floor(o.demand.line, s['floor_lines']), 4.0 * d.lines * d.units) + 3 * d.lines * d.units
     # The days the rates come from are not the days that are run.
-    before = Customers(cut['orders']['store'], cut['lift']['store']).days('1/store/before', 3, 0.3 * len(cut['orders']['store']), 0.1, 6.0)
-    assert [d['store'] for d in script] != [d.units for d in before]
+    before = Customers(cut['orders']['store'], cut['lift']['store']).days('1/store/before', 3, 0.3 * len(cut['orders']['store']), 0.0, 6.0)
+    assert [d['store'] for d in script] != before
     counted = []
     real = small.usual_rates
     monkeypatch.setattr(small, 'usual_rates', lambda orders, history, unseen: counted.append(history) or real(orders, history, unseen))
     _site, script = small.build(cut, Strategy(), s)
-    assert all(day[name] not in [d.units for d in history] for history, name in zip(counted, ('store', 'fulfillment')) for day in script)
+    assert all(day[name] not in history for history, name in zip(counted, ('store', 'fulfillment')) for day in script)
 
 
 def test_the_rates_a_rule_knows_count_days_and_lines_apart():
