@@ -1,15 +1,11 @@
 """experiment.py -- one description of an experiment, which always gives the same runs.
 
-    python -m Optimization.operation.experiment write first.json --name first --question "..." --profile <folder>
-    python -m Optimization.operation.experiment check first.json --profile <folder>
-    python -m Optimization.operation.experiment run first.json --profile <folder> --out <file>
-
 A description is a JSON file with everything that decides a run except the code: which goods, every
 setting of the warehouse and its demand (`small.USUAL`), every task time of each channel
 (`tasks.Values`), the strategies by name, and the random seeds.  Its runs are every strategy with every
 seed; two strategies with one seed meet the same orders, trailers and opening stock.
 
-NOTHING IS FILLED IN.  `write` starts from the usual values and writes all of them out, each with its
+NOTHING IS FILLED IN.  `describe` starts from the usual values and writes all of them out, each with its
 unit and where it came from; reading refuses a value that is missing, unknown, given twice or of the
 wrong kind, or in another unit.  So a usual value that changes later cannot change an old experiment.
 
@@ -27,21 +23,13 @@ It holds no prediction and no rule for what counts as a win; those are for the e
 """
 from __future__ import annotations
 
-import argparse
 import hashlib
 import json
-import os
-import sys
-from collections import Counter
-from concurrent.futures import ProcessPoolExecutor
 from dataclasses import asdict, dataclass, replace
 from typing import Mapping, NamedTuple, Sequence
 
-if __package__ in (None, ''):
-    sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..')))
-
 from Optimization.operation import small
-from Optimization.operation.strategy import BINS, PICKS, TRAILERS, Strategy
+from Optimization.operation.strategy import Strategy
 from Optimization.simconfig.equation_text import parse_expr, to_text
 from Optimization.simconfig.tasks import SOURCES, TASKS, Input, Values
 from Warehouse.layout.Aisle_Dimensions import aisle_width_for
@@ -96,7 +84,7 @@ class Experiment:
             if type(getattr(self, what)) is not str or not getattr(self, what).strip():
                 raise ValueError(f'{what}: must be words, got {getattr(self, what)!r}')
         _same_names('settings', self.settings, small.USUAL)
-        object.__setattr__(self, 'settings', {n: _setting(n, self.settings[n]) for n in small.USUAL})
+        object.__setattr__(self, 'settings', {n: setting(n, self.settings[n]) for n in small.USUAL})
         if self['warm'] >= self['days']:
             raise ValueError('warm: must leave at least one day')
         usual = small.usual_values()
@@ -199,7 +187,7 @@ class Experiment:
             _same_names(f'{name} times', v, ('one_way', 'hands', 'height', 'inputs'))
             if type(v['one_way']) is not bool:
                 raise ValueError(f'{name} one_way: must be true or false')
-            lane = float(aisle_width_for(_setting('aisle_bays', settings['aisle_bays']).value)) if v['one_way'] else 0.0
+            lane = float(aisle_width_for(setting('aisle_bays', settings['aisle_bays']).value)) if v['one_way'] else 0.0
             values[name] = Values(name, _inputs(f'{name} times', v['inputs']), hands=v['hands'], height=v['height'],
                                   lane=lane)
         for how in d['strategies']:
@@ -246,7 +234,7 @@ def _number(what: str, value) -> float:
     return float(value) or 0.0                                              # and never -0.0
 
 
-def _setting(name: str, given: Input) -> Input:
+def setting(name: str, given: Input) -> Input:
     """`given` with its value checked against the usual one's kind, so that 10 and 10.0 are one value."""
     value, usual = given.value, small.USUAL[name].value
     if given.source not in SOURCES:
@@ -271,7 +259,7 @@ def _setting(name: str, given: Input) -> Input:
     return given._replace(value=value)
 
 
-# ── writing and running one ──────────────────────────────────────────────────────────────────
+# ── writing one ──────────────────────────────────────────────────────────────────
 
 def describe(name: str, question: str, profile: str, cut: dict, *, strategies: Sequence[Strategy] = (Strategy(),),
              seeds: Sequence[int] = (1,), change: Mapping | None = None) -> Experiment:
@@ -283,112 +271,12 @@ def describe(name: str, question: str, profile: str, cut: dict, *, strategies: S
         if channel:
             times.setdefault(channel, {})[time] = _number(key, value)
         elif key in settings:
-            settings[key] = settings[key]._replace(value=value, source='declared')
+            settings[key] = settings[key].changed(value)
         else:
             raise ValueError(f'there is no setting {key!r}')
-    values = small.usual_values({n: _setting(n, i).value for n, i in settings.items()})
+    values = small.usual_values({n: setting(n, i).value for n, i in settings.items()})
     _same_names('channels', {**values, **times}, values)
     out = Experiment(name, question, profile, fingerprint(cut), settings,
                      {n: v.but(**times.get(n, {})) for n, v in values.items()}, tuple(strategies), tuple(seeds))
     out.check_goods(cut)
     return out
-
-
-def _one(job: tuple) -> dict:
-    experiment, cut, one = job
-    return experiment.run(cut, one)
-
-
-def run_all(experiment: Experiment, cut: dict, workers: int = 4) -> list:
-    """Every run's result, in the order of `experiment.runs` however many work side by side."""
-    if workers < 1:
-        raise ValueError(f'workers: needs at least one, got {workers}')
-    experiment.check_goods(cut)
-    jobs = [(experiment, cut, one) for one in experiment.runs]
-    with ProcessPoolExecutor(min(workers, len(jobs))) as pool:
-        return list(pool.map(_one, jobs))
-
-
-def _change(text: str) -> tuple:
-    key, eq, value = text.partition('=')
-    if not eq:
-        raise argparse.ArgumentTypeError(f'{text!r} is not name=value')
-    try:
-        return key, json.loads(value)
-    except json.JSONDecodeError:
-        return key, value
-
-
-def _args(argv):
-    ap = argparse.ArgumentParser(description=__doc__.split('\n')[0])
-    todo = ap.add_subparsers(dest='todo', required=True)
-    for name, what in (('write', 'write a description from the usual values'),
-                       ('check', 'read one, check its goods, list its runs'), ('run', 'run all of it')):
-        p = todo.add_parser(name, help=what)
-        p.add_argument('file')
-        p.add_argument('--profile', required=True, help='a generated profile: inventory/ and affinity/ inside')
-        if name == 'write':
-            p.add_argument('--name', required=True)
-            p.add_argument('--question', required=True)
-            p.add_argument('--bins', nargs='+', action='append', choices=BINS, help='one strategy for each')
-            p.add_argument('--trailer', default=Strategy.trailer, choices=TRAILERS)
-            p.add_argument('--picks', default=Strategy.picks, choices=PICKS)
-            p.add_argument('--seeds', nargs='+', action='append', type=int)
-            p.add_argument('--set', nargs='+', action='append', type=_change, dest='change', metavar='NAME=VALUE',
-                           help='a setting (days=60) or a task time (store.drop_s=20)')
-        if name == 'run':
-            p.add_argument('--workers', type=int, default=4)
-            p.add_argument('--out', help='write every day of every run to this new file as JSON')
-    a = ap.parse_args(argv)
-    for what, usual in (('bins', [Strategy.bins]), ('seeds', [1]), ('change', [])):
-        if hasattr(a, what):                                # an option given twice adds to itself
-            setattr(a, what, [x for part in getattr(a, what) or [usual] for x in part])
-    twice = [k for k, n in Counter(k for k, _v in getattr(a, 'change', [])).items() if n > 1]
-    if twice:
-        ap.error(f'--set gives {sorted(twice)} twice')
-    if getattr(a, 'workers', 1) < 1:
-        ap.error('--workers must be at least 1')
-    if not os.path.isfile(os.path.join(a.profile, 'inventory', 'inventory.db')):
-        ap.error(f'--profile {a.profile}: there is no inventory/inventory.db in it')
-    new = a.file if a.todo == 'write' else getattr(a, 'out', None)
-    if new and (os.path.exists(new) or not os.path.isdir(os.path.dirname(os.path.abspath(new)))):
-        ap.error(f'{new}: must be a new file in a folder that is there')       # said before any work is done
-    return a
-
-
-def main(argv=None) -> int:
-    a = _args(argv)
-    if a.todo == 'write':
-        change = dict(a.change)
-        size = [_setting(n, small.USUAL[n]._replace(value=change.get(n, small.USUAL[n].value))).value
-                for n in ('store_items', 'ful_items')]
-        e = describe(a.name, a.question, os.path.basename(os.path.normpath(a.profile)),
-                     small.cut_catalogue(a.profile, *size), seeds=a.seeds, change=change,
-                     strategies=[Strategy(a.trailer, b, a.picks) for b in a.bins])
-        with open(a.file, 'x', encoding='utf-8', newline='\n') as f:
-            f.write(e.to_text())
-        print(f'{a.file}: experiment {e.id}, {len(e.runs)} runs')
-        return 0
-    with open(a.file, encoding='utf-8') as f:
-        e = Experiment.from_text(f.read())
-    cut = small.cut_catalogue(a.profile, e['store_items'], e['ful_items'])
-    e.check_goods(cut)
-    print(f'{e.name}: experiment {e.id}\n{e.question}')
-    if a.todo == 'check':
-        for r in e.runs:
-            print(f'{r.id}  seed {r.seed}  {r.strategy.trailer} | {r.strategy.bins} | {r.strategy.picks}')
-        return 0
-    results = run_all(e, cut, a.workers)
-    if a.out:
-        with open(a.out, 'x', encoding='utf-8') as f:
-            json.dump({'experiment': json.loads(e.to_text()), 'id': e.id, 'runs': results}, f)
-    tables: dict = {}                                       # a table holds runs that differ in their bins alone
-    for r in results:
-        tables.setdefault((r['settings']['seed'], r['strategy']['trailer'], r['strategy']['picks']), []).append(r)
-    for (seed, trailer, picks), rows in tables.items():
-        print(f'\nseed {seed} | {trailer} | {picks}\n{small.table(rows)}')
-    return 0
-
-
-if __name__ == '__main__':
-    raise SystemExit(main())

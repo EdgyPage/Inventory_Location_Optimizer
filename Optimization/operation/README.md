@@ -22,7 +22,9 @@ receiving --landed--> packing --ready--> put-away --shelved--> stock --picked-->
 | `picking.py` | the pickers' aisles and cart |
 | `shelves.py` | bins: free, held, or full; used by stock |
 | `small.py` | a small warehouse cut from a generated catalogue, built from a description's inputs |
-| `experiment.py` | one complete description of an experiment as a file, its runs, and the command that writes, checks and runs it |
+| `experiment.py` | one complete description of an experiment as a file, and its runs |
+| `results.py` | the saved results: a file for each run with its inputs, equations, events and code version; what a report reads |
+| `__main__.py` | the commands: `write`, `check` and `run` an experiment; `report`, `trace` and `verify` its results |
 
 **The departments work at the same time.** They are worked out one after another only because goods move one way
 within a day. Worker counts say when work is done, not what it costs.
@@ -34,9 +36,13 @@ defaults are the naive operation: the first trailer to arrive, the naive put, an
 (fulfillment first), and what fulfillment's shelf cannot fill is picked from the store's the same day, after the store's
 own orders. When fulfillment falls to its reorder point, what the store can spare also moves there, a full cart at a time.
 
-**An experiment is a file.** `python -m Optimization.operation.experiment write` puts every input in it, with its unit and
+**An experiment is a file.** `python -m Optimization.operation write` puts every input in it, with its unit and
 where it came from; the same file, goods and code always give the same runs. `--set name=value` changes an input as the file is
 written and marks it declared. A file can also be edited by hand, all but the number of items, which are other goods.
+
+**A report reads only saved results.** `run` saves every run before anything is printed. `trace <folder> store picking` shows how a
+number came about: the equations, how often each task happened, and every input with its source. Hours can be rebuilt from the
+file alone; counts, such as units missed, only by running it again. Keep results folders out of the repo.
 
 **A department never imports another or knows who is next.** Packing asks which channel gets a lot through a
 function it is handed, as put-away asks for its bins. To add an effect between two of them, change the handoff.

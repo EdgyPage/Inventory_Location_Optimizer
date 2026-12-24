@@ -88,7 +88,7 @@ def test_runs_do_not_touch_one_another():
     before = ex.fingerprint(CUT)
     forward = [_numbers(e.run(CUT, r)) for r in e.runs]
     back = [_numbers(e.run(CUT, r)) for r in reversed(e.runs)][::-1]
-    assert forward == back == [_numbers(r) for r in ex.run_all(e, CUT, workers=2)]
+    assert forward == back
     assert ex.fingerprint(CUT) == before and [r['id'] for r in forward] == [r.id for r in e.runs]
     # One seed is one set of orders for every strategy; another seed is another.
     ordered = [[d['ordered'] for d in r['days']] for r in forward]
@@ -287,7 +287,7 @@ def test_the_goods_are_checked_and_every_part_of_them_counts():
     prints.add(ex.fingerprint(turned))                               # the sampler goes by their order
     assert len(prints) == 1 + 5 + 6 + 2 + 1
     with pytest.raises(ValueError, match='not the goods'):
-        ex.run_all(e, turned)
+        e.run(turned, e.runs[0])
     # How many there are is said once in the file and must be so.
     with pytest.raises(ValueError, match='store_items: says 7'):
         _experiment({'store_items': 7})
@@ -371,79 +371,12 @@ def test_a_usual_value_that_changes_later_leaves_an_old_file_alone(monkeypatch):
 def test_a_change_says_it_was_declared_and_must_name_an_input():
     e = _experiment({'store.drop_s': 20, 'headroom': 1.5})
     assert small.USUAL['headroom'].source == 'assumed'
+    # Its note was about the old value, and says so; changed again, it still tells of the first.
+    drop = e.values['store'].inputs['drop_s']
+    assert drop.note == 'changed from 30.0 assumed: no published time found' and drop.changed(5).note == drop.note
+    assert e.settings['headroom'].note.startswith('changed from 1.25 assumed: ')
     assert e.settings['headroom'].source == e.values['store'].inputs['drop_s'].source == 'declared'
     assert e.values['fulfillment'].inputs['drop_s'] == small.usual_values()['fulfillment'].inputs['drop_s']
     for bad in ({'speed': 1}, {'store.speed': 1}, {'moon.drop_s': 1}, {'store.drop_s': 'slow'}):
         with pytest.raises(ValueError):
             _experiment(bad)
-
-
-# ── the command ──────────────────────────────────────────────────────────────────────────────
-
-def _profile(tmp_path):
-    (tmp_path / 'some' / 'profile' / 'inventory').mkdir(parents=True)
-    (tmp_path / 'some' / 'profile' / 'inventory' / 'inventory.db').touch()
-    return ['--profile', str(tmp_path / 'some' / 'profile')]
-
-
-def test_the_command_writes_checks_and_runs_a_file(tmp_path, monkeypatch, capsys):
-    asked = []
-    monkeypatch.setattr(small, 'cut_catalogue', lambda *a: asked.append(a) or CUT)
-    file, out, where = str(tmp_path / 'e.json'), str(tmp_path / 'out.json'), _profile(tmp_path)
-    write = ['write', file, *where, '--name', 'n', '--question', 'what for?', '--bins', 'naive', 'least', '--seeds', '1', '2',
-             '--set', 'days=4', 'warm=1', 'store.drop_s=20', 'lead_days=[1,2]', '--set', 'shared=none', 'history_days=60',
-             'store_items=25', 'ful_items=26']
-    assert ex.main(write) == 0
-    text = pathlib.Path(file).read_text(encoding='utf-8')
-    e = ex.Experiment.from_text(text)
-    assert (e['days'], e['lead_days'], e['shared'], e.values['store']['drop_s']) == (4, (1, 2), 'none', 20.0)     # both --set
-    assert e.profile == 'profile' and str(tmp_path) not in text and len(e.runs) == 4 and asked[-1][1:] == (25, 26)
-    capsys.readouterr()
-    assert ex.main(['check', file, *where]) == 0 and asked[-1][1:] == (25, 26)
-    said = capsys.readouterr().out
-    assert all(r.id in said for r in e.runs) and e.id in said and 'what for?' in said
-    assert ex.main(['run', file, *where, '--out', out, '--workers', '2']) == 0
-    printed, saved = capsys.readouterr().out, json.loads(pathlib.Path(out).read_text(encoding='utf-8'))
-    assert [r['id'] for r in saved['runs']] == [r.id for r in e.runs] and saved['id'] == e.id
-    assert ex.Experiment.from_text(json.dumps(saved['experiment'])) == e
-    for seed in (1, 2):                                             # a table for each seed, of its own runs
-        assert small.table([r for r in saved['runs'] if r['settings']['seed'] == seed]) in printed
-    monkeypatch.setattr(small, 'cut_catalogue', lambda *a: {**CUT, 'lift': {'store': {}, 'fulfillment': {}}})
-    with pytest.raises(ValueError, match='not the goods'):
-        ex.main(['check', file, *where])
-
-
-def test_the_command_refuses_before_it_starts(tmp_path, monkeypatch, capsys):
-    monkeypatch.setattr(small, 'cut_catalogue', lambda *a: pytest.fail('it started'))
-    where, file = _profile(tmp_path), str(tmp_path / 'e.json')
-    write = ['write', file, *where, '--name', 'n', '--question', 'q']
-    old = tmp_path / 'old.json'
-    old.write_text('mine', encoding='utf-8')
-    run = ['run', file, *where]
-    for argv, why in (([*write, '--set', 'days=3', '--set', 'days=4'], 'twice'), ([*write, '--set', 'days'], 'not name=value'),
-                      (['write', str(old), *write[2:]], 'new file'), (['write', str(tmp_path / 'no' / 'e.json'), *write[2:]], 'new file'),
-                      ([*run, '--out', str(old)], 'new file'), ([*run, '--out', str(tmp_path / 'no' / 'x.json')], 'new file'),
-                      ([*run, '--workers', '0'], 'at least 1'), (['check', file, '--profile', str(tmp_path / 'nowhere')], 'no inventory')):
-        with pytest.raises(SystemExit):
-            ex.main(argv)
-        assert why in capsys.readouterr().err, argv
-    assert old.read_text(encoding='utf-8') == 'mine'
-
-
-def test_the_command_takes_rules_of_every_kind(tmp_path, monkeypatch, capsys):
-    monkeypatch.setitem(TRAILERS, 'newest', first_to_arrive)
-    monkeypatch.setitem(PICKS, 'backwards', aisle_by_aisle)
-    monkeypatch.setattr(small, 'cut_catalogue', lambda *a: CUT)
-    file, where = str(tmp_path / 'e.json'), _profile(tmp_path)
-    sizes = [f'{n}={json.dumps(v)}' for n, v in {**SMALL, 'days': 3}.items()]
-    assert ex.main(['write', file, *where, '--name', 'n', '--question', 'q', '--trailer', 'newest', '--picks', 'backwards',
-                    '--set', *sizes]) == 0
-    e = ex.Experiment.from_text(pathlib.Path(file).read_text(encoding='utf-8'))
-    assert e.strategies == (Strategy('newest', 'naive', 'backwards'),) and e.seeds == (1,)
-    # Runs that differ in more than their bins get a table each, not an error after all the work.
-    mixed = _experiment({'days': 3}, strategies=(Strategy(), Strategy(picks='backwards')))
-    pathlib.Path(file).write_text(mixed.to_text(), encoding='utf-8')
-    monkeypatch.setattr(ex, 'run_all', lambda e, cut, workers: [e.run(cut, r) for r in e.runs])
-    capsys.readouterr()
-    assert ex.main(['run', file, *where]) == 0
-    assert capsys.readouterr().out.count('total h/day') == 2

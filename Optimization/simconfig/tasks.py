@@ -159,6 +159,11 @@ class Input(NamedTuple):
     source: str
     note: str = ''
 
+    def changed(self, value, source: str = 'declared') -> 'Input':
+        """With another value.  Its note was about the old one, so it says so."""
+        was = self.note if self.note.startswith('changed from ') else f'changed from {self.value} {self.source}: {self.note}'
+        return self._replace(value=value, source=source, note=was.rstrip(': '))
+
 
 def _designed(value, unit, note=''):
     return Input(value, unit, 'designed', note)
@@ -208,11 +213,12 @@ class Values:
         return self.inputs[name].value
 
     def but(self, source: str = 'declared', **values: float) -> 'Values':
-        """These values with some changed; the unit is kept and the new source recorded."""
+        """These values with some changed; the unit is kept, the new source recorded, and the note says what
+        the value was."""
         unknown = set(values) - set(self.inputs)
         if unknown:
             raise ValueError(f'{self.name} has no input {sorted(unknown)}')
-        new = {n: self.inputs[n]._replace(value=v, source=source) for n, v in values.items()}
+        new = {n: self.inputs[n].changed(v, source) for n, v in values.items()}
         return replace(self, inputs={**self.inputs, **new})
 
     def _prepare(self, task: Task) -> tuple:
@@ -256,6 +262,13 @@ class Values:
                 'inputs': {n: self.inputs[n]._asdict() for n in sorted(used)},
                 'event': dict(event), 'seconds': r['seconds'],
                 'by_action': {p.action: r[p.action] for p in task.parts}}
+
+
+    def plain(self) -> dict:
+        """These values and every task's equations as plain data, to price `Hours.work` without this module."""
+        return {'inputs': {n: i._asdict() for n, i in sorted(self.inputs.items())},
+                'tasks': {t.name: {'equations': t.text(self.hands, self.height), 'actions': [p.action for p in t.parts]}
+                          for t in TASKS if t.parts}}
 
 
 def _id(text: str) -> str:
@@ -303,11 +316,16 @@ def channel_values(cfg, name: str, *, lane: float = 0.0) -> Values:
 # ── adding it up ─────────────────────────────────────────────────────────────────────────────
 
 class Hours:
-    """Labour, added in one place: `charge` each task, then read hours by any of `KEYS`."""
+    """Labour, added in one place: `charge` each task, then read hours by any of `KEYS`.
+
+    `work` is the same labour before it is priced: every different event and how often it happened.  With
+    the equations and inputs of `Values.plain` it gives every hour back (`operation.results.replay`)."""
     KEYS = ('dept', 'channel', 'task', 'action')
 
     def __init__(self):
         self._seconds: dict = defaultdict(float)
+        self._events: dict = defaultdict(lambda: defaultdict(float))
+        self._names: dict = {}
 
     def charge(self, dept: str, values: Values, task: Task, times: float = 1.0,
                **event: float) -> float:
@@ -315,6 +333,8 @@ class Hours:
         if not math.isfinite(times) or times < 0:
             raise ValueError(f'{dept} {task.name}: cannot happen {times!r} times')
         r = values.result(task, **event)
+        self._events[dept, values.name, task.name][tuple(event[n] for n in sorted(event))] += times
+        self._names[task.name] = sorted(event)
         for p in task.parts:
             self._seconds[dept, values.name, task.name, p.action] += times * r[p.action]
         return times * r['seconds']
@@ -326,6 +346,13 @@ class Hours:
         for row, s in self._seconds.items():
             out[row[at[0]] if len(at) == 1 else tuple(row[i] for i in at)] += s / 3600.0
         return dict(out)
+
+    def work(self) -> list:
+        """`[{'dept', 'channel', 'task', 'columns', 'rows'}]`: a row for every different event, how many times it
+        happened first and then what it was."""
+        return [{'dept': dept, 'channel': channel, 'task': task, 'columns': ['times', *self._names[task]],
+                 'rows': [[n, *event] for event, n in sorted(rows.items())]}
+                for (dept, channel, task), rows in sorted(self._events.items())]
 
     @property
     def total(self) -> float:

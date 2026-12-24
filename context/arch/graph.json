@@ -9171,6 +9171,116 @@
       "src": "Optimization/metrics/work_events.py::repack_rows"
     },
     {
+      "dst": "Optimization/operation/__main__.py::main",
+      "kind": "calls",
+      "src": "Optimization/operation/__main__.py"
+    },
+    {
+      "dst": "Optimization/operation/experiment.py",
+      "kind": "imports",
+      "src": "Optimization/operation/__main__.py"
+    },
+    {
+      "dst": "Optimization/operation/results.py",
+      "kind": "imports",
+      "src": "Optimization/operation/__main__.py"
+    },
+    {
+      "dst": "Optimization/operation/small.py",
+      "kind": "imports",
+      "src": "Optimization/operation/__main__.py"
+    },
+    {
+      "dst": "Optimization/operation/strategy.py",
+      "kind": "imports",
+      "src": "Optimization/operation/__main__.py"
+    },
+    {
+      "dst": "Optimization/operation/__main__.py::_change",
+      "kind": "ref",
+      "src": "Optimization/operation/__main__.py::_args"
+    },
+    {
+      "dst": "Optimization/operation/__main__.py::_heading",
+      "kind": "calls",
+      "src": "Optimization/operation/__main__.py::_do"
+    },
+    {
+      "dst": "Optimization/operation/__main__.py::_write",
+      "kind": "calls",
+      "src": "Optimization/operation/__main__.py::_do"
+    },
+    {
+      "dst": "Optimization/operation/experiment.py::Experiment.from_text",
+      "kind": "calls",
+      "src": "Optimization/operation/__main__.py::_do"
+    },
+    {
+      "dst": "Optimization/operation/results.py::load",
+      "kind": "calls",
+      "src": "Optimization/operation/__main__.py::_do"
+    },
+    {
+      "dst": "Optimization/operation/results.py::replay",
+      "kind": "calls",
+      "src": "Optimization/operation/__main__.py::_do"
+    },
+    {
+      "dst": "Optimization/operation/results.py::run_all",
+      "kind": "calls",
+      "src": "Optimization/operation/__main__.py::_do"
+    },
+    {
+      "dst": "Optimization/operation/results.py::tables",
+      "kind": "calls",
+      "src": "Optimization/operation/__main__.py::_do"
+    },
+    {
+      "dst": "Optimization/operation/results.py::trace",
+      "kind": "calls",
+      "src": "Optimization/operation/__main__.py::_do"
+    },
+    {
+      "dst": "Optimization/operation/small.py::cut_catalogue",
+      "kind": "calls",
+      "src": "Optimization/operation/__main__.py::_do"
+    },
+    {
+      "dst": "Optimization/operation/results.py::made_by",
+      "kind": "calls",
+      "src": "Optimization/operation/__main__.py::_heading"
+    },
+    {
+      "dst": "Optimization/operation/experiment.py::describe",
+      "kind": "calls",
+      "src": "Optimization/operation/__main__.py::_write"
+    },
+    {
+      "dst": "Optimization/operation/experiment.py::setting",
+      "kind": "calls",
+      "src": "Optimization/operation/__main__.py::_write"
+    },
+    {
+      "dst": "Optimization/operation/small.py::cut_catalogue",
+      "kind": "calls",
+      "src": "Optimization/operation/__main__.py::_write"
+    },
+    {
+      "dst": "Optimization/operation/strategy.py::Strategy",
+      "kind": "calls",
+      "src": "Optimization/operation/__main__.py::_write"
+    },
+    {
+      "dst": "Optimization/operation/__main__.py::_args",
+      "kind": "calls",
+      "src": "Optimization/operation/__main__.py::main"
+    },
+    {
+      "dst": "Optimization/operation/__main__.py::_do",
+      "kind": "calls",
+      "src": "Optimization/operation/__main__.py::main"
+    },
+    {
       "dst": "Optimization/operation/handoffs.py",
       "kind": "imports",
       "src": "Optimization/operation/day.py"
@@ -9301,11 +9411,6 @@
       "src": "Optimization/operation/day.py::Site.stock_up"
     },
     {
-      "dst": "Optimization/operation/experiment.py::main",
-      "kind": "calls",
-      "src": "Optimization/operation/experiment.py"
-    },
-    {
       "dst": "Optimization/operation/small.py",
       "kind": "imports",
       "src": "Optimization/operation/experiment.py"
@@ -9346,7 +9451,7 @@
       "src": "Optimization/operation/experiment.py::Experiment.__post_init__"
     },
     {
-      "dst": "Optimization/operation/experiment.py::_setting",
+      "dst": "Optimization/operation/experiment.py::setting",
       "kind": "calls",
       "src": "Optimization/operation/experiment.py::Experiment.__post_init__"
     },
@@ -9376,7 +9481,7 @@
       "src": "Optimization/operation/experiment.py::Experiment._from_plain"
     },
     {
-      "dst": "Optimization/operation/experiment.py::_setting",
+      "dst": "Optimization/operation/experiment.py::setting",
       "kind": "calls",
       "src": "Optimization/operation/experiment.py::Experiment._from_plain"
     },
@@ -9398,6 +9503,11 @@
     {
       "dst": "Optimization/operation/experiment.py::fingerprint",
       "kind": "calls",
+      "src": "Optimization/operation/experiment.py::Experiment.check_goods"
+    },
+    {
+      "dst": "Optimization/operation/experiment.py::setting",
+      "kind": "ref",
       "src": "Optimization/operation/experiment.py::Experiment.check_goods"
     },
     {
@@ -9441,11 +9551,6 @@
       "src": "Optimization/operation/experiment.py::Experiment.runs"
     },
     {
-      "dst": "Optimization/operation/experiment.py::_change",
-      "kind": "ref",
-      "src": "Optimization/operation/experiment.py::_args"
-    },
-    {
       "dst": "Optimization/operation/experiment.py::_same_names",
       "kind": "calls",
       "src": "Optimization/operation/experiment.py::_inputs"
@@ -9454,16 +9559,6 @@
       "dst": "Optimization/simconfig/tasks.py::Input",
       "kind": "calls",
       "src": "Optimization/operation/experiment.py::_inputs"
-    },
-    {
-      "dst": "Optimization/operation/experiment.py::_number",
-      "kind": "calls",
-      "src": "Optimization/operation/experiment.py::_setting"
-    },
-    {
-      "dst": "Optimization/operation/experiment.py::_same_unit",
-      "kind": "calls",
-      "src": "Optimization/operation/experiment.py::_setting"
     },
     {
       "dst": "Optimization/operation/experiment.py::Experiment",
@@ -9481,12 +9576,12 @@
       "src": "Optimization/operation/experiment.py::describe"
     },
     {
-      "dst": "Optimization/operation/experiment.py::_setting",
+      "dst": "Optimization/operation/experiment.py::fingerprint",
       "kind": "calls",
       "src": "Optimization/operation/experiment.py::describe"
     },
     {
-      "dst": "Optimization/operation/experiment.py::fingerprint",
+      "dst": "Optimization/operation/experiment.py::setting",
       "kind": "calls",
       "src": "Optimization/operation/experiment.py::describe"
     },
@@ -9506,49 +9601,14 @@
       "src": "Optimization/operation/experiment.py::fingerprint"
     },
     {
-      "dst": "Optimization/operation/experiment.py::Experiment.from_text",
+      "dst": "Optimization/operation/experiment.py::_number",
       "kind": "calls",
-      "src": "Optimization/operation/experiment.py::main"
+      "src": "Optimization/operation/experiment.py::setting"
     },
     {
-      "dst": "Optimization/operation/experiment.py::_args",
+      "dst": "Optimization/operation/experiment.py::_same_unit",
       "kind": "calls",
-      "src": "Optimization/operation/experiment.py::main"
-    },
-    {
-      "dst": "Optimization/operation/experiment.py::_setting",
-      "kind": "calls",
-      "src": "Optimization/operation/experiment.py::main"
-    },
-    {
-      "dst": "Optimization/operation/experiment.py::describe",
-      "kind": "calls",
-      "src": "Optimization/operation/experiment.py::main"
-    },
-    {
-      "dst": "Optimization/operation/experiment.py::run_all",
-      "kind": "calls",
-      "src": "Optimization/operation/experiment.py::main"
-    },
-    {
-      "dst": "Optimization/operation/small.py::cut_catalogue",
-      "kind": "calls",
-      "src": "Optimization/operation/experiment.py::main"
-    },
-    {
-      "dst": "Optimization/operation/small.py::table",
-      "kind": "calls",
-      "src": "Optimization/operation/experiment.py::main"
-    },
-    {
-      "dst": "Optimization/operation/strategy.py::Strategy",
-      "kind": "calls",
-      "src": "Optimization/operation/experiment.py::main"
-    },
-    {
-      "dst": "Optimization/operation/experiment.py::_one",
-      "kind": "ref",
-      "src": "Optimization/operation/experiment.py::run_all"
+      "src": "Optimization/operation/experiment.py::setting"
     },
     {
       "dst": "Optimization/simconfig/tasks.py",
@@ -9779,6 +9839,226 @@
       "dst": "Optimization/operation/receiving.py::Receiving._trailer",
       "kind": "calls",
       "src": "Optimization/operation/receiving.py::Receiving.unload"
+    },
+    {
+      "dst": "Optimization/operation/experiment.py",
+      "kind": "imports",
+      "src": "Optimization/operation/results.py"
+    },
+    {
+      "dst": "Optimization/operation/small.py",
+      "kind": "imports",
+      "src": "Optimization/operation/results.py"
+    },
+    {
+      "dst": "Optimization/simconfig/equation_python.py",
+      "kind": "imports",
+      "src": "Optimization/operation/results.py"
+    },
+    {
+      "dst": "Optimization/simconfig/equation_text.py",
+      "kind": "imports",
+      "src": "Optimization/operation/results.py"
+    },
+    {
+      "dst": "Schema/fingerprint.py",
+      "kind": "imports",
+      "src": "Optimization/operation/results.py"
+    },
+    {
+      "dst": "Schema/provenance.py",
+      "kind": "imports",
+      "src": "Optimization/operation/results.py"
+    },
+    {
+      "dst": "Optimization/simconfig/equation_python.py::compile_model",
+      "kind": "calls",
+      "src": "Optimization/operation/results.py::_compiled"
+    },
+    {
+      "dst": "Optimization/simconfig/equation_text.py::parse_model",
+      "kind": "calls",
+      "src": "Optimization/operation/results.py::_compiled"
+    },
+    {
+      "dst": "Optimization/operation/results.py::_priced",
+      "kind": "calls",
+      "src": "Optimization/operation/results.py::_hours"
+    },
+    {
+      "dst": "Optimization/operation/results.py::_check_owner",
+      "kind": "calls",
+      "src": "Optimization/operation/results.py::_kept"
+    },
+    {
+      "dst": "Optimization/operation/results.py::_path",
+      "kind": "calls",
+      "src": "Optimization/operation/results.py::_kept"
+    },
+    {
+      "dst": "Optimization/operation/results.py::_same_code",
+      "kind": "calls",
+      "src": "Optimization/operation/results.py::_kept"
+    },
+    {
+      "dst": "Optimization/operation/results.py::read",
+      "kind": "calls",
+      "src": "Optimization/operation/results.py::_kept"
+    },
+    {
+      "dst": "Optimization/operation/results.py::_same_code",
+      "kind": "calls",
+      "src": "Optimization/operation/results.py::_one"
+    },
+    {
+      "dst": "Optimization/operation/results.py::code_version",
+      "kind": "calls",
+      "src": "Optimization/operation/results.py::_one"
+    },
+    {
+      "dst": "Optimization/operation/results.py::save",
+      "kind": "calls",
+      "src": "Optimization/operation/results.py::_one"
+    },
+    {
+      "dst": "Optimization/operation/results.py::_compiled",
+      "kind": "calls",
+      "src": "Optimization/operation/results.py::_priced"
+    },
+    {
+      "dst": "Optimization/operation/results.py::_text",
+      "kind": "calls",
+      "src": "Optimization/operation/results.py::_seal"
+    },
+    {
+      "dst": "Optimization/operation/results.py::_changed_since",
+      "kind": "calls",
+      "src": "Optimization/operation/results.py::code_version"
+    },
+    {
+      "dst": "Optimization/operation/results.py::source_files",
+      "kind": "calls",
+      "src": "Optimization/operation/results.py::code_version"
+    },
+    {
+      "dst": "Schema/fingerprint.py::update_files",
+      "kind": "calls",
+      "src": "Optimization/operation/results.py::code_version"
+    },
+    {
+      "dst": "Schema/provenance.py::repo_provenance",
+      "kind": "calls",
+      "src": "Optimization/operation/results.py::code_version"
+    },
+    {
+      "dst": "Optimization/operation/results.py::Saved",
+      "kind": "calls",
+      "src": "Optimization/operation/results.py::load"
+    },
+    {
+      "dst": "Optimization/operation/results.py::_check_owner",
+      "kind": "calls",
+      "src": "Optimization/operation/results.py::load"
+    },
+    {
+      "dst": "Optimization/operation/results.py::_key",
+      "kind": "calls",
+      "src": "Optimization/operation/results.py::load"
+    },
+    {
+      "dst": "Optimization/operation/results.py::_same_code",
+      "kind": "calls",
+      "src": "Optimization/operation/results.py::load"
+    },
+    {
+      "dst": "Optimization/operation/results.py::read",
+      "kind": "calls",
+      "src": "Optimization/operation/results.py::load"
+    },
+    {
+      "dst": "Optimization/operation/results.py::_seal",
+      "kind": "calls",
+      "src": "Optimization/operation/results.py::read"
+    },
+    {
+      "dst": "Optimization/operation/results.py::_priced",
+      "kind": "calls",
+      "src": "Optimization/operation/results.py::replay"
+    },
+    {
+      "dst": "Optimization/operation/results.py::_kept",
+      "kind": "calls",
+      "src": "Optimization/operation/results.py::run_all"
+    },
+    {
+      "dst": "Optimization/operation/results.py::_one",
+      "kind": "ref",
+      "src": "Optimization/operation/results.py::run_all"
+    },
+    {
+      "dst": "Optimization/operation/results.py::_put",
+      "kind": "calls",
+      "src": "Optimization/operation/results.py::run_all"
+    },
+    {
+      "dst": "Optimization/operation/results.py::code_version",
+      "kind": "calls",
+      "src": "Optimization/operation/results.py::run_all"
+    },
+    {
+      "dst": "Optimization/operation/results.py::_path",
+      "kind": "calls",
+      "src": "Optimization/operation/results.py::save"
+    },
+    {
+      "dst": "Optimization/operation/results.py::_put",
+      "kind": "calls",
+      "src": "Optimization/operation/results.py::save"
+    },
+    {
+      "dst": "Optimization/operation/results.py::_seal",
+      "kind": "calls",
+      "src": "Optimization/operation/results.py::save"
+    },
+    {
+      "dst": "Optimization/operation/results.py::_text",
+      "kind": "calls",
+      "src": "Optimization/operation/results.py::save"
+    },
+    {
+      "dst": "Optimization/operation/results.py::replay",
+      "kind": "calls",
+      "src": "Optimization/operation/results.py::save"
+    },
+    {
+      "dst": "Optimization/operation/small.py::table",
+      "kind": "calls",
+      "src": "Optimization/operation/results.py::tables"
+    },
+    {
+      "dst": "Optimization/operation/results.py::_compiled",
+      "kind": "calls",
+      "src": "Optimization/operation/results.py::trace"
+    },
+    {
+      "dst": "Optimization/operation/results.py::_count",
+      "kind": "calls",
+      "src": "Optimization/operation/results.py::trace"
+    },
+    {
+      "dst": "Optimization/operation/results.py::_hours",
+      "kind": "calls",
+      "src": "Optimization/operation/results.py::trace"
+    },
+    {
+      "dst": "Optimization/operation/results.py::_priced",
+      "kind": "calls",
+      "src": "Optimization/operation/results.py::trace"
+    },
+    {
+      "dst": "Optimization/operation/results.py::made_by",
+      "kind": "calls",
+      "src": "Optimization/operation/results.py::trace"
     },
     {
       "dst": "Optimization/simconfig/models/load.py",
@@ -10099,6 +10379,16 @@
       "dst": "Warehouse/layout/Storage_Primitive.py::viable_storage_units",
       "kind": "calls",
       "src": "Optimization/operation/small.py::share_items"
+    },
+    {
+      "dst": "Optimization/operation/small.py::_share",
+      "kind": "calls",
+      "src": "Optimization/operation/small.py::summary"
+    },
+    {
+      "dst": "Optimization/operation/small.py::_cell",
+      "kind": "calls",
+      "src": "Optimization/operation/small.py::table"
     },
     {
       "dst": "Optimization/operation/small.py::summary",
@@ -38582,6 +38872,62 @@
       "public": true
     },
     {
+      "file": "Optimization/operation/__main__.py",
+      "id": "Optimization/operation/__main__.py",
+      "kind": "module",
+      "module": "Optimization/operation/__main__.py",
+      "name": "Optimization.operation.__main__",
+      "public": true
+    },
+    {
+      "file": "Optimization/operation/__main__.py",
+      "id": "Optimization/operation/__main__.py::_args",
+      "kind": "function",
+      "module": "Optimization/operation/__main__.py",
+      "name": "_args",
+      "public": false
+    },
+    {
+      "file": "Optimization/operation/__main__.py",
+      "id": "Optimization/operation/__main__.py::_change",
+      "kind": "function",
+      "module": "Optimization/operation/__main__.py",
+      "name": "_change",
+      "public": false
+    },
+    {
+      "file": "Optimization/operation/__main__.py",
+      "id": "Optimization/operation/__main__.py::_do",
+      "kind": "function",
+      "module": "Optimization/operation/__main__.py",
+      "name": "_do",
+      "public": false
+    },
+    {
+      "file": "Optimization/operation/__main__.py",
+      "id": "Optimization/operation/__main__.py::_heading",
+      "kind": "function",
+      "module": "Optimization/operation/__main__.py",
+      "name": "_heading",
+      "public": false
+    },
+    {
+      "file": "Optimization/operation/__main__.py",
+      "id": "Optimization/operation/__main__.py::_write",
+      "kind": "function",
+      "module": "Optimization/operation/__main__.py",
+      "name": "_write",
+      "public": false
+    },
+    {
+      "file": "Optimization/operation/__main__.py",
+      "id": "Optimization/operation/__main__.py::main",
+      "kind": "function",
+      "module": "Optimization/operation/__main__.py",
+      "name": "main",
+      "public": true
+    },
+    {
       "file": "Optimization/operation/clock.py",
       "id": "Optimization/operation/clock.py",
       "kind": "module",
@@ -38871,22 +39217,6 @@
     },
     {
       "file": "Optimization/operation/experiment.py",
-      "id": "Optimization/operation/experiment.py::_args",
-      "kind": "function",
-      "module": "Optimization/operation/experiment.py",
-      "name": "_args",
-      "public": false
-    },
-    {
-      "file": "Optimization/operation/experiment.py",
-      "id": "Optimization/operation/experiment.py::_change",
-      "kind": "function",
-      "module": "Optimization/operation/experiment.py",
-      "name": "_change",
-      "public": false
-    },
-    {
-      "file": "Optimization/operation/experiment.py",
       "id": "Optimization/operation/experiment.py::_hash",
       "kind": "function",
       "module": "Optimization/operation/experiment.py",
@@ -38927,14 +39257,6 @@
     },
     {
       "file": "Optimization/operation/experiment.py",
-      "id": "Optimization/operation/experiment.py::_one",
-      "kind": "function",
-      "module": "Optimization/operation/experiment.py",
-      "name": "_one",
-      "public": false
-    },
-    {
-      "file": "Optimization/operation/experiment.py",
       "id": "Optimization/operation/experiment.py::_same_names",
       "kind": "function",
       "module": "Optimization/operation/experiment.py",
@@ -38947,14 +39269,6 @@
       "kind": "function",
       "module": "Optimization/operation/experiment.py",
       "name": "_same_unit",
-      "public": false
-    },
-    {
-      "file": "Optimization/operation/experiment.py",
-      "id": "Optimization/operation/experiment.py::_setting",
-      "kind": "function",
-      "module": "Optimization/operation/experiment.py",
-      "name": "_setting",
       "public": false
     },
     {
@@ -38983,18 +39297,10 @@
     },
     {
       "file": "Optimization/operation/experiment.py",
-      "id": "Optimization/operation/experiment.py::main",
+      "id": "Optimization/operation/experiment.py::setting",
       "kind": "function",
       "module": "Optimization/operation/experiment.py",
-      "name": "main",
-      "public": true
-    },
-    {
-      "file": "Optimization/operation/experiment.py",
-      "id": "Optimization/operation/experiment.py::run_all",
-      "kind": "function",
-      "module": "Optimization/operation/experiment.py",
-      "name": "run_all",
+      "name": "setting",
       "public": true
     },
     {
@@ -39406,6 +39712,270 @@
       "public": false
     },
     {
+      "file": "Optimization/operation/results.py",
+      "id": "Optimization/operation/results.py",
+      "kind": "module",
+      "module": "Optimization/operation/results.py",
+      "name": "Optimization.operation.results",
+      "public": true
+    },
+    {
+      "file": "Optimization/operation/results.py",
+      "id": "Optimization/operation/results.py::COUNTS",
+      "kind": "const",
+      "module": "Optimization/operation/results.py",
+      "name": "COUNTS",
+      "public": true
+    },
+    {
+      "file": "Optimization/operation/results.py",
+      "id": "Optimization/operation/results.py::DEPARTMENTS",
+      "kind": "const",
+      "module": "Optimization/operation/results.py",
+      "name": "DEPARTMENTS",
+      "public": true
+    },
+    {
+      "file": "Optimization/operation/results.py",
+      "id": "Optimization/operation/results.py::FORMAT",
+      "kind": "const",
+      "module": "Optimization/operation/results.py",
+      "name": "FORMAT",
+      "public": true
+    },
+    {
+      "file": "Optimization/operation/results.py",
+      "id": "Optimization/operation/results.py::KNOW",
+      "kind": "const",
+      "module": "Optimization/operation/results.py",
+      "name": "KNOW",
+      "public": true
+    },
+    {
+      "file": "Optimization/operation/results.py",
+      "id": "Optimization/operation/results.py::ROOT",
+      "kind": "const",
+      "module": "Optimization/operation/results.py",
+      "name": "ROOT",
+      "public": true
+    },
+    {
+      "file": "Optimization/operation/results.py",
+      "id": "Optimization/operation/results.py::SOURCES",
+      "kind": "const",
+      "module": "Optimization/operation/results.py",
+      "name": "SOURCES",
+      "public": true
+    },
+    {
+      "file": "Optimization/operation/results.py",
+      "id": "Optimization/operation/results.py::Saved",
+      "kind": "class",
+      "module": "Optimization/operation/results.py",
+      "name": "Saved",
+      "public": true
+    },
+    {
+      "file": "Optimization/operation/results.py",
+      "id": "Optimization/operation/results.py::_CLOCKS",
+      "kind": "const",
+      "module": "Optimization/operation/results.py",
+      "name": "_CLOCKS",
+      "public": false
+    },
+    {
+      "file": "Optimization/operation/results.py",
+      "id": "Optimization/operation/results.py::_changed_since",
+      "kind": "function",
+      "module": "Optimization/operation/results.py",
+      "name": "_changed_since",
+      "public": false
+    },
+    {
+      "file": "Optimization/operation/results.py",
+      "id": "Optimization/operation/results.py::_check_owner",
+      "kind": "function",
+      "module": "Optimization/operation/results.py",
+      "name": "_check_owner",
+      "public": false
+    },
+    {
+      "file": "Optimization/operation/results.py",
+      "id": "Optimization/operation/results.py::_compiled",
+      "kind": "function",
+      "module": "Optimization/operation/results.py",
+      "name": "_compiled",
+      "public": false
+    },
+    {
+      "file": "Optimization/operation/results.py",
+      "id": "Optimization/operation/results.py::_count",
+      "kind": "function",
+      "module": "Optimization/operation/results.py",
+      "name": "_count",
+      "public": false
+    },
+    {
+      "file": "Optimization/operation/results.py",
+      "id": "Optimization/operation/results.py::_hours",
+      "kind": "function",
+      "module": "Optimization/operation/results.py",
+      "name": "_hours",
+      "public": false
+    },
+    {
+      "file": "Optimization/operation/results.py",
+      "id": "Optimization/operation/results.py::_kept",
+      "kind": "function",
+      "module": "Optimization/operation/results.py",
+      "name": "_kept",
+      "public": false
+    },
+    {
+      "file": "Optimization/operation/results.py",
+      "id": "Optimization/operation/results.py::_key",
+      "kind": "function",
+      "module": "Optimization/operation/results.py",
+      "name": "_key",
+      "public": false
+    },
+    {
+      "file": "Optimization/operation/results.py",
+      "id": "Optimization/operation/results.py::_one",
+      "kind": "function",
+      "module": "Optimization/operation/results.py",
+      "name": "_one",
+      "public": false
+    },
+    {
+      "file": "Optimization/operation/results.py",
+      "id": "Optimization/operation/results.py::_path",
+      "kind": "function",
+      "module": "Optimization/operation/results.py",
+      "name": "_path",
+      "public": false
+    },
+    {
+      "file": "Optimization/operation/results.py",
+      "id": "Optimization/operation/results.py::_priced",
+      "kind": "function",
+      "module": "Optimization/operation/results.py",
+      "name": "_priced",
+      "public": false
+    },
+    {
+      "file": "Optimization/operation/results.py",
+      "id": "Optimization/operation/results.py::_put",
+      "kind": "function",
+      "module": "Optimization/operation/results.py",
+      "name": "_put",
+      "public": false
+    },
+    {
+      "file": "Optimization/operation/results.py",
+      "id": "Optimization/operation/results.py::_same_code",
+      "kind": "function",
+      "module": "Optimization/operation/results.py",
+      "name": "_same_code",
+      "public": false
+    },
+    {
+      "file": "Optimization/operation/results.py",
+      "id": "Optimization/operation/results.py::_seal",
+      "kind": "function",
+      "module": "Optimization/operation/results.py",
+      "name": "_seal",
+      "public": false
+    },
+    {
+      "file": "Optimization/operation/results.py",
+      "id": "Optimization/operation/results.py::_text",
+      "kind": "function",
+      "module": "Optimization/operation/results.py",
+      "name": "_text",
+      "public": false
+    },
+    {
+      "file": "Optimization/operation/results.py",
+      "id": "Optimization/operation/results.py::code_version",
+      "kind": "function",
+      "module": "Optimization/operation/results.py",
+      "name": "code_version",
+      "public": true
+    },
+    {
+      "file": "Optimization/operation/results.py",
+      "id": "Optimization/operation/results.py::load",
+      "kind": "function",
+      "module": "Optimization/operation/results.py",
+      "name": "load",
+      "public": true
+    },
+    {
+      "file": "Optimization/operation/results.py",
+      "id": "Optimization/operation/results.py::made_by",
+      "kind": "function",
+      "module": "Optimization/operation/results.py",
+      "name": "made_by",
+      "public": true
+    },
+    {
+      "file": "Optimization/operation/results.py",
+      "id": "Optimization/operation/results.py::read",
+      "kind": "function",
+      "module": "Optimization/operation/results.py",
+      "name": "read",
+      "public": true
+    },
+    {
+      "file": "Optimization/operation/results.py",
+      "id": "Optimization/operation/results.py::replay",
+      "kind": "function",
+      "module": "Optimization/operation/results.py",
+      "name": "replay",
+      "public": true
+    },
+    {
+      "file": "Optimization/operation/results.py",
+      "id": "Optimization/operation/results.py::run_all",
+      "kind": "function",
+      "module": "Optimization/operation/results.py",
+      "name": "run_all",
+      "public": true
+    },
+    {
+      "file": "Optimization/operation/results.py",
+      "id": "Optimization/operation/results.py::save",
+      "kind": "function",
+      "module": "Optimization/operation/results.py",
+      "name": "save",
+      "public": true
+    },
+    {
+      "file": "Optimization/operation/results.py",
+      "id": "Optimization/operation/results.py::source_files",
+      "kind": "function",
+      "module": "Optimization/operation/results.py",
+      "name": "source_files",
+      "public": true
+    },
+    {
+      "file": "Optimization/operation/results.py",
+      "id": "Optimization/operation/results.py::tables",
+      "kind": "function",
+      "module": "Optimization/operation/results.py",
+      "name": "tables",
+      "public": true
+    },
+    {
+      "file": "Optimization/operation/results.py",
+      "id": "Optimization/operation/results.py::trace",
+      "kind": "function",
+      "module": "Optimization/operation/results.py",
+      "name": "trace",
+      "public": true
+    },
+    {
       "file": "Optimization/operation/shelves.py",
       "id": "Optimization/operation/shelves.py",
       "kind": "module",
@@ -39535,6 +40105,14 @@
     },
     {
       "file": "Optimization/operation/small.py",
+      "id": "Optimization/operation/small.py::_cell",
+      "kind": "function",
+      "module": "Optimization/operation/small.py",
+      "name": "_cell",
+      "public": false
+    },
+    {
+      "file": "Optimization/operation/small.py",
       "id": "Optimization/operation/small.py::_inputs",
       "kind": "function",
       "module": "Optimization/operation/small.py",
@@ -39547,6 +40125,14 @@
       "kind": "function",
       "module": "Optimization/operation/small.py",
       "name": "_linked",
+      "public": false
+    },
+    {
+      "file": "Optimization/operation/small.py",
+      "id": "Optimization/operation/small.py::_share",
+      "kind": "function",
+      "module": "Optimization/operation/small.py",
+      "name": "_share",
       "public": false
     },
     {
@@ -47511,10 +48097,26 @@
     },
     {
       "file": "Optimization/simconfig/tasks.py",
+      "id": "Optimization/simconfig/tasks.py::Hours.work",
+      "kind": "function",
+      "module": "Optimization/simconfig/tasks.py",
+      "name": "work",
+      "public": true
+    },
+    {
+      "file": "Optimization/simconfig/tasks.py",
       "id": "Optimization/simconfig/tasks.py::Input",
       "kind": "class",
       "module": "Optimization/simconfig/tasks.py",
       "name": "Input",
+      "public": true
+    },
+    {
+      "file": "Optimization/simconfig/tasks.py",
+      "id": "Optimization/simconfig/tasks.py::Input.changed",
+      "kind": "function",
+      "module": "Optimization/simconfig/tasks.py",
+      "name": "changed",
       "public": true
     },
     {
@@ -47667,6 +48269,14 @@
       "kind": "function",
       "module": "Optimization/simconfig/tasks.py",
       "name": "but",
+      "public": true
+    },
+    {
+      "file": "Optimization/simconfig/tasks.py",
+      "id": "Optimization/simconfig/tasks.py::Values.plain",
+      "kind": "function",
+      "module": "Optimization/simconfig/tasks.py",
+      "name": "plain",
       "public": true
     },
     {

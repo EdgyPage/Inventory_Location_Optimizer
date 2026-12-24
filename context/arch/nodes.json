@@ -10173,9 +10173,57 @@
     },
     "Optimization/operation/__init__.py": {
       "decorators": [],
-      "doc": "operation -- the whole warehouse run day by day, every second charged from `simconfig.tasks`.\n\n  day       the order of a day: carries each department's list to the next\n  handoffs  those lists, each row with the time it is ready, and what passing one costs\n  clock     workers side by side on the one clock every department shares\n  receiving, packing, putaway, stock, picking    the departments, none of which knows another\n  strategy  the three choices a strategy makes, and every named way of making each\n  shelves   the bins, what is in them, and which are free\n  small     a small warehouse to run it on\n  experiment  one complete description of an experiment, which always gives the same runs (a CLI)\n\nThis is the first working path of `.scratch/whole-operation/`.  It uses the engine's own catalogue,\norder sampler, packing rules, trailers and bins, and none of its clocks, crews or cost functions.",
+      "doc": "operation -- the whole warehouse run day by day, every second charged from `simconfig.tasks`.\n\n  day       the order of a day: carries each department's list to the next\n  handoffs  those lists, each row with the time it is ready, and what passing one costs\n  clock     workers side by side on the one clock every department shares\n  receiving, packing, putaway, stock, picking    the departments, none of which knows another\n  strategy  the three choices a strategy makes, and every named way of making each\n  shelves   the bins, what is in them, and which are free\n  small     a small warehouse to run it on\n  experiment  one complete description of an experiment, which always gives the same runs\n  results   the saved runs, each with its inputs, equations and code version: all a report may read\n  __main__  the commands: write, check, run, report, trace, verify\n\nThis is the first working path of `.scratch/whole-operation/`.  It uses the engine's own catalogue,\norder sampler, packing rules, trailers and bins, and none of its clocks, crews or cost functions.",
       "kind": "module",
       "signature": null
+    },
+    "Optimization/operation/__main__.py": {
+      "decorators": [],
+      "doc": "The commands of `Optimization.operation`:\n\n    python -m Optimization.operation write first.json --profile <folder> --name first --question \"...\"\n    python -m Optimization.operation check first.json --profile <folder>\n    python -m Optimization.operation run first.json --profile <folder> --out <results folder>\n    python -m Optimization.operation report <results folder>\n    python -m Optimization.operation trace <results folder> store picking        (or: all total)\n    python -m Optimization.operation verify <results folder>\n\n`write` makes a description from the usual values (`experiment`), and `run` runs all of it and saves every run\n(`results`).  The last three read only what was saved: the summary, how one line of it came about, and a\ncheck that every file is as it was saved and every hour follows from its equations.  What is refused is said in one\nline, and the command ends with 2.",
+      "kind": "module",
+      "signature": null
+    },
+    "Optimization/operation/__main__.py::_args": {
+      "decorators": [],
+      "doc": null,
+      "is_async": false,
+      "kind": "function",
+      "signature": "(argv)"
+    },
+    "Optimization/operation/__main__.py::_change": {
+      "decorators": [],
+      "doc": null,
+      "is_async": false,
+      "kind": "function",
+      "signature": "(text: str) -> tuple"
+    },
+    "Optimization/operation/__main__.py::_do": {
+      "decorators": [],
+      "doc": null,
+      "is_async": false,
+      "kind": "function",
+      "signature": "(a) -> int"
+    },
+    "Optimization/operation/__main__.py::_heading": {
+      "decorators": [],
+      "doc": null,
+      "is_async": false,
+      "kind": "function",
+      "signature": "(description: dict, runs: list) -> str"
+    },
+    "Optimization/operation/__main__.py::_write": {
+      "decorators": [],
+      "doc": null,
+      "is_async": false,
+      "kind": "function",
+      "signature": "(a) -> None"
+    },
+    "Optimization/operation/__main__.py::main": {
+      "decorators": [],
+      "doc": null,
+      "is_async": false,
+      "kind": "function",
+      "signature": "(argv=None) -> int"
     },
     "Optimization/operation/clock.py": {
       "decorators": [],
@@ -10287,7 +10335,7 @@
     },
     "Optimization/operation/experiment.py": {
       "decorators": [],
-      "doc": "experiment.py -- one description of an experiment, which always gives the same runs.\n\n    python -m Optimization.operation.experiment write first.json --name first --question \"...\" --profile <folder>\n    python -m Optimization.operation.experiment check first.json --profile <folder>\n    python -m Optimization.operation.experiment run first.json --profile <folder> --out <file>\n\nA description is a JSON file with everything that decides a run except the code: which goods, every\nsetting of the warehouse and its demand (`small.USUAL`), every task time of each channel\n(`tasks.Values`), the strategies by name, and the random seeds.  Its runs are every strategy with every\nseed; two strategies with one seed meet the same orders, trailers and opening stock.\n\nNOTHING IS FILLED IN.  `write` starts from the usual values and writes all of them out, each with its\nunit and where it came from; reading refuses a value that is missing, unknown, given twice or of the\nwrong kind, or in another unit.  So a usual value that changes later cannot change an old experiment.\n\nTHE GOODS ARE NAMED BY WHAT THEY ARE.  `fingerprint` is taken from the items and links the runs use, and a\ncatalogue that does not match is refused.  The folder is given when it is run, since it differs from one\ncomputer to the next.  To change how many items there are, write a new file: that is other goods.\n\nONE ID IS NEVER TWO DIFFERENT RUNS.  It comes from the goods, settings, task times, strategy and seed, and\nnot from the name, the question, a source or a note, the warm days, which only a summary leaves out, or a\nsetting the others switch off.  So one run in two experiments has one id, though the same numbers can also\ncome from inputs that differ, and then have two.  THE CODE IS NOT IN IT: the same id gives the same numbers\nonly from the same code, which also holds the sizes of bins, pallets and trailers and how far a rule looks.\n\nIt holds no prediction and no rule for what counts as a win; those are for the experiment's design.",
+      "doc": "experiment.py -- one description of an experiment, which always gives the same runs.\n\nA description is a JSON file with everything that decides a run except the code: which goods, every\nsetting of the warehouse and its demand (`small.USUAL`), every task time of each channel\n(`tasks.Values`), the strategies by name, and the random seeds.  Its runs are every strategy with every\nseed; two strategies with one seed meet the same orders, trailers and opening stock.\n\nNOTHING IS FILLED IN.  `describe` starts from the usual values and writes all of them out, each with its\nunit and where it came from; reading refuses a value that is missing, unknown, given twice or of the\nwrong kind, or in another unit.  So a usual value that changes later cannot change an old experiment.\n\nTHE GOODS ARE NAMED BY WHAT THEY ARE.  `fingerprint` is taken from the items and links the runs use, and a\ncatalogue that does not match is refused.  The folder is given when it is run, since it differs from one\ncomputer to the next.  To change how many items there are, write a new file: that is other goods.\n\nONE ID IS NEVER TWO DIFFERENT RUNS.  It comes from the goods, settings, task times, strategy and seed, and\nnot from the name, the question, a source or a note, the warm days, which only a summary leaves out, or a\nsetting the others switch off.  So one run in two experiments has one id, though the same numbers can also\ncome from inputs that differ, and then have two.  THE CODE IS NOT IN IT: the same id gives the same numbers\nonly from the same code, which also holds the sizes of bins, pallets and trailers and how far a rule looks.\n\nIt holds no prediction and no rule for what counts as a win; those are for the experiment's design.",
       "kind": "module",
       "signature": null
     },
@@ -10432,20 +10480,6 @@
       "signature": null,
       "value_preview": "{'shared': ('fits', 'none'), 'opening': ('naive', 'own'), 'store_keeps': ('level', 'point')}"
     },
-    "Optimization/operation/experiment.py::_args": {
-      "decorators": [],
-      "doc": null,
-      "is_async": false,
-      "kind": "function",
-      "signature": "(argv)"
-    },
-    "Optimization/operation/experiment.py::_change": {
-      "decorators": [],
-      "doc": null,
-      "is_async": false,
-      "kind": "function",
-      "signature": "(text: str) -> tuple"
-    },
     "Optimization/operation/experiment.py::_hash": {
       "decorators": [],
       "doc": null,
@@ -10481,13 +10515,6 @@
       "kind": "function",
       "signature": "(what: str, value) -> float"
     },
-    "Optimization/operation/experiment.py::_one": {
-      "decorators": [],
-      "doc": null,
-      "is_async": false,
-      "kind": "function",
-      "signature": "(job: tuple) -> dict"
-    },
     "Optimization/operation/experiment.py::_same_names": {
       "decorators": [],
       "doc": null,
@@ -10501,13 +10528,6 @@
       "is_async": false,
       "kind": "function",
       "signature": "(what: str, given: Input, usual: Input) -> None"
-    },
-    "Optimization/operation/experiment.py::_setting": {
-      "decorators": [],
-      "doc": "`given` with its value checked against the usual one's kind, so that 10 and 10.0 are one value.",
-      "is_async": false,
-      "kind": "function",
-      "signature": "(name: str, given: Input) -> Input"
     },
     "Optimization/operation/experiment.py::describe": {
       "decorators": [],
@@ -10530,19 +10550,12 @@
       "kind": "function",
       "signature": "(o)"
     },
-    "Optimization/operation/experiment.py::main": {
+    "Optimization/operation/experiment.py::setting": {
       "decorators": [],
-      "doc": null,
+      "doc": "`given` with its value checked against the usual one's kind, so that 10 and 10.0 are one value.",
       "is_async": false,
       "kind": "function",
-      "signature": "(argv=None) -> int"
-    },
-    "Optimization/operation/experiment.py::run_all": {
-      "decorators": [],
-      "doc": "Every run's result, in the order of `experiment.runs` however many work side by side.",
-      "is_async": false,
-      "kind": "function",
-      "signature": "(experiment: Experiment, cut: dict, workers: int=4) -> list"
+      "signature": "(name: str, given: Input) -> Input"
     },
     "Optimization/operation/handoffs.py": {
       "decorators": [],
@@ -10886,6 +10899,237 @@
       "signature": null,
       "value_preview": "1e-09"
     },
+    "Optimization/operation/results.py": {
+      "decorators": [],
+      "doc": "results.py -- the saved results of an experiment, and the only thing a report may read.\n\nA folder holds one experiment: `description.json` and a file for each run, `runs/<run id>.json.gz`, with\n\n    description     everything that decided the run (`experiment`)\n    code            a hash of the source files a run can reach, the commit, whether any of those files was\n                    changed since it, and the versions of Python and numpy\n    times           each channel's inputs with unit and source, and every task's equations as text\n    work            for each day, every different task event and how often it happened\n    days            what each day came to: hours by department, channel and action, and the counts\n    seal            a hash of all the rest\n\nA FILE STANDS ALONE.  `replay` prices the work again from the equations and inputs in the file, not from\ntoday's task module, and every hour of labour must come out as it was saved.  So it can be rebuilt after\nthe code has changed.  WHAT WAS COUNTED CANNOT: units missed, aisles picked, the busiest aisle or when a\ndepartment finished are what the run found, and only running it again, with the same code, gives them again.\n\nThe same run saved twice from one commit is the same file, byte for byte on one computer: nothing in it\nsays when it was made or how long it took.  The seal finds a mistake or a damaged file, not someone who means to deceive.\n\nNOTHING IS REPLACED.  A run already in the folder is kept if it was made by the same code, so a stopped\nexperiment goes on where it was; results of other code need another folder.  A file is put in place whole\nor not at all.",
+      "kind": "module",
+      "signature": null
+    },
+    "Optimization/operation/results.py::COUNTS": {
+      "decorators": [],
+      "doc": null,
+      "kind": "const",
+      "signature": null,
+      "value_preview": "{'missed %': (('missed', 'units short on the day ordered'), ('ordered', 'units ordered')), '% from opening': (('picked_from_opening', \"units picked from the opening stock's bins\"), ('picked', 'unit..."
+    },
+    "Optimization/operation/results.py::DEPARTMENTS": {
+      "decorators": [],
+      "doc": null,
+      "kind": "const",
+      "signature": null,
+      "value_preview": "('packing', 'put-away', 'picking', 'cart swaps', 'moves', 'handoffs')"
+    },
+    "Optimization/operation/results.py::FORMAT": {
+      "decorators": [],
+      "doc": null,
+      "kind": "const",
+      "signature": null,
+      "value_preview": "1"
+    },
+    "Optimization/operation/results.py::KNOW": {
+      "decorators": [],
+      "doc": null,
+      "kind": "const",
+      "signature": null,
+      "value_preview": "\"Hours are rebuilt from each run's own events and equations. A run tests how often a task happens, not how long\\nit takes: each time is an input, with its source. Units missed, aisles and shares ar..."
+    },
+    "Optimization/operation/results.py::ROOT": {
+      "decorators": [],
+      "doc": null,
+      "kind": "const",
+      "signature": null,
+      "value_preview": "os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..'))"
+    },
+    "Optimization/operation/results.py::SOURCES": {
+      "decorators": [],
+      "doc": null,
+      "kind": "const",
+      "signature": null,
+      "value_preview": "('Warehouse', 'Inbound', 'Schema', 'Optimization/config', 'Optimization/metrics', 'Optimization/operation', 'Optimization/simconfig')"
+    },
+    "Optimization/operation/results.py::Saved": {
+      "decorators": [],
+      "doc": null,
+      "kind": "class",
+      "signature": "(NamedTuple)"
+    },
+    "Optimization/operation/results.py::_CLOCKS": {
+      "decorators": [],
+      "doc": null,
+      "kind": "const",
+      "signature": null,
+      "value_preview": "('fill_seconds', 'run_seconds')"
+    },
+    "Optimization/operation/results.py::_changed_since": {
+      "decorators": [],
+      "doc": "Whether a file a run can reach differs from the commit, new ones included; None if git cannot say.",
+      "is_async": false,
+      "kind": "function",
+      "signature": "() -> bool | None"
+    },
+    "Optimization/operation/results.py::_check_owner": {
+      "decorators": [],
+      "doc": null,
+      "is_async": false,
+      "kind": "function",
+      "signature": "(name: str, record: dict, description: dict) -> None"
+    },
+    "Optimization/operation/results.py::_compiled": {
+      "decorators": [
+        "lru_cache(maxsize=None)"
+      ],
+      "doc": null,
+      "is_async": false,
+      "kind": "function",
+      "signature": "(name: str, equations: str) -> tuple"
+    },
+    "Optimization/operation/results.py::_count": {
+      "decorators": [],
+      "doc": null,
+      "is_async": false,
+      "kind": "function",
+      "signature": "(day: dict, name: str, channel: str) -> int"
+    },
+    "Optimization/operation/results.py::_hours": {
+      "decorators": [],
+      "doc": "`{(channel, department): hours a day}` after the warm days, from the events.",
+      "is_async": false,
+      "kind": "function",
+      "signature": "(record: dict) -> dict"
+    },
+    "Optimization/operation/results.py::_kept": {
+      "decorators": [],
+      "doc": null,
+      "is_async": false,
+      "kind": "function",
+      "signature": "(folder: str, run: Run, code: dict, description: dict) -> bool"
+    },
+    "Optimization/operation/results.py::_key": {
+      "decorators": [],
+      "doc": null,
+      "is_async": false,
+      "kind": "function",
+      "signature": "(strategy: dict, seed: int) -> tuple"
+    },
+    "Optimization/operation/results.py::_one": {
+      "decorators": [],
+      "doc": null,
+      "is_async": false,
+      "kind": "function",
+      "signature": "(job: tuple) -> str"
+    },
+    "Optimization/operation/results.py::_path": {
+      "decorators": [],
+      "doc": null,
+      "is_async": false,
+      "kind": "function",
+      "signature": "(folder: str, run_id: str) -> str"
+    },
+    "Optimization/operation/results.py::_priced": {
+      "decorators": [],
+      "doc": "`{action: seconds}` of one group of `work`, from the equations and inputs in the record alone.",
+      "is_async": false,
+      "kind": "function",
+      "signature": "(record: dict, group: dict) -> dict"
+    },
+    "Optimization/operation/results.py::_put": {
+      "decorators": [],
+      "doc": null,
+      "is_async": false,
+      "kind": "function",
+      "signature": "(path: str, content: bytes) -> None"
+    },
+    "Optimization/operation/results.py::_same_code": {
+      "decorators": [],
+      "doc": "The commit may differ where no file a run can reach does.",
+      "is_async": false,
+      "kind": "function",
+      "signature": "(a: dict, b: dict) -> bool"
+    },
+    "Optimization/operation/results.py::_seal": {
+      "decorators": [],
+      "doc": null,
+      "is_async": false,
+      "kind": "function",
+      "signature": "(record: dict) -> str"
+    },
+    "Optimization/operation/results.py::_text": {
+      "decorators": [],
+      "doc": null,
+      "is_async": false,
+      "kind": "function",
+      "signature": "(plain) -> str"
+    },
+    "Optimization/operation/results.py::code_version": {
+      "decorators": [],
+      "doc": null,
+      "is_async": false,
+      "kind": "function",
+      "signature": "() -> dict"
+    },
+    "Optimization/operation/results.py::load": {
+      "decorators": [],
+      "doc": "Every run of the experiment in `folder`.  Refused if one is missing, or they are not all of this\nexperiment and of one version of the code.",
+      "is_async": false,
+      "kind": "function",
+      "signature": "(folder: str) -> Saved"
+    },
+    "Optimization/operation/results.py::made_by": {
+      "decorators": [],
+      "doc": "The commit or commits that made these runs, in words.",
+      "is_async": false,
+      "kind": "function",
+      "signature": "(runs: Sequence[dict]) -> str"
+    },
+    "Optimization/operation/results.py::read": {
+      "decorators": [],
+      "doc": "One run's record, or a `ValueError` if it is not what was saved.",
+      "is_async": false,
+      "kind": "function",
+      "signature": "(path: str) -> dict"
+    },
+    "Optimization/operation/results.py::replay": {
+      "decorators": [],
+      "doc": "Rebuild every hour of every day from the work, or refuse the record.",
+      "is_async": false,
+      "kind": "function",
+      "signature": "(record: dict) -> None"
+    },
+    "Optimization/operation/results.py::run_all": {
+      "decorators": [],
+      "doc": "Run what `folder` does not hold yet, saving each as it is done.  Returns the runs that were needed.",
+      "is_async": false,
+      "kind": "function",
+      "signature": "(folder: str, experiment: Experiment, cut: dict, workers: int=4) -> list"
+    },
+    "Optimization/operation/results.py::save": {
+      "decorators": [],
+      "doc": "Save one of `experiment`'s results (`Experiment.run`), after checking that it replays.",
+      "is_async": false,
+      "kind": "function",
+      "signature": "(folder: str, experiment: Experiment, result: dict, code: dict) -> str"
+    },
+    "Optimization/operation/results.py::source_files": {
+      "decorators": [],
+      "doc": null,
+      "is_async": false,
+      "kind": "function",
+      "signature": "() -> list"
+    },
+    "Optimization/operation/results.py::tables": {
+      "decorators": [],
+      "doc": "The runs' summary, a table for each seed and each trailer and pick rule.",
+      "is_async": false,
+      "kind": "function",
+      "signature": "(runs: Sequence[dict]) -> str"
+    },
+    "Optimization/operation/results.py::trace": {
+      "decorators": [],
+      "doc": "How a line of the summary came about: `what` is one of `DEPARTMENTS` (hours a day) or of `COUNTS`; or\n'all' and 'total'.",
+      "is_async": false,
+      "kind": "function",
+      "signature": "(record: dict, channel: str, what: str) -> str"
+    },
     "Optimization/operation/shelves.py": {
       "decorators": [],
       "doc": "shelves.py -- one channel's bins: what is in them, and which are free.\n\nA bin is FREE, HELD (chosen for a load still on its way) or FULL OF ONE ITEM.  Units in a bin can be\npicked from the day after they are put there: `put_away` stores them, `open_day` makes them pickable.\nA bin emptied by a pick can be chosen again from the next day.",
@@ -10988,7 +11232,7 @@
     },
     "Optimization/operation/small.py": {
       "decorators": [],
-      "doc": "small.py -- a small warehouse to run the whole operation on, built from a description's inputs\n(`experiment`, which is also the command that runs it).\n\nOne goods type of the store (so carts fill, as they do at full size) and a set of fulfillment items\nthat are often ordered together are cut from a generated catalogue.  Every item keeps its own size,\nweight and line quantity.  Lines a day are declared, for each of a channel's own items.\n\nSIZE DECIDES WHAT BOTH CHANNELS SELL: every item that fits a fulfillment bin (`shared` 'none' for no such\nitems).  The catalogue gives an item one channel and one demand, so its demand in the other is ASSUMED:\na rank there drawn to go with its own rank as closely as `shared_popularity` says, and how often the\nother channel's own item of that rank is ordered.  Units on a line stay the item's own.  Each channel keeps\nits lines a day, now spread over more items.\nItems often ordered together in one channel are taken to be so in the other.\n\nEACH RUN GETS THE SAME orders, lead times and opening stock packs, in the same order.  Only the\nstrategy differs.  THE OPENING STOCK IS PLACED BY THE NAIVE PUT IN EVERY RUN, because\nfilling the building costs nothing here: a run that opened with its own layout would be paid for\nwork nobody did (`opening` 'own' does that, to see it).  A layout changes only as goods turn over, so\nthe report says how much was still picked from the opening stock.  The first days are left out.\n\nWhat an assignment function knows of demand is each item's usual rate, counted over earlier days that\nare not the ones it is run on, and which items are ordered together.",
+      "doc": "small.py -- a small warehouse to run the whole operation on, built from a description's inputs\n(`experiment`).  `python -m Optimization.operation` runs it.\n\nOne goods type of the store (so carts fill, as they do at full size) and a set of fulfillment items\nthat are often ordered together are cut from a generated catalogue.  Every item keeps its own size,\nweight and line quantity.  Lines a day are declared, for each of a channel's own items.\n\nSIZE DECIDES WHAT BOTH CHANNELS SELL: every item that fits a fulfillment bin (`shared` 'none' for no such\nitems).  The catalogue gives an item one channel and one demand, so its demand in the other is ASSUMED:\na rank there drawn to go with its own rank as closely as `shared_popularity` says, and how often the\nother channel's own item of that rank is ordered.  Units on a line stay the item's own.  Each channel keeps\nits lines a day, now spread over more items.\nItems often ordered together in one channel are taken to be so in the other.\n\nEACH RUN GETS THE SAME orders, lead times and opening stock packs, in the same order.  Only the\nstrategy differs.  THE OPENING STOCK IS PLACED BY THE NAIVE PUT IN EVERY RUN, because\nfilling the building costs nothing here: a run that opened with its own layout would be paid for\nwork nobody did (`opening` 'own' does that, to see it).  A layout changes only as goods turn over, so\nthe report says how much was still picked from the opening stock.  The first days are left out.\n\nWhat an assignment function knows of demand is each item's usual rate, counted over earlier days that\nare not the ones it is run on, and which items are ordered together.",
       "kind": "module",
       "signature": null
     },
@@ -10998,6 +11242,13 @@
       "kind": "const",
       "signature": null,
       "value_preview": "{**{name: i.value for name, i in USUAL.items()}, 'seed': 1}"
+    },
+    "Optimization/operation/small.py::_cell": {
+      "decorators": [],
+      "doc": null,
+      "is_async": false,
+      "kind": "function",
+      "signature": "(value: float | None) -> str"
     },
     "Optimization/operation/small.py::_inputs": {
       "decorators": [],
@@ -11012,6 +11263,13 @@
       "is_async": false,
       "kind": "function",
       "signature": "(items: dict, affinity, wanted: int) -> list"
+    },
+    "Optimization/operation/small.py::_share": {
+      "decorators": [],
+      "doc": "In per cent, or None where there is nothing to take a share of.",
+      "is_async": false,
+      "kind": "function",
+      "signature": "(part: float, whole: float) -> float | None"
     },
     "Optimization/operation/small.py::build": {
       "decorators": [],
@@ -11071,7 +11329,7 @@
     },
     "Optimization/operation/small.py::summary": {
       "decorators": [],
-      "doc": "`{(channel, dept): hours a day}` after the warm days, with misses as a share of units.",
+      "doc": "`{(channel, dept): hours a day}` after the warm days, with misses as a share of units.  A share of nothing\nis None.",
       "is_async": false,
       "kind": "function",
       "signature": "(result: dict) -> dict"
@@ -17928,7 +18186,7 @@
     },
     "Optimization/simconfig/tasks.py::Hours": {
       "decorators": [],
-      "doc": "Labour, added in one place: `charge` each task, then read hours by any of `KEYS`.",
+      "doc": "Labour, added in one place: `charge` each task, then read hours by any of `KEYS`.\n\n`work` is the same labour before it is priced: every different event and how often it happened.  With\nthe equations and inputs of `Values.plain` it gives every hour back (`operation.results.replay`).",
       "kind": "class",
       "signature": ""
     },
@@ -17962,11 +18220,25 @@
       "kind": "function",
       "signature": "(self) -> float"
     },
+    "Optimization/simconfig/tasks.py::Hours.work": {
+      "decorators": [],
+      "doc": "`[{'dept', 'channel', 'task', 'columns', 'rows'}]`: a row for every different event, how many times it\nhappened first and then what it was.",
+      "is_async": false,
+      "kind": "function",
+      "signature": "(self) -> list"
+    },
     "Optimization/simconfig/tasks.py::Input": {
       "decorators": [],
       "doc": null,
       "kind": "class",
       "signature": "(NamedTuple)"
+    },
+    "Optimization/simconfig/tasks.py::Input.changed": {
+      "decorators": [],
+      "doc": "With another value.  Its note was about the old one, so it says so.",
+      "is_async": false,
+      "kind": "function",
+      "signature": "(self, value, source: str='declared') -> 'Input'"
     },
     "Optimization/simconfig/tasks.py::PACK": {
       "decorators": [],
@@ -18097,10 +18369,17 @@
     },
     "Optimization/simconfig/tasks.py::Values.but": {
       "decorators": [],
-      "doc": "These values with some changed; the unit is kept and the new source recorded.",
+      "doc": "These values with some changed; the unit is kept, the new source recorded, and the note says what\nthe value was.",
       "is_async": false,
       "kind": "function",
       "signature": "(self, source: str='declared', **values: float) -> 'Values'"
+    },
+    "Optimization/simconfig/tasks.py::Values.plain": {
+      "decorators": [],
+      "doc": "These values and every task's equations as plain data, to price `Hours.work` without this module.",
+      "is_async": false,
+      "kind": "function",
+      "signature": "(self) -> dict"
     },
     "Optimization/simconfig/tasks.py::Values.record": {
       "decorators": [],

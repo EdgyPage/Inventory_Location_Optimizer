@@ -51,10 +51,13 @@ tomorrow, so the number of putters can change what is missed. Goods shelved toda
 Picking has no cutoff: the day's picks are all done and the finish time is reported. Every comparison uses the same
 worker counts, and the report states them.
 
-**Items both channels sell.** Every item that fits a fulfillment bin is sold by both. It is bought for the site, with no
+**Items both channels sell.** Every item that fits a fulfillment bin is sold by both. (Their demand in the second channel is
+assumed until [the generator makes such items itself](issues/25-generate-items-sold-in-both-channels.md).) It is bought for the site, with no
 channel, and gets one when it is packed: fulfillment is filled to its level first and the store takes the rest. User: "i want to be able to utillize the larger
 store inventory before triggering a fulfillment reorder."
 
+- **Sold in both is not stocked in both** (agreed, not built yet). Fulfillment stocks an item only where one filled bin saves more picking time
+  than it costs to fill ([the rule](issues/26-choose-which-items-fulfillment-stocks.md)).
 - **A shortage is filled the same day.** What fulfillment's shelf cannot fill, the store's pickers pick from the store's shelf, at the
   store's times, after the store's own orders.
 - **The site buys** an item when the store falls to its reorder point, or when both channels together fall to the sum of theirs.

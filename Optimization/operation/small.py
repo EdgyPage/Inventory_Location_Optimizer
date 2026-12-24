@@ -1,5 +1,5 @@
 """small.py -- a small warehouse to run the whole operation on, built from a description's inputs
-(`experiment`, which is also the command that runs it).
+(`experiment`).  `python -m Optimization.operation` runs it.
 
 One goods type of the store (so carts fill, as they do at full size) and a set of fulfillment items
 that are often ordered together are cut from a generated catalogue.  Every item keeps its own size,
@@ -263,9 +263,10 @@ def run(cut: dict, strategy: Strategy, s: dict, values: dict | None = None) -> d
         raise ValueError(f"opening must be naive or own, got {s['opening']!r}")
     site.stock_up(random.Random(f'{s["seed"]}/stock'), BINS['naive'] if s['opening'] == 'naive' else None)
     filled = time.perf_counter() - t0
-    rows = []
+    rows, work = [], []
     for demand in script:
         d = site.run_day(demand)
+        work.append(d.hours.work())
         rows.append({'hours': [[*k, h] for k, h in sorted(d.hours.by('dept', 'channel', 'action').items())],
                      'ordered': dict(d.ordered), 'missed': dict(d.missed), 'loads_put': dict(d.loads_put),
                      'picked': dict(d.picked), 'from_store': d.from_store, 'moved': d.moved,
@@ -276,29 +277,40 @@ def run(cut: dict, strategy: Strategy, s: dict, values: dict | None = None) -> d
                      'finish_h': {k: v / 3600 for k, v in d.finish_s.items()},
                      'pallets_unpacked': d.pallets_unpacked, 'pallets_unloaded': d.pallets_unloaded,
                      'pallets_in_yard': d.pallets_in_yard})
-    return {'strategy': dataclasses.asdict(strategy), 'settings': s, 'days': rows, 'fill_seconds': filled,
+    times = {v.name: v.plain() for v in (*(c.values for c in site.channels), site.values)}
+    return {'strategy': dataclasses.asdict(strategy), 'settings': s, 'days': rows, 'work': work, 'times': times,
+            'fill_seconds': filled,
             'aisles': {c.name: len(c.shelves.aisles) for c in site.channels},
             'bins': {c.name: c.shelves.n_bins for c in site.channels},
             'items': {c.name: len(c.orders) for c in site.channels}, 'shared_items': len(site.stock.shared),
             'run_seconds': time.perf_counter() - t0}
 
 
+def _share(part: float, whole: float) -> float | None:
+    """In per cent, or None where there is nothing to take a share of."""
+    return 100.0 * part / whole if whole else None
+
+
+def _cell(value: float | None) -> str:
+    return f' {"-" if value is None else format(value, ".2f"):>9}'
+
+
 def summary(result: dict) -> dict:
-    """`{(channel, dept): hours a day}` after the warm days, with misses as a share of units."""
+    """`{(channel, dept): hours a day}` after the warm days, with misses as a share of units.  A share of nothing
+    is None."""
     rows = result['days'][result['settings']['warm']:]
     out: dict = defaultdict(float)
     for r in rows:
         for dept, channel, _action, h in r['hours']:
             out[channel, dept] += h / len(rows)
     for c in ('store', 'fulfillment'):
-        out[c, 'missed %'] = 100.0 * sum(r['missed'].get(c, 0) for r in rows) / max(
-            1, sum(r['ordered'].get(c, 0) for r in rows))
-        out[c, '% from opening'] = 100.0 * sum(r['picked_from_opening'].get(c, 0) for r in rows) / max(
-            1, sum(r['picked'].get(c, 0) for r in rows))
+        out[c, 'missed %'] = _share(sum(r['missed'].get(c, 0) for r in rows), sum(r['ordered'].get(c, 0) for r in rows))
+        out[c, '% from opening'] = _share(sum(r['picked_from_opening'].get(c, 0) for r in rows),
+                                          sum(r['picked'].get(c, 0) for r in rows))
         out[c, 'aisles picked'] = sum(r['aisles_picked'].get(c, 0) for r in rows) / len(rows)
     from_store = sum(r['from_store'] for r in rows)         # of all units picked for fulfillment's orders
-    out['fulfillment', '% from store'] = 100.0 * from_store / max(
-        1, from_store + sum(r['picked'].get('fulfillment', 0) for r in rows))
+    out['fulfillment', '% from store'] = _share(
+        from_store, from_store + sum(r['picked'].get('fulfillment', 0) for r in rows))
     return dict(out)
 
 
@@ -308,21 +320,20 @@ def table(results: list) -> str:
         raise ValueError('these runs differ in more than their bins')
     sums = {r['strategy']['bins']: summary(r) for r in results}
     rules = list(sums)
-    lines = [f'{"":28}' + ''.join(f'{r:>10}' for r in rules)]
+    lines = [f'{"":28}' + ''.join(f' {r:>9}' for r in rules)]
     for c in ('store', 'fulfillment'):
         for what in ('packing', 'put-away', 'picking', 'cart swaps', 'moves', 'handoffs'):
             if what in ('moves', 'handoffs') and not any(sums[r].get((c, what)) for r in rules):
                 continue
             lines.append(f'{c + " " + what + " h/day":28}' + ''.join(
-                f'{sums[r].get((c, what), 0.0):10.2f}' for r in rules))
+                _cell(sums[r].get((c, what), 0.0)) for r in rules))
         for what in ('aisles picked', 'missed %', '% from opening'):
-            lines.append(f'{c + " " + what:28}' + ''.join(f'{sums[r][c, what]:10.2f}' for r in rules))
+            lines.append(f'{c + " " + what:28}' + ''.join(_cell(sums[r][c, what]) for r in rules))
     lines.append(f'{"fulfillment % from store":28}' + ''.join(
-        f'{sums[r]["fulfillment", "% from store"]:10.2f}' for r in rules))
+        _cell(sums[r]['fulfillment', '% from store']) for r in rules))
     if any(sums[r].get(('site', 'handoffs')) for r in rules):
         lines.append(f'{"site handoffs h/day":28}' + ''.join(
-            f'{sums[r].get(("site", "handoffs"), 0.0):10.2f}' for r in rules))
+            _cell(sums[r].get(('site', 'handoffs'), 0.0)) for r in rules))
     lines.append(f'{"total h/day":28}' + ''.join(
-        f'{sum(h for (_c, d), h in sums[r].items() if d != "aisles picked" and "%" not in d):10.2f}'
-        for r in rules))
+        _cell(sum(h for (_c, d), h in sums[r].items() if d != 'aisles picked' and '%' not in d)) for r in rules))
     return '\n'.join(lines)

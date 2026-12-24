@@ -181,4 +181,17 @@ One id is never two different runs, and one run in two experiments has one id. I
 **It leaves out on purpose** what [Design how the formulas are confirmed](10-design-the-experiment.md) has still to settle with the user: how many
 repeats, how close counts as confirmed, and what counts as a win.
 
-**Next:** saved results that carry their inputs, equations and code version, and reports read only from those.
+**2026-12-23: saved results,** `results.py` and `__main__.py`. Each run is one file with its description, the commit and a hash of every
+source file a run can reach, the inputs with unit and source, the equations as text, and every different task event of every
+day with how often it happened. A report, a trace and a check read only those files.
+
+- **Every hour is rebuilt from its file before it is saved,** with the equations and inputs in the file and not the task module, so
+  it can be rebuilt after the code changes. Counts such as units missed cannot: only the same code gives them again.
+- **The same run from one commit is the same file,** byte for byte on one computer. A stopped experiment goes on where it was. Results of
+  different code never share a folder.
+- **Size:** about 0.13 MB a run for 40 days of 300 store and 300 fulfillment items. At 400,000 items the events may need grouping; decide then.
+- **Left out:** how sure an input is, natural variation, and error ranges, which wait for
+  [Give every input a value, a spread and a certainty](21-give-every-input-its-variation.md).
+
+**Next:** [Generate items sold in both channels](25-generate-items-sold-in-both-channels.md), then
+[Design how the formulas are confirmed](10-design-the-experiment.md) with the user.
