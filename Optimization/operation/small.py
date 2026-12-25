@@ -105,6 +105,23 @@ RANGES: dict = {
     'coverage_days': (5.0, 20.0),
     'safety_days': (1.0, 4.0),
 }
+
+
+def _in_both(**times) -> dict:
+    return {f'{channel}.{time}': value for channel in ('store', 'fulfillment') for time, value in times.items()}
+
+
+#: `{what: (low, high)}` for the task times, agreed and assumed as `RANGES` is.  Each is a `change` that `experiment.describe` takes, made in
+#: both channels at once.  A pace multiplies the time.  A cart has no high: it cannot be fuller than full.
+TIME_RANGES: dict = {
+    'walking': (_in_both(pace_walk=0.8), _in_both(pace_walk=1.3)),
+    'stopping at a bin': (_in_both(pace_stop=0.8), _in_both(pace_stop=1.3)),
+    'handling': (_in_both(pace_hands=0.8), _in_both(pace_hands=1.3)),
+    'packing': (_in_both(pace_pack=0.8), _in_both(pace_pack=1.3)),
+    'cart change': (_in_both(drop_s=10.0, collect_s=15.0), _in_both(drop_s=90.0, collect_s=120.0)),
+    'aisles to a cart exchange point': (_in_both(swap_group=4.0), _in_both(swap_group=40.0)),
+    'cart filled to 70%': ({'store.cart': 87_500.0, 'fulfillment.cart': 17_500.0},),
+}
 #: Every department a line of the summary can be about.
 DEPARTMENTS = ('packing', 'put-away', 'picking', 'cart swaps', 'moves', 'handoffs')
 #: The usual settings as plain values, with the seed every run also needs.

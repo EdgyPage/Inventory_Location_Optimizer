@@ -10571,6 +10571,11 @@
       "src": "Optimization/operation/small.py"
     },
     {
+      "dst": "Optimization/operation/small.py::_in_both",
+      "kind": "calls",
+      "src": "Optimization/operation/small.py"
+    },
+    {
       "dst": "Optimization/operation/small.py::_inputs",
       "kind": "calls",
       "src": "Optimization/operation/small.py"
@@ -41678,6 +41683,14 @@
       "kind": "function",
       "module": "Optimization/operation/small.py",
       "name": "_cell",
+      "public": false
+    },
+    {
+      "file": "Optimization/operation/small.py",
+      "id": "Optimization/operation/small.py::_in_both",
+      "kind": "function",
+      "module": "Optimization/operation/small.py",
+      "name": "_in_both",
       "public": false
     },
     {

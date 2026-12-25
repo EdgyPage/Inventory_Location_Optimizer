@@ -183,13 +183,12 @@ Redrawn from the first destination, which was built to test that claim.
 
 ## Not yet specified
 
-- **What the store channel is for** beyond its own sales. It also stores overflow for fulfillment; whether
-  it is a second regime worth sweeping hangs on 24.
-- **The rebuild's order and its answer-key protocol** -- hangs on 09.
-- **Later tooling** -- shards, nightly, fingerprinted fixtures, phased builds. Hangs on 09, since
-  the suite it would shard may not survive.
+- **What the store channel is for** beyond its own sales. It sells every item, and stores what fulfillment does not
+  stock or runs out of; whether it is a second regime worth sweeping is for the experiments step.
+- **Later tooling** -- shards, nightly, fingerprinted fixtures, phased builds. Waits until the redesign is done,
+  as the Notes say; the suite stays, since nothing is retired.
 - **Who the evidence is for**, and what they must see to believe it: the site, the reader personas
-  and the narrative. Hangs on 10.
+  and the narrative. For the reports step.
 - **The published archive** -- which existing results still stand beside a redesigned model.
 
 ## Out of scope

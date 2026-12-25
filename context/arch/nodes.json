@@ -11748,6 +11748,13 @@
       "kind": "function",
       "signature": "(value: float | None) -> str"
     },
+    "Optimization/operation/small.py::_in_both": {
+      "decorators": [],
+      "doc": null,
+      "is_async": false,
+      "kind": "function",
+      "signature": "(**times) -> dict"
+    },
     "Optimization/operation/small.py::_inputs": {
       "decorators": [],
       "doc": null,

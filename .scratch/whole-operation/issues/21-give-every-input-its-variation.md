@@ -101,3 +101,36 @@ each line by itself. Usual: 6.71 hours a day, 0.193% of units missed. The plan (
 | safety days | 1 | 2 | 4 |
 
 Left at their usual values: lines in an order (no change could be told from chance) and swings from day to day (pure chance, decided in ticket 10).
+
+## Third group: task times and carts
+
+Measured 2026-12-24 as the second group was (naive put, 500 items, days 31 to 130, 8 seeds, same seed against same seed), each change made in both channels. Usual: 6.71 hours a day. A pace multiplies the time, so 1.3 is 30% slower.
+
+| setting | hours |
+|---|---|
+| walking pace 0.8 / 1.3 | -7.7% ± 0.1 / +11.8% ± 0.2 |
+| stop pace 0.8 / 1.3 | -4.2% ± 0.1 / +6.2% ± 0.1 |
+| handling pace (weight and volume) 0.8 / 1.3 | -3.7% ± 0.3 / +5.9% ± 0.2 |
+| packing pace 0.8 / 1.3 | -1.9% / +2.9% |
+| lifting pace 0.8 / 1.3 | -0.5% ± 0.1 / +0.6% ± 0.1 |
+| setting and raising a pallet 0.8 / 1.3 | -0.4% / +0.5% |
+| cart change, drop and collect: 10 and 15 s / 90 and 120 s (usual 30 and 45) | -4.0% / +10.3% ± 0.2 |
+| aisles that share a cart exchange point: 4 / 40 (usual 10) | -0.9% / +4.9% ± 0.1 |
+| cart 0.7 of its usual size | +13.7% ± 0.2 |
+
+**Checked by two others.** On 4 seeds and 5 settings (cart size, both exchange distances, the slow cart change, slow walking) the full site gives the same change in hours to within 0.1 point. The two share the orders, stock levels and task times, so
+that does not check those. **No effect on missed units is shown**, with 17 settings tried; the one that looked clear went away on 12 new seeds.
+
+**These times also choose what fulfillment stocks**, by the stocking rule, so the hours hold both the time itself and that choice: slow walking takes the items stocked there from 409 to 385 of 418, the small cart to 383. With the stocked items held
+as they were, on 4 seeds, the small cart costs 15.2% and not 13.8%, slow walking 11.2% and not 11.8%. The cart size is one number for picking and put-away, and it also sets how long digging takes.
+
+**Agreed with the user, 2026-12-24.** All assumed; the designed times stay the usual ones. In `small.TIME_RANGES`, one changed at a time, in both channels.
+
+| input | low | usual | high |
+|---|---|---|---|
+| pace of walking, stopping, handling and packing, each by itself | 0.8 | 1 | 1.3 |
+| cart change, drop and collect together | 25 s | 75 s | 210 s |
+| aisles that share a cart exchange point | 4 | 10 | 40 |
+| how full a cart gets | 70% | 100% | none |
+
+Left at their usual values: lifting, and setting and raising a pallet. Look at them again with rules that choose bins by those times. What fulfillment stocks still follows the times, and the report shows that apart from the time itself.

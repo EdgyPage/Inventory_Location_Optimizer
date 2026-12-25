@@ -403,3 +403,15 @@ def test_the_ranges_to_try_are_values_an_experiment_takes():
         assert size(low) < size(usual.value) < size(high), name
         for value in (low, high):
             assert ex.setting(name, usual.changed(value)).value == value
+
+
+def test_the_task_times_to_try_are_changes_an_experiment_takes():
+    """Each in both channels, on its own side of the usual one, and nothing else changed."""
+    usual = _experiment().values
+    for what, sides in small.TIME_RANGES.items():
+        for change, way in zip(sides, (-1, 1)):
+            values = _experiment(change).values
+            moved = {f'{c}.{n}': (values[c][n], usual[c][n]) for c in usual for n in usual[c].inputs if values[c][n] != usual[c][n]}
+            assert set(moved) == set(change) and {k.split('.')[0] for k in change} == {'store', 'fulfillment'}, what
+            assert all((new - old) * way > 0 for new, old in moved.values()), what
+    assert all(low == pytest.approx(0.7 * usual[k.split('.')[0]]['cart']) for k, low in small.TIME_RANGES['cart filled to 70%'][0].items())
