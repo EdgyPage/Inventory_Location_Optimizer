@@ -152,7 +152,7 @@ def test_the_loads_are_handed_on_as_put_away_gets_them(monkeypatch):
 
 
 def test_transit_is_drawn_by_the_seed():
-    draws = lambda seed, which: [getattr(small.prepare(CUT, {**BUSY, 'days': 1, 'seed': seed}), which)._lead_days(n) for n in range(60)]
+    draws = lambda seed, which: [getattr(small.prepare(CUT, {**BUSY, 'days': 1, 'seed': seed}), which)()._lead_days(n) for n in range(60)]
     assert draws(1, 'receiving') == draws(1, 'receiving') != draws(2, 'receiving')
     assert draws(1, 'receiving_before') != draws(1, 'receiving')
     values = small.usual_values(BUSY)

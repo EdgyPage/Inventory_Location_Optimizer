@@ -2,8 +2,8 @@
 
 THE SITE'S OWN RULES on units alone.  Trailers, the dock, packing, who gets what, whose shelf fills an order and when to
 buy are `receiving`, `packing` and `stock`, unchanged; only the shelves are replaced, by the packs of each item with no
-place.  So it is a calculation and not a second set of rules.  Its days take about a tenth of the full site's; what is prepared
-before the first is the same for both.
+place.  So it is a calculation and not a second set of rules.  Without limits its days take about a tenth of the full site's; what is
+prepared before the first is the same for both, and a rule for bins that is asked takes as long as it does there.
 
 PUTTERS AND BINS reach back to stock in one way: goods put away later are picked later.  Left alone, every pack is put away the day
 it is ready, in a bin of its own, and is picked from tomorrow.  Given `Limits`, a pack takes the smallest kind of bin that suits it and has
@@ -28,14 +28,15 @@ import random
 from collections import Counter, defaultdict
 from concurrent.futures import ProcessPoolExecutor
 from dataclasses import replace
-from typing import Any, NamedTuple, Sequence
+from functools import partial
+from typing import Callable, NamedTuple, Sequence
 
 import numpy as np
 
 from Optimization.operation.clock import Crew
 from Optimization.operation.handoffs import hand_over
 from Optimization.operation.packing import Goods, Packing, packs_of
-from Optimization.operation.places import Naive
+from Optimization.operation.places import Asked, Naive
 from Optimization.operation.stock import SiteStock, Stock
 from Optimization.operation.strategy import TRAILERS, Strategy
 from Optimization.simconfig.tasks import Hours
@@ -100,7 +101,7 @@ class Limits(NamedTuple):
     """What holds put-away back."""
     bins: dict              # {channel: {kind of bin: [how many each aisle has]}}
     putters: int            # in each channel
-    places: Any             # which bin a pack goes to and how long a load takes (`places.Naive`)
+    places: Callable        # () -> which bin a pack goes to and how long a load takes (`places.Places`), new for each run
 
 
 class Waiting(NamedTuple):
@@ -119,7 +120,7 @@ class Units:
         if s['store_keeps'] != 'level':
             raise ValueError("goods moved between channels are not covered: store_keeps must be 'level'")
         p = prepared
-        self.receiving, self.day_seconds, self.next_trailer = p.receiving, s['day_hours'] * 3600.0, TRAILERS[strategy.trailer]
+        self.receiving, self.day_seconds, self.next_trailer = p.receiving(), s['day_hours'] * 3600.0, TRAILERS[strategy.trailer]
         self.values = {**p.times, 'site': replace(p.times['store'], name='site')}
         self.shelves = {name: Packs(newer) for name in p.levels}
         self.stock = SiteStock({name: Stock(p.items[name], p.levels[name], self.shelves[name]) for name in p.levels}, s['store_keeps'])
@@ -131,7 +132,7 @@ class Units:
         for name, levels in p.levels.items():
             for sku, (_at, up_to) in levels.items():
                 self.stock.open_with(name, sku, up_to)
-        self.limits, self.day = limits, 0
+        self.limits, self.day, self.places = limits, 0, limits.places() if limits else None
         self.queue: list = []                           # `Waiting`, not put away
         self.put: list = []                             # `Waiting`, put away today
         self.no_bin: list = []                          # `Load`s, or what is left of one
@@ -146,7 +147,7 @@ class Units:
             packs = [u for sku in sorted(levels) for u in packs_of(p.items[name][sku], levels[sku][1])]
             rng.shuffle(packs)
             loads = [x for u in packs for x in self.packing.stage([u], p.times[name])] + self.packing.send_part_carts()
-            self._assign(loads)
+            self._assign(loads, opening=True)
             if self.no_bin:
                 raise ValueError(f'{name}: the warehouse cannot hold its own opening stock')
             for w in self.queue:
@@ -154,18 +155,18 @@ class Units:
                     self.shelves[name].add(u, bin_, 0)
             self.queue = []
 
-    def _assign(self, loads: Sequence) -> None:
+    def _assign(self, loads: Sequence, opening: bool = False) -> None:
         """A bin for every pack, of the smallest kind that suits it with one free, in the aisle and the order the rule says; taken at once."""
         for load in loads:
-            bins, trip = (self.limits.places.place(load.channel, load.units, self.free[load.channel]) if self.limits else
-                          ([(binkey_of(u), 0, 0) for u in load.units], range(len(load.units))))
+            bins, trip, left = (self.places.place(load.channel, load.units, self.free[load.channel], opening) if self.places else
+                                ([(binkey_of(u), 0, 0) for u in load.units], range(len(load.units)), []))
             held = [i for i, b in enumerate(bins) if b is not None]
             if held:
                 at = {i: n for n, i in enumerate(held)}
                 self.queue.append(Waiting(load.at, load.channel, tuple(load.units[i] for i in held), tuple(bins[i] for i in held),
                                           tuple(at[i] for i in trip)))
-            if len(held) < len(bins):
-                self.no_bin.append(load._replace(units=tuple(u for u, b in zip(load.units, bins) if b is None)))
+            if left:
+                self.no_bin.append(load._replace(units=tuple(load.units[i] for i in left)))
 
     def _put_away(self) -> dict:
         """The loads in the order they are ready, until the day ends; `{channel: loads left}`."""
@@ -186,7 +187,7 @@ class Units:
 
     def seconds(self, w: Waiting) -> float:
         """A putter's, for a load; none without limits."""
-        return self.limits.places.load(w.channel, w.units, w.bins, w.trip) if self.limits else 0.0
+        return self.places.load(w.channel, w.units, w.bins, w.trip) if self.places else 0.0
 
     def _shelve(self, day: int) -> None:
         for w in self.put:
@@ -204,6 +205,7 @@ class Units:
             if self.free:
                 for kind, aisle, n in shelf.emptied:
                     self.free[name][kind][aisle][n] = True
+                self.places.release(name, shelf.emptied)
             shelf.asked.clear(), shelf.emptied.clear(), shelf.stops.clear()
             shelf.day = self.day
         again, self.no_bin = [x._replace(at=0.0) for x in self.no_bin], []
@@ -267,11 +269,11 @@ def bins_needed(prepared, s: dict) -> dict:
     return most
 
 
-def limits(prepared, s: dict, need: dict | None = None) -> Limits:
-    """The bins of the building `small.build` would build, its putters, and the naive put."""
+def limits(prepared, strategy: Strategy, s: dict, need: dict | None = None) -> Limits:
+    """The bins of the building `small.build` would build, its putters, and the strategy's rule for bins."""
     plan, need = prepared.plan, need or bins_needed(prepared, s)
     return Limits({name: {k: [len(plan.aisle(k)[0])] * plan.rack(k, n).aisles for k, n in kinds.items()} for name, kinds in need.items()},
-                  s['putters'], Naive(prepared))
+                  s['putters'], partial(Naive, prepared) if strategy.bins == 'naive' else partial(Asked, prepared, need, strategy, s))
 
 
 def run(cut: dict, strategy: Strategy, s: dict, values: dict | None = None, limited: bool = False, packs: bool = False) -> dict:
@@ -279,7 +281,7 @@ def run(cut: dict, strategy: Strategy, s: dict, values: dict | None = None, limi
     number of its bins hold it back (`Limits`).  `packs`: also every pack, `[item, units, kind of bin, day put away, [[day, units picked]]]`."""
     from Optimization.operation.small import prepare                    # which asks this module how many bins to build
     p = prepare(cut, s, values)
-    site = Units(p, strategy, s, limits(p, s) if limited else None)
+    site = Units(p, strategy, s, limits(p, strategy, s) if limited else None)
     days = [site.run_day(demand) for demand in p.script]
     site.end()
     log = {'packs': {c: [[x.sku, x.units, list(x.bin[0]), x.day, x.picks] for x in shelf.every] for c, shelf in site.shelves.items()}} if packs else {}

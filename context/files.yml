@@ -1134,13 +1134,16 @@ files:
     purpose: "Which bin a rule gives each pack of a load and how long the putter takes, for the naive put: what another rule for bins would replace."
     layer: "optimization"
     key_symbols:
+      - {name: "Places", file: "Optimization/operation/places.py", kind: "class"}
       - {name: "Naive", file: "Optimization/operation/places.py", kind: "class"}
+      - {name: "Asked", file: "Optimization/operation/places.py", kind: "class"}
     notes: ""
   "Optimization/operation/putaway.py":
     purpose: "One channel's loads given bins by the assignment function and put away until the day ends, the rest carried over."
     layer: "optimization"
     key_symbols:
       - {name: "Queued", file: "Optimization/operation/putaway.py", kind: "class"}
+      - {name: "check_choice", file: "Optimization/operation/putaway.py", kind: "function"}
       - {name: "PutAway", file: "Optimization/operation/putaway.py", kind: "class"}
     notes: ""
   "Optimization/operation/receiving.py":
@@ -1192,6 +1195,7 @@ files:
       - {name: "build_aisles", file: "Optimization/operation/small.py", kind: "function"}
       - {name: "Prepared", file: "Optimization/operation/small.py", kind: "class"}
       - {name: "prepare", file: "Optimization/operation/small.py", kind: "function"}
+      - {name: "channels_of", file: "Optimization/operation/small.py", kind: "function"}
       - {name: "build", file: "Optimization/operation/small.py", kind: "function"}
       - {name: "run", file: "Optimization/operation/small.py", kind: "function"}
       - {name: "summary", file: "Optimization/operation/small.py", kind: "function"}
@@ -6069,6 +6073,12 @@ files:
       - {name: "test_a_days_picking_by_hand", file: "Tests/unit/test_operation_labour.py", kind: "function"}
       - {name: "test_the_hours_of_every_department_are_near_the_full_sites", file: "Tests/unit/test_operation_labour.py", kind: "function"}
       - {name: "test_the_hours_follow_the_task_times_given", file: "Tests/unit/test_operation_labour.py", kind: "function"}
+      - {name: "test_the_rule_itself_is_asked_and_priced_as_the_full_site_does", file: "Tests/unit/test_operation_labour.py", kind: "function"}
+      - {name: "test_a_rule_that_looks_at_what_is_not_kept_is_refused", file: "Tests/unit/test_operation_labour.py", kind: "function"}
+      - {name: "test_a_rule_is_held_to_its_answer_as_the_full_site_holds_it", file: "Tests/unit/test_operation_labour.py", kind: "function"}
+      - {name: "test_a_rule_that_works_the_cart_its_own_way_in_a_building_short_of_bins", file: "Tests/unit/test_operation_labour.py", kind: "function"}
+      - {name: "test_what_is_prepared_can_be_used_again", file: "Tests/unit/test_operation_labour.py", kind: "function"}
+      - {name: "test_the_rules_shelves_are_the_sites", file: "Tests/unit/test_operation_labour.py", kind: "function"}
       - {name: "Fixed", file: "Tests/unit/test_operation_labour.py", kind: "class"}
       - {name: "test_it_is_the_full_sites_put_away_when_a_load_takes_as_long_in_both", file: "Tests/unit/test_operation_labour.py", kind: "function"}
       - {name: "test_enough_putters_and_bins_hold_nothing_back", file: "Tests/unit/test_operation_labour.py", kind: "function"}

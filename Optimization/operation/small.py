@@ -30,7 +30,8 @@ import os
 import random
 import time
 from collections import Counter, defaultdict, deque
-from typing import Mapping, NamedTuple
+from functools import partial
+from typing import Callable, Mapping, NamedTuple
 
 from Optimization.config.channels import fulfillment_pick_config
 from Optimization.operation.day import Channel, Site
@@ -288,8 +289,8 @@ class Prepared(NamedTuple):
     plan: _Plan
     choice: Choice
     levels: dict            # `{channel: {sku: (reorder point, level)}}`
-    receiving: Receiving
-    receiving_before: Receiving
+    receiving: Callable         # () -> a dock and trailers as they are before the first day, new each time
+    receiving_before: Callable  # the same for the earlier days
 
 
 def prepare(cut: dict, s: dict, values: dict | None = None) -> Prepared:
@@ -297,6 +298,8 @@ def prepare(cut: dict, s: dict, values: dict | None = None) -> Prepared:
     every setting of `DEFAULTS`; `values` is `{channel: Values}`, the usual ones if left out.  A one-way channel's lane
     is the length of its aisles."""
     values = values or usual_values(s)
+    if s['opening'] not in ('naive', 'own'):
+        raise ValueError(f"opening must be naive or own, got {s['opening']!r}")
     #: What a pallet costs to pass on belongs to no channel, so both must say the same.
     for time_ in ('landed_s', 'landed_delay_s'):
         if len({v[time_] for v in values.values()}) > 1:
@@ -334,13 +337,11 @@ def prepare(cut: dict, s: dict, values: dict | None = None) -> Prepared:
             return drawn[n]
         return Receiving(dock_pallets=pallets / s['dock_load'], lead_days=lead_days)
     return Prepared([script[d] for d in range(s['days'])], [before[d] for d in range(s['history_days'])], known, links, items, times,
-                    plan, choice, levels, receiving('leads'), receiving('leads/before'))
+                    plan, choice, levels, partial(receiving, 'leads'), partial(receiving, 'leads/before'))
 
 
-def build(cut: dict, strategy: Strategy, s: dict, values: dict | None = None) -> tuple:
-    """`(site, [{channel: orders.Day}])` for one strategy: what is `prepare`d, with aisles built for it."""
-    p = prepare(cut, s, values)
-    need = bins_needed(p, s)
+def channels_of(p: Prepared, need: Mapping, strategy: Strategy, s: dict) -> list:
+    """Both channels with their aisles empty: bins for what is `need`ed at once, `{channel: {kind of bin: packs}}`."""
     Aisle.next_aisle_id = 1
     channels = []
     for name in ('store', 'fulfillment'):
@@ -348,7 +349,15 @@ def build(cut: dict, strategy: Strategy, s: dict, values: dict | None = None) ->
         aisles = build_aisles(need[name], *p.plan.building)
         channels.append(Channel(name, p.items[name], p.levels[name], Shelves(aisles, book), Prices(p.times[name], book),
                                 BINS[strategy.bins], s['putters'], s['pickers'], PICKS[strategy.picks]))
-    site = Site(channels, p.receiving, packers=s['packers'], day_seconds=s['day_hours'] * 3600.0,
+    return channels
+
+
+def build(cut: dict, strategy: Strategy, s: dict, values: dict | None = None) -> tuple:
+    """`(site, [{channel: orders.Day}])` for one strategy: what is `prepare`d, with aisles built for it."""
+    p = prepare(cut, s, values)
+    need = bins_needed(p, s)
+    channels = channels_of(p, need, strategy, s)
+    site = Site(channels, p.receiving(), packers=s['packers'], day_seconds=s['day_hours'] * 3600.0,
                 next_trailer=TRAILERS[strategy.trailer], store_keeps=s['store_keeps'])
     #: What fulfillment sells and stocks, and for each shared item what a filled bin saves there, the bins it takes up
     #: and the bins filled a day.
@@ -366,8 +375,6 @@ def run(cut: dict, strategy: Strategy, s: dict, values: dict | None = None, pack
     pick (`stock.PackLog`)."""
     t0 = time.perf_counter()
     site, script = build(cut, strategy, s, values)
-    if s['opening'] not in ('naive', 'own'):
-        raise ValueError(f"opening must be naive or own, got {s['opening']!r}")
     if packs:
         for c in site.channels:
             c.stock.log = PackLog()

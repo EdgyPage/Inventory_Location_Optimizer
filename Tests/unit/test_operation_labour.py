@@ -12,7 +12,7 @@ import pytest
 
 from Optimization.operation import small, units
 from Optimization.operation.labour import labour, picking_seconds
-from Optimization.operation.places import Naive
+from Optimization.operation.places import Asked, Naive
 from Optimization.operation.strategy import Strategy
 from Optimization.simconfig.models.pick import cart_changes, swap_inches
 from Optimization.simconfig.tasks import PUT, PUT_PALLET, SWAP, WAY_OUT
@@ -60,7 +60,8 @@ def test_a_load_goes_where_the_naive_put_takes_it():
         offer = lambda u: [{n: row for n, row in ((n, [b for b in row if b.key not in taken]) for n, row in bins.get(k, {}).items()) if row}
                            for k in Shelves._suits(u)]
         want = naive_put(load, offer, lambda u, b: taken.add(b.key), reach, one_way=bool(v.lane))
-        got, trip = places.place(channel, load, free)
+        got, trip, left = places.place(channel, load, free)
+        assert [id(load[i]) for i in left] == [id(q.unit) for q in want if q.bin is None]
         assert [got[i] for i in trip] == [q.bin.key for q in want if q.bin is not None]
         assert [id(load[i]) for i in trip] == [id(q.unit) for q in want if q.bin is not None] and got.count(None) == sum(q.bin is None for q in want)
         assert not any(free[k][a][n] for k, a, n in taken)
@@ -73,9 +74,7 @@ def test_a_pallet_and_a_cart_by_hand():
     orders = list(p.items['fulfillment'].values())[:3]
     pack = lambda o, kind: SimpleNamespace(order=o, quantity=2, unit_category=kind)
     here, there = ('z',), ('a',)
-    spots = lambda *rows: tuple(np.array(x) for x in zip(*rows))
-    places._spots = {('fulfillment', here): spots((20.0, 24.0, 0.0), (10.0, 48.0, 0.0)), ('fulfillment', there): spots((0.0, 0.0, 0.0), (70.0, 48.0, 0.0)),
-                     ('store', here): spots((5.0, 5.0, 0.0), (300.0, 90.0, 0.0))}
+    places.plan = SimpleNamespace(aisle=lambda kind: ({here: ((20.0, 24.0), (10.0, 48.0)), there: ((0.0, 0.0), (70.0, 48.0)), ('p',): ((5.0, 5.0), (300.0, 90.0))}[kind], 0.0))
     took = places.load('fulfillment', [pack(o, 'fulfillment') for o in orders], [(here, 0, 0), (there, 2, 1), (here, 0, 1)], (2, 0, 1))
     size = [o.volume() * 2 for o in orders]
     put = lambda i, walked, lifted, y, others, needed: v.seconds(PUT, walked=walked, lifted=lifted, y=y, w=orders[i].weight, vol=orders[i].volume(),
@@ -83,7 +82,7 @@ def test_a_pallet_and_a_cart_by_hand():
     out = lambda x, y: v.seconds(WAY_OUT, walked=v.lane - x, lifted=y)
     assert took == pytest.approx(put(2, 10.0, 48.0, 48.0, size[0] + size[1], 1) + put(0, 10.0, 24.0, 24.0, size[1], 0) + out(20.0, 24.0)
                                  + put(1, 70.0, 48.0, 48.0, 0.0, 0) + out(70.0, 48.0))
-    assert places.load('store', (pack(orders[0], 'pallet'),), [(here, 1, 1)], (0,)) == pytest.approx(
+    assert places.load('store', (pack(orders[0], 'pallet'),), [(('p',), 1, 1)], (0,)) == pytest.approx(
         p.times['store'].seconds(PUT_PALLET, walked=300.0, lifted=90.0, y=90.0))
 
 
@@ -164,11 +163,103 @@ def test_the_hours_follow_the_task_times_given():
     a, b = labour(CUT, Strategy(), s), labour(CUT, Strategy(), s, slow)
     total = lambda rows, dept: sum(h for d in rows for (k, _c), h in d['hours'].items() if k == dept)
     assert total(b, 'packing') == pytest.approx(2 * total(a, 'packing')) and total(b, 'put-away') < total(a, 'put-away')
-    with pytest.raises(ValueError, match='only the naive put is'):
-        labour(CUT, Strategy(bins='least'), s)
     # Carts that a single pick overflows are no reason to stop.
     tiny = {n: v.but(cart=v['cart'] / 8) for n, v in VALUES.items()}
     assert total(labour(CUT, Strategy(), s, tiny), 'cart swaps') > total(a, 'cart swaps')
+
+
+# ── any rule for bins ────────────────────────────────────────────────────────────────────────
+
+@pytest.mark.parametrize('rule, how', [('least', {}), ('share', {'opening': 'own'}), ('least', {'putters': 1, 'day_hours': 0.4}), ('naive', {}),
+                                       ('least', {'headroom': 1.0, 'aisle_bays': 2, 'aisle_levels': 1, 'putters': 300, 'history_days': 4})])
+def test_the_rule_itself_is_asked_and_priced_as_the_full_site_does(monkeypatch, rule, how):
+    """Each rule against the full site under the same rule: every hour but cart changes, every day, however many goods wait."""
+    s, st = {**BUSY, 'days': 14, **how}, Strategy(bins=rule)
+    if rule == 'naive':                                             # asked for it, too, and not only stated
+        monkeypatch.setattr(units, 'limits', lambda p, strategy, s, need=None, real=units.limits: real(p, strategy, s, need)._replace(
+            places=lambda: Asked(p, need or units.bins_needed(p, s), strategy, s)))
+    says, whole = labour(CUT, st, s), small.run(CUT, st, s)['days']
+    for a, b in zip(says, whole):
+        want = _sums([b])
+        assert a['missed'] == b['missed'] and a['aisles'] == b['aisles_picked']
+        for key in {*a['hours'], *want}:
+            if key[0] != 'cart swaps':
+                assert a['hours'].get(key, 0.0) == pytest.approx(want[key], abs=1e-12), key
+    waits = sum(sum(d['loads_left'].values()) + sum(d['no_bin'].values()) for d in whole)
+    assert (waits > 0) == ('putters' in how)
+    got = sum((Counter({k: h for k, h in d['hours'].items() if k[0] == 'cart swaps'}) for d in says), Counter())
+    assert got['cart swaps', 'fulfillment'] == pytest.approx(_sums(whole)['cart swaps', 'fulfillment'], rel=0.12)
+
+
+@pytest.mark.parametrize('look', ['pickable', '_stock', 'held', 'n_free'])
+def test_a_rule_that_looks_at_what_is_not_kept_is_refused(monkeypatch, look):
+    monkeypatch.setitem(small.BINS, 'nosy', lambda packs, channel: getattr(channel.shelves, look) and small.BINS['naive'](packs, channel))
+    with pytest.raises(NotImplementedError, match=f'shelves.{look}` cannot be priced'):
+        labour(CUT, SimpleNamespace(bins='nosy', trailer=Strategy.trailer, picks=Strategy.picks), {**BUSY, 'days': 6})
+
+
+def test_a_rule_is_held_to_its_answer_as_the_full_site_holds_it(monkeypatch):
+    naive = small.BINS['naive']
+
+    def greedy(packs, channel):
+        puts = naive(packs, channel)
+        spare = next((b for aisles in channel.shelves.free(packs[0]) for bins in aisles.values() for b in bins), None)
+        if spare is not None:
+            channel.shelves.hold(packs[0], spare)
+        return puts
+    for rule, why in ((greedy, 'hold just the bins it gives'), (lambda packs, channel: naive(packs, channel)[1:], 'every unit of the load exactly once')):
+        monkeypatch.setitem(small.BINS, 'faulty', rule)
+        st = SimpleNamespace(bins='faulty', trailer=Strategy.trailer, picks=Strategy.picks)
+        with pytest.raises(ValueError, match=why):
+            labour(CUT, st, {**BUSY, 'days': 6})
+
+
+def test_a_rule_that_works_the_cart_its_own_way_in_a_building_short_of_bins(monkeypatch):
+    """What has no bin is tried again in the order the rule left it, and a run of units alone asks the same rule."""
+    monkeypatch.setitem(small.BINS, 'bottom', lambda packs, channel: small.BINS['naive'](packs[::-1], channel))
+    monkeypatch.setattr('Optimization.operation.strategy.Strategy.__post_init__', lambda self: None)
+    s = {**BUSY, 'days': 30, 'headroom': 1.0, 'aisle_bays': 2, 'aisle_levels': 1, 'putters': 1, 'history_days': 4, 'day_hours': 0.6}
+    for rule in ('bottom', 'share'):
+        st = Strategy(bins=rule)
+        whole, mine = small.run(CUT, st, s)['days'], units.run(CUT, st, s, limited=True)['days']
+        for a, b in zip(whole, mine):
+            for k in ('missed', 'picked', 'loads_left', 'no_bin', 'can_pick', 'bought'):
+                assert a[k] == b[k], (rule, k)
+        assert sum(sum(d['no_bin'].values()) for d in whole) > 20
+
+
+def test_what_is_prepared_can_be_used_again():
+    p = small.prepare(CUT, BUSY)
+    with pytest.raises(ValueError, match='opening must be naive or own'):
+        small.prepare(CUT, {**BUSY, 'opening': 'zzz'})
+    held = units.limits(p, Strategy(bins='share'), {**BUSY, 'days': 3})
+    runs = [[site.run_day(d) for d in p.script[:3]] for site in (units.Units(p, Strategy(bins='share'), BUSY, held) for _ in range(2))]
+    assert runs[0] == runs[1]
+    assert units.bins_needed(p, BUSY) == units.bins_needed(p, BUSY)
+    twice = [[site.run_day(d) for d in p.script[:9]] for site in (units.Units(p, Strategy(), BUSY, units.limits(p, Strategy(), BUSY)) for _ in range(2))]
+    assert twice[0] == twice[1]
+
+
+def test_the_rules_shelves_are_the_sites():
+    """Free bins, and what is known to be in each aisle, are the same after every day."""
+    s, st = {**BUSY, 'days': 10, 'putters': 300}, Strategy(bins='least')
+    p = small.prepare(CUT, s)
+    site = units.Units(p, st, s, units.limits(p, st, s))
+    full, script = small.build(CUT, st, s)
+    full.stock_up(random.Random(f'{s["seed"]}/stock'), small.BINS['naive'])
+    for demand in script:
+        site.run_day(demand)
+        full.run_day({c: x.units for c, x in demand.items()})
+        for c in full.channels:
+            mine, name = site.places.channels[c.name].shelves, c.name
+            free = lambda shelves: {loc for aisles in shelves._free.values() for row in aisles.values() for loc in row}
+            assert free(mine) == free(c.shelves) and not mine.held
+            packs = lambda book: Counter({(a, *k): n for a, shelf in book._held.items() for k, n in shelf.items() if n})
+            left = packs(mine.book)
+            for bin_ in site.shelves[name].emptied:                 # the site forgets a pack the day it is picked, this the next morning
+                b = site.places._bin[name, bin_]
+                left[b.location[0], site.places._item[name, bin_], b.x_phys] -= 1
+            assert +left == packs(c.shelves.book)
 
 
 # ── held back by putters and bins ────────────────────────────────────────────────────────────
@@ -183,7 +274,7 @@ class Fixed(Naive):
 
 def _limited(s, **limits):
     p = small.prepare(CUT, s)
-    held = units.limits(p, s)._replace(**limits)
+    held = units.limits(p, Strategy(), s)._replace(**limits)
     return units.Units(p, Strategy(), s, held), p
 
 
@@ -201,7 +292,7 @@ def test_it_is_the_full_sites_put_away_when_a_load_takes_as_long_in_both(monkeyp
     p = small.prepare(CUT, s)
     places = Fixed(p)
     places.seconds = seconds
-    site = units.Units(p, Strategy(), s, units.limits(p, s)._replace(places=places))
+    site = units.Units(p, Strategy(), s, units.limits(p, Strategy(), s)._replace(places=lambda: places))
     mine = [site.run_day(d) for d in p.script]
     same = ('missed', 'picked', 'from_store', 'bought', 'given', 'can_pick', 'on_carts', 'loads_left', 'no_bin', 'pallets_in_yard')
     assert [{k: d[k] for k in same} for d in mine] == [{k: d[k] for k in same} for d in whole]
@@ -222,7 +313,7 @@ def test_enough_putters_and_bins_hold_nothing_back():
 def test_a_crew_puts_away_what_it_can_begin_before_the_day_ends():
     """Loads of 100 seconds and one putter in a day of 250: three are begun, the third ends late, and the rest wait."""
     s = {**BUSY, 'days': 3, 'packers': 60, 'day_hours': 250 / 3600}
-    site, p = _limited(s, putters=1, places=Fixed(small.prepare(CUT, s)))
+    site, p = _limited(s, putters=1, places=lambda: Fixed(small.prepare(CUT, s)))
     from Optimization.operation.handoffs import Load
     from Optimization.operation.packing import packs_of
     orders = list(p.items['store'].values())[:6]
@@ -253,10 +344,12 @@ def test_a_pack_takes_the_smallest_kind_with_one_free_or_waits_for_it():
     assert site.queue[0].bins == ((small_, 0, 1),) and not site.no_bin
 
 
-def test_every_bin_is_free_or_holds_one_pack():
+@pytest.mark.parametrize('rule', ['naive', 'share'])
+def test_every_bin_is_free_or_holds_one_pack(rule):
     """And one emptied today can be chosen from tomorrow."""
-    s = {**BUSY, 'days': 12, 'putters': 1, 'day_hours': 1.0}
-    site, p = _limited(s)
+    s = {**BUSY, 'days': 8, 'putters': 1, 'day_hours': 1.0}
+    p = small.prepare(CUT, s)
+    site = units.Units(p, Strategy(bins=rule), s, units.limits(p, Strategy(bins=rule), s))
     for demand in p.script:
         site.run_day(demand)
         for c, shelf in site.shelves.items():
@@ -281,7 +374,7 @@ def test_every_pack_is_followed_as_the_full_site_does():
     s = {**BUSY, 'days': 60, 'headroom': 2.0, 'putters': 300}
     whole = small.run(CUT, Strategy(), s, packs=True)['packs']
     p = small.prepare(CUT, s)
-    site = units.Units(p, Strategy(), s, units.limits(p, s))
+    site = units.Units(p, Strategy(), s, units.limits(p, Strategy(), s))
     for demand in p.script:
         site.run_day(demand)
     site.end()
@@ -332,7 +425,7 @@ def test_a_building_too_small_for_its_opening_stock_is_refused():
             go()
     # The bins of an aisle are those it has, whatever is to spare.
     p = small.prepare(CUT, {**s, 'headroom': 9.0})
-    assert all(n == len(p.plan.aisle(kind)[0]) for kinds in units.limits(p, {**s, 'headroom': 9.0}).bins.values() for kind, row in kinds.items() for n in row)
+    assert all(n == len(p.plan.aisle(kind)[0]) for kinds in units.limits(p, Strategy(), {**s, 'headroom': 9.0}).bins.values() for kind, row in kinds.items() for n in row)
 
 
 def test_the_seconds_of_a_load_are_what_the_naive_put_takes(monkeypatch):

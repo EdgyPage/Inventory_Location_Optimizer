@@ -124,6 +124,11 @@ that, not against goods lying anywhere.
 step by step, to the site's own rules. **What that means:** it gives the hours because it follows every pack by the same rules, not because the hours follow from a short formula. It shows which part of the site each hour comes from and what a
 rule can change, and it is a little faster than the full site, not many times: most of the time goes into preparing the building, which both do.
 
+**Any rule for bins can be priced** (`places.Asked`, 2026-12-24). The rule's own function is asked where each load goes, on shelves that hold what it was told, so a rule is written once. `least` and `share`, which weigh the
+putter's seconds against the picking each pack will cause, were each checked against the full site under the same rule: every department's hours are the same but for rounding, cart changes apart, and units missed are the same,
+also where goods wait for putters or bins. They have not been compared with the naive put; that is for the experiments. `least` looks through many plans for a cart, which takes 1 to 3 seconds a day at 500 items, so 40 runs of 360 days
+are an hour or two for each rule.
+
 **What a rule for bins changes:** the hours of picking and of put-away, digging, where a picker's cart is changed, and which of two equal packs is emptied first. When nothing waits for a putter or a bin it does not change
 misses, purchases, packs, packing or the number of picks, since those rest only on the day goods reach the shelf.
 

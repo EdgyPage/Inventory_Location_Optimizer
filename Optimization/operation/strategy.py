@@ -12,6 +12,9 @@ holds the bins it gives.  The departments check what comes back (`receiving`, `p
 a choice can be poor but it cannot lose goods, unload what is not there, send two pickers down one
 aisle, or say how long its own work takes.
 
+A BIN CHOICE THAT LOOKS ONLY AT the free bins, the book of what is in each aisle, the prices and the task times can also be priced without the
+full site (`labour`); one that looks at more is refused there.
+
 TO ADD ONE, write the function and name it in its table.  `Strategy` holds names and not functions, so
 it can be printed, saved with a result, and sent to another process.
 """

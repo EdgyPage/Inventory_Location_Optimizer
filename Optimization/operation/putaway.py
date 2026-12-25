@@ -25,6 +25,15 @@ class Queued(NamedTuple):
     dept: str = 'put-away'      # the line its hours go to
 
 
+def check_choice(channel: str, units: Sequence, puts: list, held: Mapping, before: int) -> None:
+    """Of what a rule for bins answered: every unit once, and just the bins it was given held for it, where `before` were."""
+    if sorted(id(p.unit) for p in puts) != sorted(map(id, units)):
+        raise ValueError(f'{channel}: the bin choice must answer for every unit of the load exactly once')
+    placed = [p for p in puts if p.bin is not None]
+    if len(held) != before + len(placed) or any(held.get(p.bin.location) is not p.unit for p in placed):
+        raise ValueError(f'{channel}: the bin choice must hold just the bins it gives')
+
+
 class PutAway:
     """`choose(units)` returns a `Put` for every unit, in the order they are made, and holds their bins;
     `held` is the channel's `{location: unit}`."""
@@ -48,18 +57,9 @@ class PutAway:
         """`(Puts with their bins held, units there is no bin for)`, and nothing queued yet."""
         before = len(self.held)
         puts = list(self.choose(list(load.units)))
-        self._check(load, puts, before)
+        check_choice(self.values.name, load.units, puts, self.held, before)
         return (dug(load.units, ((p.unit, p.bin) for p in puts if p.bin is not None)),
                 tuple(p.unit for p in puts if p.bin is None))
-
-    def _check(self, load: Load, puts: list, before: int) -> None:
-        """Every unit answered for once, and just the bins it was given held for it."""
-        if sorted(id(p.unit) for p in puts) != sorted(map(id, load.units)):
-            raise ValueError(f'{self.values.name}: the bin choice must answer for every unit of the load exactly once')
-        placed = [p for p in puts if p.bin is not None]
-        if (len(self.held) != before + len(placed)
-                or any(self.held.get(p.bin.location) is not p.unit for p in placed)):
-            raise ValueError(f'{self.values.name}: the bin choice must hold just the bins it gives')
 
     def open_day(self) -> None:
         """What yesterday left is ready at once, and goods with no bin are tried again."""

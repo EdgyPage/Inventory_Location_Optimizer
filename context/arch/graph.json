@@ -9961,7 +9961,22 @@
       "src": "Optimization/operation/picking.py::Picking.work"
     },
     {
+      "dst": "Optimization/operation/putaway.py",
+      "kind": "imports",
+      "src": "Optimization/operation/places.py"
+    },
+    {
       "dst": "Optimization/operation/shelves.py",
+      "kind": "imports",
+      "src": "Optimization/operation/places.py"
+    },
+    {
+      "dst": "Optimization/operation/small.py",
+      "kind": "imports",
+      "src": "Optimization/operation/places.py"
+    },
+    {
+      "dst": "Optimization/operation/strategy.py",
       "kind": "imports",
       "src": "Optimization/operation/places.py"
     },
@@ -9986,6 +10001,26 @@
       "src": "Optimization/operation/places.py"
     },
     {
+      "dst": "Optimization/operation/places.py::_Seen",
+      "kind": "calls",
+      "src": "Optimization/operation/places.py::Asked.__init__"
+    },
+    {
+      "dst": "Optimization/operation/small.py::channels_of",
+      "kind": "calls",
+      "src": "Optimization/operation/places.py::Asked.__init__"
+    },
+    {
+      "dst": "Warehouse/inventory/inventory_common.py::binkey_of",
+      "kind": "calls",
+      "src": "Optimization/operation/places.py::Asked.__init__"
+    },
+    {
+      "dst": "Optimization/operation/putaway.py::check_choice",
+      "kind": "calls",
+      "src": "Optimization/operation/places.py::Asked.place"
+    },
+    {
       "dst": "Warehouse/inventory/inventory_common.py::binkey_of",
       "kind": "calls",
       "src": "Optimization/operation/places.py::Naive.__init__"
@@ -9994,26 +10029,6 @@
       "dst": "Optimization/operation/places.py::Naive.spots",
       "kind": "calls",
       "src": "Optimization/operation/places.py::Naive._quickest"
-    },
-    {
-      "dst": "Optimization/operation/places.py::Naive.spots",
-      "kind": "calls",
-      "src": "Optimization/operation/places.py::Naive.load"
-    },
-    {
-      "dst": "Optimization/simconfig/models/put.py::Stop",
-      "kind": "calls",
-      "src": "Optimization/operation/places.py::Naive.load"
-    },
-    {
-      "dst": "Optimization/simconfig/models/put.py::cart_trip",
-      "kind": "calls",
-      "src": "Optimization/operation/places.py::Naive.load"
-    },
-    {
-      "dst": "Warehouse/placement/naive.py::dug",
-      "kind": "calls",
-      "src": "Optimization/operation/places.py::Naive.load"
     },
     {
       "dst": "Optimization/operation/places.py::Naive._quickest",
@@ -10034,6 +10049,21 @@
       "dst": "Warehouse/inventory/inventory_common.py::binkey_of",
       "kind": "calls",
       "src": "Optimization/operation/places.py::Naive.place"
+    },
+    {
+      "dst": "Optimization/simconfig/models/put.py::Stop",
+      "kind": "calls",
+      "src": "Optimization/operation/places.py::Places.load"
+    },
+    {
+      "dst": "Optimization/simconfig/models/put.py::cart_trip",
+      "kind": "calls",
+      "src": "Optimization/operation/places.py::Places.load"
+    },
+    {
+      "dst": "Warehouse/placement/naive.py::dug",
+      "kind": "calls",
+      "src": "Optimization/operation/places.py::Places.load"
     },
     {
       "dst": "Optimization/operation/clock.py",
@@ -10086,7 +10116,7 @@
       "src": "Optimization/operation/putaway.py::PutAway.open_day"
     },
     {
-      "dst": "Optimization/operation/putaway.py::PutAway._check",
+      "dst": "Optimization/operation/putaway.py::check_choice",
       "kind": "calls",
       "src": "Optimization/operation/putaway.py::PutAway.place"
     },
@@ -10746,22 +10776,12 @@
       "src": "Optimization/operation/small.py::_inputs"
     },
     {
-      "dst": "Optimization/operation/day.py::Channel",
-      "kind": "calls",
-      "src": "Optimization/operation/small.py::build"
-    },
-    {
       "dst": "Optimization/operation/day.py::Site",
       "kind": "calls",
       "src": "Optimization/operation/small.py::build"
     },
     {
-      "dst": "Optimization/operation/shelves.py::Shelves",
-      "kind": "calls",
-      "src": "Optimization/operation/small.py::build"
-    },
-    {
-      "dst": "Optimization/operation/small.py::build_aisles",
+      "dst": "Optimization/operation/small.py::channels_of",
       "kind": "calls",
       "src": "Optimization/operation/small.py::build"
     },
@@ -10772,16 +10792,6 @@
     },
     {
       "dst": "Optimization/operation/units.py::bins_needed",
-      "kind": "calls",
-      "src": "Optimization/operation/small.py::build"
-    },
-    {
-      "dst": "Optimization/simconfig/models/load.py::AisleBook",
-      "kind": "calls",
-      "src": "Optimization/operation/small.py::build"
-    },
-    {
-      "dst": "Optimization/simconfig/models/load.py::Prices",
       "kind": "calls",
       "src": "Optimization/operation/small.py::build"
     },
@@ -10809,6 +10819,31 @@
       "dst": "Schema/profile_resolver.py::ProfileTree",
       "kind": "calls",
       "src": "Optimization/operation/small.py::catalogue_files"
+    },
+    {
+      "dst": "Optimization/operation/day.py::Channel",
+      "kind": "calls",
+      "src": "Optimization/operation/small.py::channels_of"
+    },
+    {
+      "dst": "Optimization/operation/shelves.py::Shelves",
+      "kind": "calls",
+      "src": "Optimization/operation/small.py::channels_of"
+    },
+    {
+      "dst": "Optimization/operation/small.py::build_aisles",
+      "kind": "calls",
+      "src": "Optimization/operation/small.py::channels_of"
+    },
+    {
+      "dst": "Optimization/simconfig/models/load.py::AisleBook",
+      "kind": "calls",
+      "src": "Optimization/operation/small.py::channels_of"
+    },
+    {
+      "dst": "Optimization/simconfig/models/load.py::Prices",
+      "kind": "calls",
+      "src": "Optimization/operation/small.py::channels_of"
     },
     {
       "dst": "Optimization/operation/small.py::_linked",
@@ -11334,11 +11369,6 @@
       "dst": "Optimization/operation/units.py::Units",
       "kind": "calls",
       "src": "Optimization/operation/units.py::bins_needed"
-    },
-    {
-      "dst": "Optimization/operation/places.py::Naive",
-      "kind": "calls",
-      "src": "Optimization/operation/units.py::limits"
     },
     {
       "dst": "Optimization/operation/units.py::Limits",
@@ -40796,6 +40826,38 @@
     },
     {
       "file": "Optimization/operation/places.py",
+      "id": "Optimization/operation/places.py::Asked",
+      "kind": "class",
+      "module": "Optimization/operation/places.py",
+      "name": "Asked",
+      "public": true
+    },
+    {
+      "file": "Optimization/operation/places.py",
+      "id": "Optimization/operation/places.py::Asked.__init__",
+      "kind": "function",
+      "module": "Optimization/operation/places.py",
+      "name": "__init__",
+      "public": false
+    },
+    {
+      "file": "Optimization/operation/places.py",
+      "id": "Optimization/operation/places.py::Asked.place",
+      "kind": "function",
+      "module": "Optimization/operation/places.py",
+      "name": "place",
+      "public": true
+    },
+    {
+      "file": "Optimization/operation/places.py",
+      "id": "Optimization/operation/places.py::Asked.release",
+      "kind": "function",
+      "module": "Optimization/operation/places.py",
+      "name": "release",
+      "public": true
+    },
+    {
+      "file": "Optimization/operation/places.py",
       "id": "Optimization/operation/places.py::Naive",
       "kind": "class",
       "module": "Optimization/operation/places.py",
@@ -40820,14 +40882,6 @@
     },
     {
       "file": "Optimization/operation/places.py",
-      "id": "Optimization/operation/places.py::Naive.load",
-      "kind": "function",
-      "module": "Optimization/operation/places.py",
-      "name": "load",
-      "public": true
-    },
-    {
-      "file": "Optimization/operation/places.py",
       "id": "Optimization/operation/places.py::Naive.place",
       "kind": "function",
       "module": "Optimization/operation/places.py",
@@ -40841,6 +40895,70 @@
       "module": "Optimization/operation/places.py",
       "name": "spots",
       "public": true
+    },
+    {
+      "file": "Optimization/operation/places.py",
+      "id": "Optimization/operation/places.py::Places",
+      "kind": "class",
+      "module": "Optimization/operation/places.py",
+      "name": "Places",
+      "public": true
+    },
+    {
+      "file": "Optimization/operation/places.py",
+      "id": "Optimization/operation/places.py::Places.__init__",
+      "kind": "function",
+      "module": "Optimization/operation/places.py",
+      "name": "__init__",
+      "public": false
+    },
+    {
+      "file": "Optimization/operation/places.py",
+      "id": "Optimization/operation/places.py::Places.load",
+      "kind": "function",
+      "module": "Optimization/operation/places.py",
+      "name": "load",
+      "public": true
+    },
+    {
+      "file": "Optimization/operation/places.py",
+      "id": "Optimization/operation/places.py::Places.place",
+      "kind": "function",
+      "module": "Optimization/operation/places.py",
+      "name": "place",
+      "public": true
+    },
+    {
+      "file": "Optimization/operation/places.py",
+      "id": "Optimization/operation/places.py::Places.release",
+      "kind": "function",
+      "module": "Optimization/operation/places.py",
+      "name": "release",
+      "public": true
+    },
+    {
+      "file": "Optimization/operation/places.py",
+      "id": "Optimization/operation/places.py::_Seen",
+      "kind": "class",
+      "module": "Optimization/operation/places.py",
+      "name": "_Seen",
+      "public": false
+    },
+    {
+      "file": "Optimization/operation/places.py",
+      "id": "Optimization/operation/places.py::_Seen.__getattr__",
+      "kind": "function",
+      "module": "Optimization/operation/places.py",
+      "name": "__getattr__",
+      "public": false
+    },
+    {
+      "file": "Optimization/operation/places.py",
+      "id": "Optimization/operation/places.py::_Seen.__init__",
+      "kind": "function",
+      "module": "Optimization/operation/places.py",
+      "name": "__init__",
+      "public": false
     },
     {
       "file": "Optimization/operation/places.py",
@@ -40872,14 +40990,6 @@
       "kind": "function",
       "module": "Optimization/operation/putaway.py",
       "name": "__init__",
-      "public": false
-    },
-    {
-      "file": "Optimization/operation/putaway.py",
-      "id": "Optimization/operation/putaway.py::PutAway._check",
-      "kind": "function",
-      "module": "Optimization/operation/putaway.py",
-      "name": "_check",
       "public": false
     },
     {
@@ -40936,6 +41046,14 @@
       "kind": "class",
       "module": "Optimization/operation/putaway.py",
       "name": "Queued",
+      "public": true
+    },
+    {
+      "file": "Optimization/operation/putaway.py",
+      "id": "Optimization/operation/putaway.py::check_choice",
+      "kind": "function",
+      "module": "Optimization/operation/putaway.py",
+      "name": "check_choice",
       "public": true
     },
     {
@@ -41616,6 +41734,14 @@
       "kind": "function",
       "module": "Optimization/operation/small.py",
       "name": "catalogue_files",
+      "public": true
+    },
+    {
+      "file": "Optimization/operation/small.py",
+      "id": "Optimization/operation/small.py::channels_of",
+      "kind": "function",
+      "module": "Optimization/operation/small.py",
+      "name": "channels_of",
       "public": true
     },
     {

@@ -2,7 +2,7 @@
 
     hours of day t  =  sum over tasks of  (times it is done on day t)  x  (seconds each)
 
-`units` says what is packed, put away and picked on each day, pack by pack; `places` says which bin a rule gives a pack, here the naive put.  The
+`units` says what is packed, put away and picked on each day, pack by pack; `places` says which bin the strategy's rule gives a pack.  The
 seconds are `simconfig.tasks`.  So for a day's stops in one aisle, nearest bay first and each bay from its end nearer to the platform,
 
     walked, one way   =  the length of the aisle
@@ -53,10 +53,8 @@ def picking_seconds(values: Values, items: Mapping, stops: Sequence, length: flo
 
 def labour(cut: dict, strategy: Strategy, s: dict, values: dict | None = None) -> list:
     """`[{'hours': {(department, channel): hours}, 'aisles': {channel: opened}, 'missed': {channel: units}}]`, a day each."""
-    if strategy.bins != 'naive':
-        raise ValueError(f'{strategy.bins}: where it puts goods is not stated yet (`places`), only the naive put is')
     p = prepare(cut, s, values)
-    held = units.limits(p, s)
+    held = units.limits(p, strategy, s)
     site, out = units.Units(p, strategy, s, held), []
     for demand in p.script:
         day = site.run_day(demand)
