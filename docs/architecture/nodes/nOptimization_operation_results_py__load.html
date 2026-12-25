@@ -14,9 +14,10 @@
 <h1><span class="kind kind-function">function</span> <code>load</code></h1>
 <p class="meta">layer <span class="chip">optimization</span> · file <a href="../files/nOptimization_operation_results_py.html"><code>Optimization/operation/results.py</code></a></p>
 
-<pre class="sig"><code>def load(folder: str) -&gt; Saved</code></pre>
+<pre class="sig"><code>def load(folder: str, of: Callable=lambda record: record) -&gt; Saved</code></pre>
 <section class="doc">Every run of the experiment in `folder`.  Refused if one is missing, or they are not all of this
-experiment and of one version of the code.</section>
+experiment and of one version of the code.  `of`: what to keep of each once it is read, its code at least, as all of many long runs is
+too much to hold.</section>
 <section class="rel"><h2>Callees <span class="count">(5)</span></h2><ul><li><a href="nOptimization_operation_results_py__Saved.html"><code>Saved</code></a> <span class="dim">Optimization/operation/results.py</span></li><li><a href="nOptimization_operation_results_py___check_owner.html"><code>_check_owner</code></a> <span class="dim">Optimization/operation/results.py</span></li><li><a href="nOptimization_operation_results_py___key.html"><code>_key</code></a> <span class="dim">Optimization/operation/results.py</span></li><li><a href="nOptimization_operation_results_py___same_code.html"><code>_same_code</code></a> <span class="dim">Optimization/operation/results.py</span></li><li><a href="nOptimization_operation_results_py__read.html"><code>read</code></a> <span class="dim">Optimization/operation/results.py</span></li></ul></section><section class="rel"><h2>Callers <span class="count">(1)</span></h2><ul><li><a href="nOptimization_operation___main___py___do.html"><code>_do</code></a> <span class="dim">Optimization/operation/__main__.py</span></li></ul></section>
 <p class="actions"><a class="btn" href="../explorer.html?focus=nOptimization_operation_results_py__load">Open in explorer ▸</a><a class="btn" rel="external" href="https://github.com/EdgyPage/Inventory_Location_Optimizer/blob/main/Optimization/operation/results.py#:~:text=def%20load">Source ↗</a></p>
 </article>

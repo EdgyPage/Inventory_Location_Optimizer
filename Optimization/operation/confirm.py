@@ -35,7 +35,8 @@ from Warehouse.layout.Aisle_Dimensions import aisle_width_for
 DRAWS, SURE = 20000, 0.95
 #: Fewer seeds than this say too little of chance.
 SEEDS = 10
-#: The most often a draw may hold one value only, for a check to be judged.
+#: The most often a draw may hold one value only in any of the checks judged together.  Such a draw has no width of its own to be measured
+#: in; were it left to each check by itself, enough of them would make every interval endless.
 ALIKE = 0.01
 
 
@@ -89,12 +90,22 @@ FORMULAS: dict = {
 
 # ── chance ───────────────────────────────────────────────────────────────────────────────────
 
-def _differ(values: Sequence[float]) -> bool:
-    """Whether enough runs differ that a draw of them seldom holds one value only."""
+def _alike(values: Sequence[float]) -> float:
+    """How often a draw of these runs holds one value only."""
     x = np.asarray(values, dtype=float)
     near = 1e-12 * np.abs(x).max()
     commonest = max(int((np.abs(x - v) <= near).sum()) for v in x)
-    return (commonest / len(x)) ** len(x) <= ALIKE
+    return (commonest / len(x)) ** len(x)
+
+
+def told(alike: Sequence[float]) -> list:
+    """Which checks can be judged together, `[bool]`, from how often a draw of each is `_alike`: those that vary most first, for as long as
+    all of them together are seldom so."""
+    out, total = [False] * len(alike), 0.0
+    for i in sorted(range(len(alike)), key=lambda i: (alike[i], i)):
+        total += alike[i]
+        out[i] = total <= ALIKE
+    return out
 
 
 def intervals(errors: Sequence[Sequence[float]], *, draws: int = DRAWS, seed: int = 0) -> list:
@@ -104,7 +115,7 @@ def intervals(errors: Sequence[Sequence[float]], *, draws: int = DRAWS, seed: in
         raise ValueError(f'chance needs at least {SEEDS} seeds to be told, got {len(x)}')
     if not np.isfinite(x).all():
         raise ValueError('an error is not a number')
-    if not all(map(_differ, x.T)):
+    if not all(told([_alike(column) for column in x.T])):
         raise ValueError('too few runs differ to say what chance allows')
     n, mean = len(x), x.mean(axis=0)
     se = x.std(axis=0, ddof=1) / n ** 0.5
@@ -155,15 +166,15 @@ def confirm(experiments: Sequence[tuple], names: Sequence[str] | None = None) ->
                 except NotCovered as e:
                     got = {(label, channel, name): f'{e} (seed {r["settings"]["seed"]})'}
                 found.update(got)
-    rows, judged = {}, {}
+    rows, judged, alike = {}, {}, {}
     for key, pairs in found.items():
         if isinstance(pairs, str):
             rows[key] = Row(*key, why_not=pairs)
             continue
         errors, counted = [c - p for p, c in pairs], [c for _p, c in pairs]
         rows[key] = Row(*key, *np.mean(pairs, axis=0).tolist(), why_not='too few runs differ to say what chance allows')
-        if len(pairs) < SEEDS or (_differ(errors) and _differ(counted)):
-            judged[key] = errors
+        judged[key], alike[key] = errors, max(_alike(errors), _alike(counted)) if len(pairs) >= SEEDS else 0.0
+    judged = {key: errors for (key, errors), yes in zip(judged.items(), told(list(alike.values()))) if yes}
     if judged:
         for key, (low, error, high) in zip(judged, intervals(list(zip(*judged.values())))):
             rows[key] = rows[key]._replace(low=low, error=error, high=high, why_not='')

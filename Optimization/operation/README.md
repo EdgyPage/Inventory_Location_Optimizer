@@ -30,7 +30,8 @@ receiving --landed--> packing --ready--> put-away --shelved--> stock --picked-->
 | `experiment.py` | one complete description of an experiment as a file, and its runs |
 | `results.py` | the saved results: a file for each run with its inputs, equations, events and code version; what a report reads |
 | `confirm.py` | the formulas against saved runs: the error of each, with intervals that all hold together |
-| `__main__.py` | the commands: `write`, `check` and `run` an experiment; `report`, `trace`, `verify` and `confirm` its results |
+| `compare.py` | strategies against the first one described, on the same orders and period by period: units missed first, then hours, and the price where it is not a plain win |
+| `__main__.py` | the commands: `write`, `check` and `run` an experiment; `report`, `trace`, `verify`, `confirm` and `compare` its results |
 
 **The departments work at the same time.** They are worked out one after another only because goods move one way
 within a day. Worker counts say when work is done, not what it costs.

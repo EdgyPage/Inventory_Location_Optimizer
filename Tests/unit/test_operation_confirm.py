@@ -77,11 +77,11 @@ def test_what_chance_cannot_be_told_from_is_refused():
     for k, ok in ((0, False), (1, False), (4, False), (5, True), (40, True)):       # of 40 that differ
         x = np.zeros((40, 1))
         x[:k, 0] = g.normal(size=k)
-        assert confirm._differ(x[:, 0]) == ok, k
+        assert (confirm._alike(x[:, 0]) <= confirm.ALIKE) == ok, k
         if not ok:
             with pytest.raises(ValueError, match='too few runs differ'):
                 confirm.intervals(np.hstack([g.normal(size=(40, 1)), x]))
-    assert not confirm._differ([0.1 + 0.2, 0.3] * 20)               # differs by rounding alone
+    assert confirm._alike([0.1 + 0.2, 0.3] * 20) == 1.0                   # differs by rounding alone
     with pytest.raises(ValueError, match='at least 10 seeds to be told, got 9'):
         confirm.intervals(g.normal(size=(9, 1)))
     with pytest.raises(ValueError, match='not a number'):
@@ -230,3 +230,14 @@ def test_the_command_prints_it(folders, capsys):
     out = capsys.readouterr().out
     assert out.count('experiment ') == 2 and 'fulfillment hours of cart changes a day' in out and 'made by commit' in out and 'from 10 runs of each' in out
     assert cli.main(['confirm', folders[0], folders[0]]) == 2 and 'given twice' in capsys.readouterr().err
+
+
+def test_few_runs_that_differ_are_not_left_to_each_check_by_itself():
+    """Five of forty hold one value only in 1 draw of 200.  Alone that is seldom; in a dozen checks it would make every interval endless."""
+    rare = confirm._alike([1.0] * 5 + [0.0] * 35)
+    assert rare == pytest.approx((35 / 40) ** 40) and confirm.told([rare]) == [True]
+    assert confirm.told([rare, 0.0, rare, rare]) == [True, True, True, False] and confirm.told([0.5, 0.0]) == [False, True] and confirm.told([]) == []
+    g = np.random.default_rng(1)
+    few = [np.where(g.permutation(40) < 5, g.uniform(1, 2, 40), 0.0) for _ in range(12)]
+    with pytest.raises(ValueError, match='too few runs differ'):
+        confirm.intervals(list(zip(g.normal(size=40), *few)))

@@ -9176,6 +9176,11 @@
       "src": "Optimization/operation/__main__.py"
     },
     {
+      "dst": "Optimization/operation/compare.py",
+      "kind": "imports",
+      "src": "Optimization/operation/__main__.py"
+    },
+    {
       "dst": "Optimization/operation/confirm.py",
       "kind": "imports",
       "src": "Optimization/operation/__main__.py"
@@ -9217,6 +9222,21 @@
     },
     {
       "dst": "Optimization/operation/__main__.py::_write",
+      "kind": "calls",
+      "src": "Optimization/operation/__main__.py::_do"
+    },
+    {
+      "dst": "Optimization/operation/compare.py::compare",
+      "kind": "calls",
+      "src": "Optimization/operation/__main__.py::_do"
+    },
+    {
+      "dst": "Optimization/operation/compare.py::light",
+      "kind": "ref",
+      "src": "Optimization/operation/__main__.py::_do"
+    },
+    {
+      "dst": "Optimization/operation/compare.py::table",
       "kind": "calls",
       "src": "Optimization/operation/__main__.py::_do"
     },
@@ -9311,6 +9331,101 @@
       "src": "Optimization/operation/__main__.py::main"
     },
     {
+      "dst": "Optimization/operation/confirm.py",
+      "kind": "imports",
+      "src": "Optimization/operation/compare.py"
+    },
+    {
+      "dst": "Optimization/operation/compare.py::verdict",
+      "kind": "calls",
+      "src": "Optimization/operation/compare.py::Judged.verdict"
+    },
+    {
+      "dst": "Optimization/operation/compare.py::_number",
+      "kind": "calls",
+      "src": "Optimization/operation/compare.py::_line"
+    },
+    {
+      "dst": "Optimization/operation/compare.py::Change",
+      "kind": "calls",
+      "src": "Optimization/operation/compare.py::compare"
+    },
+    {
+      "dst": "Optimization/operation/compare.py::Judged",
+      "kind": "calls",
+      "src": "Optimization/operation/compare.py::compare"
+    },
+    {
+      "dst": "Optimization/operation/compare.py::_name",
+      "kind": "calls",
+      "src": "Optimization/operation/compare.py::compare"
+    },
+    {
+      "dst": "Optimization/operation/compare.py::_paired",
+      "kind": "calls",
+      "src": "Optimization/operation/compare.py::compare"
+    },
+    {
+      "dst": "Optimization/operation/compare.py::_sums",
+      "kind": "calls",
+      "src": "Optimization/operation/compare.py::compare"
+    },
+    {
+      "dst": "Optimization/operation/compare.py::periods",
+      "kind": "calls",
+      "src": "Optimization/operation/compare.py::compare"
+    },
+    {
+      "dst": "Optimization/operation/confirm.py::_alike",
+      "kind": "calls",
+      "src": "Optimization/operation/compare.py::compare"
+    },
+    {
+      "dst": "Optimization/operation/confirm.py::intervals",
+      "kind": "calls",
+      "src": "Optimization/operation/compare.py::compare"
+    },
+    {
+      "dst": "Optimization/operation/confirm.py::told",
+      "kind": "calls",
+      "src": "Optimization/operation/compare.py::compare"
+    },
+    {
+      "dst": "Optimization/operation/compare.py::Period",
+      "kind": "calls",
+      "src": "Optimization/operation/compare.py::periods"
+    },
+    {
+      "dst": "Optimization/operation/compare.py::_and",
+      "kind": "calls",
+      "src": "Optimization/operation/compare.py::price_text"
+    },
+    {
+      "dst": "Optimization/operation/compare.py::_number",
+      "kind": "ref",
+      "src": "Optimization/operation/compare.py::price_text"
+    },
+    {
+      "dst": "Optimization/operation/compare.py::price",
+      "kind": "calls",
+      "src": "Optimization/operation/compare.py::price_text"
+    },
+    {
+      "dst": "Optimization/operation/compare.py::_line",
+      "kind": "calls",
+      "src": "Optimization/operation/compare.py::table"
+    },
+    {
+      "dst": "Optimization/operation/compare.py::_number",
+      "kind": "calls",
+      "src": "Optimization/operation/compare.py::table"
+    },
+    {
+      "dst": "Optimization/operation/compare.py::price_text",
+      "kind": "calls",
+      "src": "Optimization/operation/compare.py::table"
+    },
+    {
       "dst": "Optimization/operation/confirm.py::Formula",
       "kind": "calls",
       "src": "Optimization/operation/confirm.py"
@@ -9381,7 +9496,7 @@
       "src": "Optimization/operation/confirm.py::confirm"
     },
     {
-      "dst": "Optimization/operation/confirm.py::_differ",
+      "dst": "Optimization/operation/confirm.py::_alike",
       "kind": "calls",
       "src": "Optimization/operation/confirm.py::confirm"
     },
@@ -9391,8 +9506,18 @@
       "src": "Optimization/operation/confirm.py::confirm"
     },
     {
-      "dst": "Optimization/operation/confirm.py::_differ",
-      "kind": "ref",
+      "dst": "Optimization/operation/confirm.py::told",
+      "kind": "calls",
+      "src": "Optimization/operation/confirm.py::confirm"
+    },
+    {
+      "dst": "Optimization/operation/confirm.py::_alike",
+      "kind": "calls",
+      "src": "Optimization/operation/confirm.py::intervals"
+    },
+    {
+      "dst": "Optimization/operation/confirm.py::told",
+      "kind": "calls",
       "src": "Optimization/operation/confirm.py::intervals"
     },
     {
@@ -40033,6 +40158,214 @@
       "public": true
     },
     {
+      "file": "Optimization/operation/compare.py",
+      "id": "Optimization/operation/compare.py",
+      "kind": "module",
+      "module": "Optimization/operation/compare.py",
+      "name": "Optimization.operation.compare",
+      "public": true
+    },
+    {
+      "file": "Optimization/operation/compare.py",
+      "id": "Optimization/operation/compare.py::CHANNELS",
+      "kind": "const",
+      "module": "Optimization/operation/compare.py",
+      "name": "CHANNELS",
+      "public": true
+    },
+    {
+      "file": "Optimization/operation/compare.py",
+      "id": "Optimization/operation/compare.py::Change",
+      "kind": "class",
+      "module": "Optimization/operation/compare.py",
+      "name": "Change",
+      "public": true
+    },
+    {
+      "file": "Optimization/operation/compare.py",
+      "id": "Optimization/operation/compare.py::Change.clearly",
+      "kind": "function",
+      "module": "Optimization/operation/compare.py",
+      "name": "clearly",
+      "public": true
+    },
+    {
+      "file": "Optimization/operation/compare.py",
+      "id": "Optimization/operation/compare.py::Change.suspect",
+      "kind": "function",
+      "module": "Optimization/operation/compare.py",
+      "name": "suspect",
+      "public": true
+    },
+    {
+      "file": "Optimization/operation/compare.py",
+      "id": "Optimization/operation/compare.py::JUDGED",
+      "kind": "const",
+      "module": "Optimization/operation/compare.py",
+      "name": "JUDGED",
+      "public": true
+    },
+    {
+      "file": "Optimization/operation/compare.py",
+      "id": "Optimization/operation/compare.py::Judged",
+      "kind": "class",
+      "module": "Optimization/operation/compare.py",
+      "name": "Judged",
+      "public": true
+    },
+    {
+      "file": "Optimization/operation/compare.py",
+      "id": "Optimization/operation/compare.py::Judged.verdict",
+      "kind": "function",
+      "module": "Optimization/operation/compare.py",
+      "name": "verdict",
+      "public": true
+    },
+    {
+      "file": "Optimization/operation/compare.py",
+      "id": "Optimization/operation/compare.py::MISSED",
+      "kind": "const",
+      "module": "Optimization/operation/compare.py",
+      "name": "MISSED",
+      "public": true
+    },
+    {
+      "file": "Optimization/operation/compare.py",
+      "id": "Optimization/operation/compare.py::Period",
+      "kind": "class",
+      "module": "Optimization/operation/compare.py",
+      "name": "Period",
+      "public": true
+    },
+    {
+      "file": "Optimization/operation/compare.py",
+      "id": "Optimization/operation/compare.py::_KEEP",
+      "kind": "const",
+      "module": "Optimization/operation/compare.py",
+      "name": "_KEEP",
+      "public": false
+    },
+    {
+      "file": "Optimization/operation/compare.py",
+      "id": "Optimization/operation/compare.py::_ROUNDING",
+      "kind": "const",
+      "module": "Optimization/operation/compare.py",
+      "name": "_ROUNDING",
+      "public": false
+    },
+    {
+      "file": "Optimization/operation/compare.py",
+      "id": "Optimization/operation/compare.py::_WORDS",
+      "kind": "const",
+      "module": "Optimization/operation/compare.py",
+      "name": "_WORDS",
+      "public": false
+    },
+    {
+      "file": "Optimization/operation/compare.py",
+      "id": "Optimization/operation/compare.py::_and",
+      "kind": "function",
+      "module": "Optimization/operation/compare.py",
+      "name": "_and",
+      "public": false
+    },
+    {
+      "file": "Optimization/operation/compare.py",
+      "id": "Optimization/operation/compare.py::_line",
+      "kind": "function",
+      "module": "Optimization/operation/compare.py",
+      "name": "_line",
+      "public": false
+    },
+    {
+      "file": "Optimization/operation/compare.py",
+      "id": "Optimization/operation/compare.py::_name",
+      "kind": "function",
+      "module": "Optimization/operation/compare.py",
+      "name": "_name",
+      "public": false
+    },
+    {
+      "file": "Optimization/operation/compare.py",
+      "id": "Optimization/operation/compare.py::_number",
+      "kind": "function",
+      "module": "Optimization/operation/compare.py",
+      "name": "_number",
+      "public": false
+    },
+    {
+      "file": "Optimization/operation/compare.py",
+      "id": "Optimization/operation/compare.py::_paired",
+      "kind": "function",
+      "module": "Optimization/operation/compare.py",
+      "name": "_paired",
+      "public": false
+    },
+    {
+      "file": "Optimization/operation/compare.py",
+      "id": "Optimization/operation/compare.py::_sums",
+      "kind": "function",
+      "module": "Optimization/operation/compare.py",
+      "name": "_sums",
+      "public": false
+    },
+    {
+      "file": "Optimization/operation/compare.py",
+      "id": "Optimization/operation/compare.py::compare",
+      "kind": "function",
+      "module": "Optimization/operation/compare.py",
+      "name": "compare",
+      "public": true
+    },
+    {
+      "file": "Optimization/operation/compare.py",
+      "id": "Optimization/operation/compare.py::light",
+      "kind": "function",
+      "module": "Optimization/operation/compare.py",
+      "name": "light",
+      "public": true
+    },
+    {
+      "file": "Optimization/operation/compare.py",
+      "id": "Optimization/operation/compare.py::periods",
+      "kind": "function",
+      "module": "Optimization/operation/compare.py",
+      "name": "periods",
+      "public": true
+    },
+    {
+      "file": "Optimization/operation/compare.py",
+      "id": "Optimization/operation/compare.py::price",
+      "kind": "function",
+      "module": "Optimization/operation/compare.py",
+      "name": "price",
+      "public": true
+    },
+    {
+      "file": "Optimization/operation/compare.py",
+      "id": "Optimization/operation/compare.py::price_text",
+      "kind": "function",
+      "module": "Optimization/operation/compare.py",
+      "name": "price_text",
+      "public": true
+    },
+    {
+      "file": "Optimization/operation/compare.py",
+      "id": "Optimization/operation/compare.py::table",
+      "kind": "function",
+      "module": "Optimization/operation/compare.py",
+      "name": "table",
+      "public": true
+    },
+    {
+      "file": "Optimization/operation/compare.py",
+      "id": "Optimization/operation/compare.py::verdict",
+      "kind": "function",
+      "module": "Optimization/operation/compare.py",
+      "name": "verdict",
+      "public": true
+    },
+    {
       "file": "Optimization/operation/confirm.py",
       "id": "Optimization/operation/confirm.py",
       "kind": "module",
@@ -40090,18 +40423,18 @@
     },
     {
       "file": "Optimization/operation/confirm.py",
-      "id": "Optimization/operation/confirm.py::_cart_changes",
+      "id": "Optimization/operation/confirm.py::_alike",
       "kind": "function",
       "module": "Optimization/operation/confirm.py",
-      "name": "_cart_changes",
+      "name": "_alike",
       "public": false
     },
     {
       "file": "Optimization/operation/confirm.py",
-      "id": "Optimization/operation/confirm.py::_differ",
+      "id": "Optimization/operation/confirm.py::_cart_changes",
       "kind": "function",
       "module": "Optimization/operation/confirm.py",
-      "name": "_differ",
+      "name": "_cart_changes",
       "public": false
     },
     {
@@ -40134,6 +40467,14 @@
       "kind": "function",
       "module": "Optimization/operation/confirm.py",
       "name": "table",
+      "public": true
+    },
+    {
+      "file": "Optimization/operation/confirm.py",
+      "id": "Optimization/operation/confirm.py::told",
+      "kind": "function",
+      "module": "Optimization/operation/confirm.py",
+      "name": "told",
       "public": true
     },
     {

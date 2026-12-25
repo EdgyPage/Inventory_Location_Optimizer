@@ -17,7 +17,8 @@ the experiements to run, measure in reports". In order:
 2. **Refactor and build:** one working path in this repo (packed, bin chosen, put away, picked, hours added up), with
    the naive put and one assignment function, starting from
    [the first slice](issues/08-prototype-the-thin-slice.md).
-3. **Experiments:** the other assignment functions against the naive put, pallets and small goods apart.
+3. **Experiments:** the other assignment functions against the naive put, pallets and small goods apart, starting from
+   [the rules for bins](issues/28-compare-rules-for-bins.md).
 4. **Reports:** hours by department, missed units, and where choosing a bin paid.
 
 A ticket not needed by the current step waits. Nothing is retired by waiting.

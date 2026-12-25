@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Optimization.operation.compare · ILO code map</title>
+<link rel="stylesheet" href="../assets/arch.css">
+</head><body>
+<header class="topbar">
+  <a class="title" href="../index.html">ILO code map</a>
+  <nav><a href="../explorer.html">Explorer</a> · <a href="../layers.html">Layers</a> · <a href="../catalog.html">Files</a> · <a href="../inefficiency.html">Inefficiency</a></nav>
+</header>
+<main>
+<article class="node" id="nOptimization_operation_compare_py" data-id="Optimization/operation/compare.py">
+<nav class="crumbs"><a href="../layers.html">optimization</a> <span class="sep">›</span> <span class="here"><code>Optimization/operation/compare.py</code></span></nav>
+<h1><span class="kind kind-module">module</span> <code>Optimization.operation.compare</code></h1>
+<p class="meta">layer <span class="chip">optimization</span> · file <a href="../files/nOptimization_operation_compare_py.html"><code>Optimization/operation/compare.py</code></a></p>
+
+<pre class="sig"><code>Optimization.operation.compare</code></pre>
+<section class="doc">compare.py -- strategies against the first one described, on the same orders, period by period.
+
+A PAIR is two runs of one seed: the same orders on the same days, so what differs is the strategy.  One pair is one
+observation.  What is judged, in units and hours a day, strategy less first:
+
+    units missed        in the store, in fulfillment, and in both
+    hours of labour     all departments and both channels
+
+over each PERIOD: the start, two halves of the rest, and all of the days, so that what a strategy costs early and what it comes to later
+both show.  Periods overlap and are not independent; the intervals allow for that.  All of them hold together (`confirm.intervals`), over
+every strategy, period and experiment given.
+
+THE VERDICT, for one period.  Units missed come first and hours second, and neither channel may pay for the other:
+
+    win           clearly fewer units missed in a channel, with neither the other channel&#x27;s nor the hours clearly higher
+    trade-off     something clearly better, and not a win: the reader judges, from its price
+    worse         something clearly worse, and nothing clearly better
+    not shown     nothing clear either way, which does not say there is no difference
+
+`Clearly` is an interval with zero outside, or the same difference in every pair.  Where too few pairs differ to tell chance, nothing is clear;
+but a line that is higher on average and cannot be told stops a win, as it might be the price of it.
+
+THE PRICE OF A TRADE-OFF.  Fewer hours, with units missed that are not clearly fewer: a saving pays while a missed unit is worth less than the
+hours saved for each unit it adds.  Taken CAUTIOUSLY, the least hours saved over the most units added that the intervals allow, and also on the
+averages.  More hours for clearly fewer units missed is the other way about: it pays once a missed unit is worth more than the most hours spent
+over the fewest units saved.  A missed unit counts the same in both channels, so a channel that is clearly worse is also priced by itself.</section>
+<section class="rel"><h2>Imports <span class="count">(1)</span></h2><ul><li><a href="nOptimization_operation_confirm_py.html"><code>Optimization.operation.confirm</code></a> <span class="dim">Optimization/operation/confirm.py</span></li></ul></section><section class="rel"><h2>Imported by <span class="count">(1)</span></h2><ul><li><a href="nOptimization_operation___main___py.html"><code>Optimization.operation.__main__</code></a> <span class="dim">Optimization/operation/__main__.py</span></li></ul></section><section class="rel"><h2>Defines <span class="count">(25)</span></h2><ul><li><a href="nOptimization_operation_compare_py__CHANNELS.html"><code>CHANNELS</code></a> <span class="dim">Optimization/operation/compare.py</span></li><li><a href="nOptimization_operation_compare_py__Change.html"><code>Change</code></a> <span class="dim">Optimization/operation/compare.py</span></li><li><a href="nOptimization_operation_compare_py__JUDGED_b7906766.html"><code>JUDGED</code></a> <span class="dim">Optimization/operation/compare.py</span></li><li><a href="nOptimization_operation_compare_py__Judged_5358b72d.html"><code>Judged</code></a> <span class="dim">Optimization/operation/compare.py</span></li><li><a href="nOptimization_operation_compare_py__MISSED.html"><code>MISSED</code></a> <span class="dim">Optimization/operation/compare.py</span></li><li><a href="nOptimization_operation_compare_py__Period.html"><code>Period</code></a> <span class="dim">Optimization/operation/compare.py</span></li><li><a href="nOptimization_operation_compare_py___KEEP.html"><code>_KEEP</code></a> <span class="dim">Optimization/operation/compare.py</span></li><li><a href="nOptimization_operation_compare_py___ROUNDING.html"><code>_ROUNDING</code></a> <span class="dim">Optimization/operation/compare.py</span></li><li><a href="nOptimization_operation_compare_py___WORDS.html"><code>_WORDS</code></a> <span class="dim">Optimization/operation/compare.py</span></li><li><a href="nOptimization_operation_compare_py___and.html"><code>_and</code></a> <span class="dim">Optimization/operation/compare.py</span></li><li><a href="nOptimization_operation_compare_py___line.html"><code>_line</code></a> <span class="dim">Optimization/operation/compare.py</span></li><li><a href="nOptimization_operation_compare_py___name.html"><code>_name</code></a> <span class="dim">Optimization/operation/compare.py</span></li><li><a href="nOptimization_operation_compare_py___number.html"><code>_number</code></a> <span class="dim">Optimization/operation/compare.py</span></li><li><a href="nOptimization_operation_compare_py___paired.html"><code>_paired</code></a> <span class="dim">Optimization/operation/compare.py</span></li><li><a href="nOptimization_operation_compare_py___sums.html"><code>_sums</code></a> <span class="dim">Optimization/operation/compare.py</span></li><li><a href="nOptimization_operation_compare_py__Change_clearly.html"><code>clearly</code></a> <span class="dim">Optimization/operation/compare.py</span></li><li><a href="nOptimization_operation_compare_py__compare.html"><code>compare</code></a> <span class="dim">Optimization/operation/compare.py</span></li><li><a href="nOptimization_operation_compare_py__light.html"><code>light</code></a> <span class="dim">Optimization/operation/compare.py</span></li><li><a href="nOptimization_operation_compare_py__periods.html"><code>periods</code></a> <span class="dim">Optimization/operation/compare.py</span></li><li><a href="nOptimization_operation_compare_py__price.html"><code>price</code></a> <span class="dim">Optimization/operation/compare.py</span></li><li><a href="nOptimization_operation_compare_py__price_text.html"><code>price_text</code></a> <span class="dim">Optimization/operation/compare.py</span></li><li><a href="nOptimization_operation_compare_py__Change_suspect.html"><code>suspect</code></a> <span class="dim">Optimization/operation/compare.py</span></li><li><a href="nOptimization_operation_compare_py__table.html"><code>table</code></a> <span class="dim">Optimization/operation/compare.py</span></li><li><a href="nOptimization_operation_compare_py__Judged_verdict.html"><code>verdict</code></a> <span class="dim">Optimization/operation/compare.py</span></li><li><a href="nOptimization_operation_compare_py__verdict.html"><code>verdict</code></a> <span class="dim">Optimization/operation/compare.py</span></li></ul></section>
+<p class="actions"><a class="btn" href="../explorer.html?focus=nOptimization_operation_compare_py">Open in explorer ▸</a><a class="btn" rel="external" href="https://github.com/EdgyPage/Inventory_Location_Optimizer/blob/main/Optimization/operation/compare.py">Source ↗</a></p>
+</article>
+</main>
+</body></html>

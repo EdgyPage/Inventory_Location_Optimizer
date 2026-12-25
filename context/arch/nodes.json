@@ -10179,7 +10179,7 @@
     },
     "Optimization/operation/__main__.py": {
       "decorators": [],
-      "doc": "The commands of `Optimization.operation`:\n\n    python -m Optimization.operation write first.json --profile <folder> --name first --question \"...\"\n    python -m Optimization.operation check first.json --profile <folder>\n    python -m Optimization.operation run first.json --profile <folder> --out <results folder>\n    python -m Optimization.operation report <results folder>\n    python -m Optimization.operation trace <results folder> store picking        (or: all total)\n    python -m Optimization.operation verify <results folder>\n    python -m Optimization.operation confirm <results folder> [<another> ...]\n\n`write` makes a description from the usual values (`experiment`), and `run` runs all of it and saves every run\n(`results`).  The others read only what was saved: the summary, how one line of it came about, a\ncheck that every file is as it was saved and every hour follows from its equations, and how far the formulas are\nfrom the runs (`confirm`).    What is refused is said in one\nline, and the command ends with 2.",
+      "doc": "The commands of `Optimization.operation`:\n\n    python -m Optimization.operation write first.json --profile <folder> --name first --question \"...\"\n    python -m Optimization.operation check first.json --profile <folder>\n    python -m Optimization.operation run first.json --profile <folder> --out <results folder>\n    python -m Optimization.operation report <results folder>\n    python -m Optimization.operation trace <results folder> store picking        (or: all total)\n    python -m Optimization.operation verify <results folder>\n    python -m Optimization.operation confirm <results folder> [<another> ...]\n    python -m Optimization.operation compare <results folder> [<another> ...]\n\n`write` makes a description from the usual values (`experiment`), and `run` runs all of it and saves every run\n(`results`).  The others read only what was saved: the summary, how one line of it came about, a\ncheck that every file is as it was saved and every hour follows from its equations, how far the formulas are\nfrom the runs (`confirm`), and each strategy against the first one described (`compare`).  What is refused is said in one\nline, and the command ends with 2.",
       "kind": "module",
       "signature": null
     },
@@ -10258,6 +10258,190 @@
       "kind": "function",
       "signature": "(self, ready: float) -> float | None"
     },
+    "Optimization/operation/compare.py": {
+      "decorators": [],
+      "doc": "compare.py -- strategies against the first one described, on the same orders, period by period.\n\nA PAIR is two runs of one seed: the same orders on the same days, so what differs is the strategy.  One pair is one\nobservation.  What is judged, in units and hours a day, strategy less first:\n\n    units missed        in the store, in fulfillment, and in both\n    hours of labour     all departments and both channels\n\nover each PERIOD: the start, two halves of the rest, and all of the days, so that what a strategy costs early and what it comes to later\nboth show.  Periods overlap and are not independent; the intervals allow for that.  All of them hold together (`confirm.intervals`), over\nevery strategy, period and experiment given.\n\nTHE VERDICT, for one period.  Units missed come first and hours second, and neither channel may pay for the other:\n\n    win           clearly fewer units missed in a channel, with neither the other channel's nor the hours clearly higher\n    trade-off     something clearly better, and not a win: the reader judges, from its price\n    worse         something clearly worse, and nothing clearly better\n    not shown     nothing clear either way, which does not say there is no difference\n\n`Clearly` is an interval with zero outside, or the same difference in every pair.  Where too few pairs differ to tell chance, nothing is clear;\nbut a line that is higher on average and cannot be told stops a win, as it might be the price of it.\n\nTHE PRICE OF A TRADE-OFF.  Fewer hours, with units missed that are not clearly fewer: a saving pays while a missed unit is worth less than the\nhours saved for each unit it adds.  Taken CAUTIOUSLY, the least hours saved over the most units added that the intervals allow, and also on the\naverages.  More hours for clearly fewer units missed is the other way about: it pays once a missed unit is worth more than the most hours spent\nover the fewest units saved.  A missed unit counts the same in both channels, so a channel that is clearly worse is also priced by itself.",
+      "kind": "module",
+      "signature": null
+    },
+    "Optimization/operation/compare.py::CHANNELS": {
+      "decorators": [],
+      "doc": null,
+      "kind": "const",
+      "signature": null,
+      "value_preview": "('store', 'fulfillment')"
+    },
+    "Optimization/operation/compare.py::Change": {
+      "decorators": [],
+      "doc": "What the two strategies come to and how they differ, a day.",
+      "kind": "class",
+      "signature": "(NamedTuple)"
+    },
+    "Optimization/operation/compare.py::Change.clearly": {
+      "decorators": [
+        "property"
+      ],
+      "doc": "-1 fewer, 1 more, 0 not clear.",
+      "is_async": false,
+      "kind": "function",
+      "signature": "(self) -> int"
+    },
+    "Optimization/operation/compare.py::Change.suspect": {
+      "decorators": [
+        "property"
+      ],
+      "doc": "Higher on average, and chance cannot be told.",
+      "is_async": false,
+      "kind": "function",
+      "signature": "(self) -> bool"
+    },
+    "Optimization/operation/compare.py::JUDGED": {
+      "decorators": [],
+      "doc": null,
+      "kind": "const",
+      "signature": null,
+      "value_preview": "(*MISSED, BOTH, HOURS)"
+    },
+    "Optimization/operation/compare.py::Judged": {
+      "decorators": [],
+      "doc": null,
+      "kind": "class",
+      "signature": "(NamedTuple)"
+    },
+    "Optimization/operation/compare.py::Judged.verdict": {
+      "decorators": [
+        "property"
+      ],
+      "doc": null,
+      "is_async": false,
+      "kind": "function",
+      "signature": "(self) -> str"
+    },
+    "Optimization/operation/compare.py::MISSED": {
+      "decorators": [],
+      "doc": null,
+      "kind": "const",
+      "signature": null,
+      "value_preview": "tuple((f'units missed, {c}' for c in CHANNELS))"
+    },
+    "Optimization/operation/compare.py::Period": {
+      "decorators": [],
+      "doc": null,
+      "kind": "class",
+      "signature": "(NamedTuple)"
+    },
+    "Optimization/operation/compare.py::_KEEP": {
+      "decorators": [],
+      "doc": null,
+      "kind": "const",
+      "signature": null,
+      "value_preview": "('hours', 'missed', 'ordered', 'loads_left', 'no_bin')"
+    },
+    "Optimization/operation/compare.py::_ROUNDING": {
+      "decorators": [],
+      "doc": null,
+      "kind": "const",
+      "signature": null,
+      "value_preview": "1e-09"
+    },
+    "Optimization/operation/compare.py::_WORDS": {
+      "decorators": [],
+      "doc": null,
+      "kind": "const",
+      "signature": null,
+      "value_preview": "{-1: 'clearly fewer', 0: 'not clear', 1: 'clearly more'}"
+    },
+    "Optimization/operation/compare.py::_and": {
+      "decorators": [],
+      "doc": null,
+      "is_async": false,
+      "kind": "function",
+      "signature": "(names: Sequence[str]) -> str"
+    },
+    "Optimization/operation/compare.py::_line": {
+      "decorators": [],
+      "doc": null,
+      "is_async": false,
+      "kind": "function",
+      "signature": "(what: str, c: Change, wide: int) -> str"
+    },
+    "Optimization/operation/compare.py::_name": {
+      "decorators": [],
+      "doc": "The choices in which the strategies differ.",
+      "is_async": false,
+      "kind": "function",
+      "signature": "(strategy: dict, others: Sequence[dict]) -> str"
+    },
+    "Optimization/operation/compare.py::_number": {
+      "decorators": [],
+      "doc": null,
+      "is_async": false,
+      "kind": "function",
+      "signature": "(x: float, sign: str='') -> str"
+    },
+    "Optimization/operation/compare.py::_paired": {
+      "decorators": [],
+      "doc": "`(strategies, seeds, {(strategy, seed): run})`, the first strategy first; refused if they are not fair pairs.",
+      "is_async": false,
+      "kind": "function",
+      "signature": "(label: str, runs: Sequence[dict]) -> tuple"
+    },
+    "Optimization/operation/compare.py::_sums": {
+      "decorators": [],
+      "doc": null,
+      "is_async": false,
+      "kind": "function",
+      "signature": "(run: dict, p: Period) -> tuple"
+    },
+    "Optimization/operation/compare.py::compare": {
+      "decorators": [],
+      "doc": "`[Judged]` for `[(label, runs)]`, each `runs` those of one experiment with two strategies or more (`results.load`): a strategy's periods\none after another.  `start`: days in the first period, or as many as the experiment leaves out of its summary.",
+      "is_async": false,
+      "kind": "function",
+      "signature": "(experiments: Sequence[tuple], start: int | None=None) -> list"
+    },
+    "Optimization/operation/compare.py::light": {
+      "decorators": [],
+      "doc": "A saved run without its events: enough to compare it, and small enough to hold many.",
+      "is_async": false,
+      "kind": "function",
+      "signature": "(record: dict) -> dict"
+    },
+    "Optimization/operation/compare.py::periods": {
+      "decorators": [],
+      "doc": "The first `start` days, two halves of the rest, and all of them.",
+      "is_async": false,
+      "kind": "function",
+      "signature": "(days: int, start: int) -> list"
+    },
+    "Optimization/operation/compare.py::price": {
+      "decorators": [],
+      "doc": "`(cautious, on the averages)`: hours of labour for each missed unit, where one is saved at the cost of the other.  None for what is not\nclear or where nothing is paid.",
+      "is_async": false,
+      "kind": "function",
+      "signature": "(changes: Mapping[str, Change], missed: str=BOTH) -> tuple"
+    },
+    "Optimization/operation/compare.py::price_text": {
+      "decorators": [],
+      "doc": "A trade-off in words: what is gained, what it costs, and what a missed unit must be worth.",
+      "is_async": false,
+      "kind": "function",
+      "signature": "(changes: Mapping[str, Change]) -> str"
+    },
+    "Optimization/operation/compare.py::table": {
+      "decorators": [],
+      "doc": "What a reader is shown.  The verdicts first, then each strategy period by period.",
+      "is_async": false,
+      "kind": "function",
+      "signature": "(rows: Sequence[Judged], seeds: int) -> str"
+    },
+    "Optimization/operation/compare.py::verdict": {
+      "decorators": [],
+      "doc": "Of one period, from `JUDGED`.",
+      "is_async": false,
+      "kind": "function",
+      "signature": "(changes: Mapping[str, Change]) -> str"
+    },
     "Optimization/operation/confirm.py": {
       "decorators": [],
       "doc": "confirm.py -- the formulas against the runs, with what chance allows and no margin.\n\nA CHECK is one number that a formula predicts and a run counts, for one channel, over the days after `warm`.  Its\nerror in a run is what the run came to less what the formula says of that run, so a day more or less busy\nthan usual is not an error.  One run is one observation, because its days are not independent.\n\nALL INTERVALS HOLD TOGETHER.  `intervals` draws whole seeds again and again, keeps the largest distance of any\ncheck from its own mean in each draw, measured in its own standard error, and makes every interval as wide as\n95 draws in 100 stay within.  So the chance that any one of them misses its true error is about 5%, however\nmany there are, and checks that go together cost less.  Experiments confirmed together need the same seeds.\n\nWHAT IT SAYS.  Zero inside: `none found`, and the interval is how large an error could still be there.  Zero\noutside: `measured`, and between what.  It never says a formula is right.  NOT JUDGED, with the reason, is a check\nthe formula does not cover, or one that comes out the same in so many runs that chance cannot be told from\nthem: that would give no width, or a false one, and it is left out of the rest.  AN INTERVAL IS FOR THE SETTINGS IT WAS\nRUN AT, and for these goods.\n\nWHAT EACH CHECK TAKES FROM THE RUN is said beside it.  A formula given the run's own picks is tested on what it adds\nto them, and not on whether the picks could have been foreseen.",
@@ -10305,19 +10489,19 @@
       "signature": null,
       "value_preview": "10"
     },
+    "Optimization/operation/confirm.py::_alike": {
+      "decorators": [],
+      "doc": "How often a draw of these runs holds one value only.",
+      "is_async": false,
+      "kind": "function",
+      "signature": "(values: Sequence[float]) -> float"
+    },
     "Optimization/operation/confirm.py::_cart_changes": {
       "decorators": [],
       "doc": "What `models.pick.cart_changes` says of the run's own picks, and what the run came to.",
       "is_async": false,
       "kind": "function",
       "signature": "(record: dict, channel: str) -> dict"
-    },
-    "Optimization/operation/confirm.py::_differ": {
-      "decorators": [],
-      "doc": "Whether enough runs differ that a draw of them seldom holds one value only.",
-      "is_async": false,
-      "kind": "function",
-      "signature": "(values: Sequence[float]) -> bool"
     },
     "Optimization/operation/confirm.py::_rows": {
       "decorators": [],
@@ -10346,6 +10530,13 @@
       "is_async": false,
       "kind": "function",
       "signature": "(rows: Sequence[Row], seeds: int) -> str"
+    },
+    "Optimization/operation/confirm.py::told": {
+      "decorators": [],
+      "doc": "Which checks can be judged together, `[bool]`, from how often a draw of each is `_alike`: those that vary most first, for as long as\nall of them together are seldom so.",
+      "is_async": false,
+      "kind": "function",
+      "signature": "(alike: Sequence[float]) -> list"
     },
     "Optimization/operation/day.py": {
       "decorators": [],
@@ -11464,10 +11655,10 @@
     },
     "Optimization/operation/results.py::load": {
       "decorators": [],
-      "doc": "Every run of the experiment in `folder`.  Refused if one is missing, or they are not all of this\nexperiment and of one version of the code.",
+      "doc": "Every run of the experiment in `folder`.  Refused if one is missing, or they are not all of this\nexperiment and of one version of the code.  `of`: what to keep of each once it is read, its code at least, as all of many long runs is\ntoo much to hold.",
       "is_async": false,
       "kind": "function",
-      "signature": "(folder: str) -> Saved"
+      "signature": "(folder: str, of: Callable=lambda record: record) -> Saved"
     },
     "Optimization/operation/results.py::made_by": {
       "decorators": [],

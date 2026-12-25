@@ -1051,6 +1051,24 @@ files:
     key_symbols:
       - {name: "Crew", file: "Optimization/operation/clock.py", kind: "class"}
     notes: ""
+  "Optimization/operation/compare.py":
+    purpose: "Compares strategies with the first one of a saved experiment, on the same orders and period by period: units missed first, then hours, with intervals that hold together and the price of a trade-off."
+    layer: "optimization"
+    key_symbols:
+      - {name: "CHANNELS", file: "Optimization/operation/compare.py", kind: "const"}
+      - {name: "MISSED", file: "Optimization/operation/compare.py", kind: "const"}
+      - {name: "JUDGED", file: "Optimization/operation/compare.py", kind: "const"}
+      - {name: "light", file: "Optimization/operation/compare.py", kind: "function"}
+      - {name: "Period", file: "Optimization/operation/compare.py", kind: "class"}
+      - {name: "periods", file: "Optimization/operation/compare.py", kind: "function"}
+      - {name: "Change", file: "Optimization/operation/compare.py", kind: "class"}
+      - {name: "verdict", file: "Optimization/operation/compare.py", kind: "function"}
+      - {name: "price", file: "Optimization/operation/compare.py", kind: "function"}
+      - {name: "Judged", file: "Optimization/operation/compare.py", kind: "class"}
+      - {name: "compare", file: "Optimization/operation/compare.py", kind: "function"}
+      - {name: "price_text", file: "Optimization/operation/compare.py", kind: "function"}
+      - {name: "table", file: "Optimization/operation/compare.py", kind: "function"}
+    notes: ""
   "Optimization/operation/confirm.py":
     purpose: "The formulas against saved runs: the error of each check, with intervals from resampled seeds that all hold together, and what cannot be judged said so."
     layer: "optimization"
@@ -1059,6 +1077,7 @@ files:
       - {name: "ALIKE", file: "Optimization/operation/confirm.py", kind: "const"}
       - {name: "NotCovered", file: "Optimization/operation/confirm.py", kind: "class"}
       - {name: "Formula", file: "Optimization/operation/confirm.py", kind: "class"}
+      - {name: "told", file: "Optimization/operation/confirm.py", kind: "function"}
       - {name: "intervals", file: "Optimization/operation/confirm.py", kind: "function"}
       - {name: "Row", file: "Optimization/operation/confirm.py", kind: "class"}
       - {name: "confirm", file: "Optimization/operation/confirm.py", kind: "function"}
@@ -5967,6 +5986,28 @@ files:
       - {name: "test_a_larger_bin_is_used_only_when_the_smaller_ones_are_full", file: "Tests/unit/test_naive_put.py", kind: "function"}
       - {name: "test_goods_with_nowhere_to_go_are_returned_and_not_priced", file: "Tests/unit/test_naive_put.py", kind: "function"}
     notes: ""
+  "Tests/unit/test_operation_compare.py":
+    purpose: "Checks the comparison of strategies on made-up runs with known differences: verdicts, prices, sentences, intervals, refusals, and one saved experiment end to end."
+    layer: "tests"
+    key_symbols:
+      - {name: "TOLD_NOT", file: "Tests/unit/test_operation_compare.py", kind: "const"}
+      - {name: "test_the_verdict_the_user_agreed_to", file: "Tests/unit/test_operation_compare.py", kind: "function"}
+      - {name: "test_what_chance_cannot_tell_is_never_clear", file: "Tests/unit/test_operation_compare.py", kind: "function"}
+      - {name: "test_the_price_of_a_saving", file: "Tests/unit/test_operation_compare.py", kind: "function"}
+      - {name: "test_a_line_that_cannot_be_told_and_is_higher_stops_a_win", file: "Tests/unit/test_operation_compare.py", kind: "function"}
+      - {name: "test_what_is_said_of_a_trade_off_fits_the_numbers_beside_it", file: "Tests/unit/test_operation_compare.py", kind: "function"}
+      - {name: "test_the_periods_cover_every_day_once_and_then_all_of_them", file: "Tests/unit/test_operation_compare.py", kind: "function"}
+      - {name: "test_an_early_cost_and_a_later_gain_both_show", file: "Tests/unit/test_operation_compare.py", kind: "function"}
+      - {name: "test_no_difference_is_seldom_called_one", file: "Tests/unit/test_operation_compare.py", kind: "function"}
+      - {name: "NOISE", file: "Tests/unit/test_operation_compare.py", kind: "const"}
+      - {name: "test_what_is_not_a_fair_pair_is_refused", file: "Tests/unit/test_operation_compare.py", kind: "function"}
+      - {name: "test_a_difference_that_never_varies", file: "Tests/unit/test_operation_compare.py", kind: "function"}
+      - {name: "test_a_few_pairs_with_misses_do_not_hide_what_is_plain", file: "Tests/unit/test_operation_compare.py", kind: "function"}
+      - {name: "test_three_strategies_in_two_experiments_of_different_length", file: "Tests/unit/test_operation_compare.py", kind: "function"}
+      - {name: "test_what_a_reader_is_shown", file: "Tests/unit/test_operation_compare.py", kind: "function"}
+      - {name: "EXPECTED", file: "Tests/unit/test_operation_compare.py", kind: "const"}
+      - {name: "test_a_saved_experiment_is_compared_from_its_files", file: "Tests/unit/test_operation_compare.py", kind: "function"}
+    notes: ""
   "Tests/unit/test_operation_confirm.py":
     purpose: "The cart-change rule against the pickers' own cart, whether the intervals hold together, and what confirm says, refuses and does not judge."
     layer: "tests"
@@ -5985,6 +6026,7 @@ files:
       - {name: "test_the_table_and_its_words", file: "Tests/unit/test_operation_confirm.py", kind: "function"}
       - {name: "test_what_cannot_be_compared_is_refused", file: "Tests/unit/test_operation_confirm.py", kind: "function"}
       - {name: "test_the_command_prints_it", file: "Tests/unit/test_operation_confirm.py", kind: "function"}
+      - {name: "test_few_runs_that_differ_are_not_left_to_each_check_by_itself", file: "Tests/unit/test_operation_confirm.py", kind: "function"}
     notes: ""
   "Tests/unit/test_operation_day.py":
     purpose: "The day-by-day path: days worked by hand, the dock limit, last-in-first-out trailers, put-away that carries over, debts missed once, and the same inputs for every rule."

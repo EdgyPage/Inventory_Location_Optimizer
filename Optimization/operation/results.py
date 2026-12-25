@@ -40,7 +40,7 @@ from collections import defaultdict
 from concurrent.futures import ProcessPoolExecutor
 from functools import lru_cache
 from hashlib import sha256
-from typing import NamedTuple, Sequence
+from typing import Callable, NamedTuple, Sequence
 
 import numpy
 
@@ -195,9 +195,10 @@ class Saved(NamedTuple):
     runs: list              # records, every seed's strategies in the order described
 
 
-def load(folder: str) -> Saved:
+def load(folder: str, of: Callable = lambda record: record) -> Saved:
     """Every run of the experiment in `folder`.  Refused if one is missing, or they are not all of this
-    experiment and of one version of the code."""
+    experiment and of one version of the code.  `of`: what to keep of each once it is read, its code at least, as all of many long runs is
+    too much to hold."""
     try:
         with open(os.path.join(folder, 'description.json'), encoding='utf-8') as f:
             description = json.load(f)
@@ -212,7 +213,7 @@ def load(folder: str) -> Saved:
             if name != f'{r["id"]}.json.gz':
                 raise ValueError(f'{name}: is not a run of this experiment: it holds run {r["id"]}')
             _check_owner(name, r, description)
-            found[_key(r['strategy'], r['settings']['seed'])] = r
+            found[_key(r['strategy'], r['settings']['seed'])] = of(r)
     missing = [k for k in wanted if k not in found]
     if missing or len(found) > len(wanted):
         raise ValueError(f'{folder}: {len(missing)} of {len(wanted)} runs are not there yet; run it again to finish it')

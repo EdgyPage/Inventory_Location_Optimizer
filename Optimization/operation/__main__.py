@@ -7,11 +7,12 @@
     python -m Optimization.operation trace <results folder> store picking        (or: all total)
     python -m Optimization.operation verify <results folder>
     python -m Optimization.operation confirm <results folder> [<another> ...]
+    python -m Optimization.operation compare <results folder> [<another> ...]
 
 `write` makes a description from the usual values (`experiment`), and `run` runs all of it and saves every run
 (`results`).  The others read only what was saved: the summary, how one line of it came about, a
-check that every file is as it was saved and every hour follows from its equations, and how far the formulas are
-from the runs (`confirm`).    What is refused is said in one
+check that every file is as it was saved and every hour follows from its equations, how far the formulas are
+from the runs (`confirm`), and each strategy against the first one described (`compare`).  What is refused is said in one
 line, and the command ends with 2.
 """
 from __future__ import annotations
@@ -25,7 +26,7 @@ from collections import Counter
 if __package__ in (None, ''):
     sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..')))
 
-from Optimization.operation import confirm, results, small
+from Optimization.operation import compare, confirm, results, small
 from Optimization.operation.experiment import Experiment, describe, setting
 from Optimization.operation.strategy import BINS, PICKS, TRAILERS, Strategy
 
@@ -73,6 +74,9 @@ def _args(argv):
                 p.add_argument('--' + choice, help='the first described, if left out')
     p = todo.add_parser('confirm', help='the formulas against the runs, with what chance allows')
     p.add_argument('folders', nargs='+', help='experiments with the same seeds and one strategy each')
+    p = todo.add_parser('compare', help='each strategy against the first one described, period by period')
+    p.add_argument('folders', nargs='+', help='experiments with the same seeds and two strategies or more each')
+    p.add_argument('--start', type=int, help='days in the first period; as many as the experiment leaves out of its summary, if left out')
     a = ap.parse_args(argv)
     for what, usual in (('bins', [Strategy.bins]), ('seeds', [1]), ('change', [])):
         if a.todo == 'write':                               # an option given twice adds to itself
@@ -136,6 +140,13 @@ def _do(a) -> int:
         for d, runs in loaded:
             print(_heading(d, runs) + '\n')
         print(confirm.table(rows, len(loaded[0].runs)))
+        return 0
+    if a.todo == 'compare':
+        loaded = [results.load(f, compare.light) for f in a.folders]
+        rows = compare.compare([(f'{d["name"]} ({runs[0]["experiment"]})', runs) for d, runs in loaded], a.start)
+        for d, runs in loaded:
+            print(_heading(d, runs) + '\n')
+        print(compare.table(rows, len(loaded[0].description['seeds'])))
         return 0
     saved = results.load(a.folder)
     if a.todo == 'trace':
