@@ -29,7 +29,7 @@ import numpy as np
 
 from Optimization.operation.putaway import check_choice
 from Optimization.operation.shelves import Shelves
-from Optimization.simconfig.models.put import Stop, cart_trip
+from Optimization.simconfig.models.put import Stop, between_events, cart_trip, pallet_events
 from Optimization.simconfig.tasks import PUT, PUT_PALLET, WAY_OUT
 from Warehouse.inventory.inventory_common import binkey_of
 from Warehouse.placement.naive import dug
@@ -41,8 +41,14 @@ _TYPICAL = 60
 class Places:
     """What does not depend on the rule."""
 
-    def __init__(self, prepared):
+    def __init__(self, prepared, need: Mapping):
         self.plan, self.times = prepared.plan, prepared.times
+        self._first: dict = {}                          # (channel, kind) -> the number of its first aisle, as `small.build_aisles` lays them
+        for channel, kinds in need.items():
+            at = 0
+            for kind in sorted(kinds):
+                self._first[channel, kind] = at
+                at += self.plan.rack(kind, kinds[kind]).aisles
 
     def place(self, channel: str, units: Sequence, free: Mapping, opening: bool = False) -> tuple:
         """`([(kind, aisle, bin) or None, ...], [index, ...], [index, ...])`: a bin for every pack, the packs that have one in the order they are put
@@ -52,21 +58,26 @@ class Places:
     def release(self, channel: str, bins: Sequence) -> None:
         """These can be chosen again; `free` says so already."""
 
+    def number(self, channel: str, kind: tuple, aisle: int) -> int:
+        """Where an aisle stands in its channel's row of them."""
+        return self._first[channel, kind] + aisle
+
     def load(self, channel: str, units: Sequence, bins: Sequence, trip: Sequence[int]) -> float:
         """A putter's seconds for a load put away as `place` said."""
         values = self.times[channel]
         at = [self.plan.aisle(kind)[0][n] for kind, _aisle, n in bins]
         if units[0].unit_category == 'pallet':
             (x, y), = at
-            return values.seconds(PUT_PALLET, walked=x, lifted=y, y=y)
+            return sum(values.seconds(task, **event) for task, event in pallet_events(x, y, values))
         puts = dug(units, ((units[i], i) for i in trip))
-        return cart_trip([Stop(aisle=bins[p.bin][:2], x=at[p.bin][0], y=at[p.bin][1], weight=p.unit.order.weight, volume=p.unit.order.volume(),
+        walks = between_events((self.number(channel, *bins[i][:2]) for i in trip), values)
+        return sum(values.seconds(task, **event) for task, event in walks) + cart_trip([Stop(aisle=bins[p.bin][:2], x=at[p.bin][0], y=at[p.bin][1], weight=p.unit.order.weight, volume=p.unit.order.volume(),
                                units=p.unit.quantity, needed=p.needed) for p in puts], values).seconds
 
 
 class Naive(Places):
-    def __init__(self, prepared):
-        super().__init__(prepared)
+    def __init__(self, prepared, need: Mapping):
+        super().__init__(prepared, need)
         self._packs: dict = {}                          # (channel, kind) -> the packs kept in it
         for channel, levels in prepared.levels.items():
             for sku in levels:
@@ -146,7 +157,7 @@ class Asked(Places):
     def __init__(self, prepared, need: Mapping, strategy, s: Mapping):
         from Optimization.operation.small import channels_of            # which builds with `units`, and that with this
         from Optimization.operation.strategy import BINS
-        super().__init__(prepared)
+        super().__init__(prepared, need)
         self.channels = {c.name: c for c in channels_of(prepared, need, strategy, s)}
         self._seen = {name: SimpleNamespace(name=name, orders=c.orders, values=c.values, prices=c.prices, shelves=_Seen(c.shelves))
                       for name, c in self.channels.items()}

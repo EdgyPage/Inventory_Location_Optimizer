@@ -9746,6 +9746,11 @@
       "src": "Optimization/operation/labour.py"
     },
     {
+      "dst": "Optimization/simconfig/models/put.py",
+      "kind": "imports",
+      "src": "Optimization/operation/labour.py"
+    },
+    {
       "dst": "Optimization/simconfig/tasks.py",
       "kind": "imports",
       "src": "Optimization/operation/labour.py"
@@ -9767,6 +9772,11 @@
     },
     {
       "dst": "Optimization/operation/units.py::limits",
+      "kind": "calls",
+      "src": "Optimization/operation/labour.py::labour"
+    },
+    {
+      "dst": "Optimization/simconfig/models/put.py::between_events",
       "kind": "calls",
       "src": "Optimization/operation/labour.py::labour"
     },
@@ -9906,6 +9916,11 @@
       "src": "Optimization/operation/picking.py"
     },
     {
+      "dst": "Optimization/simconfig/models/put.py",
+      "kind": "imports",
+      "src": "Optimization/operation/picking.py"
+    },
+    {
       "dst": "Optimization/simconfig/tasks.py",
       "kind": "imports",
       "src": "Optimization/operation/picking.py"
@@ -9926,9 +9941,19 @@
       "src": "Optimization/operation/picking.py::Picking._aisle"
     },
     {
+      "dst": "Optimization/simconfig/models/put.py::between_events",
+      "kind": "calls",
+      "src": "Optimization/operation/picking.py::Picking._between"
+    },
+    {
       "dst": "Warehouse/kernel/cost_model.py::cart_step",
       "kind": "calls",
       "src": "Optimization/operation/picking.py::Picking._swap"
+    },
+    {
+      "dst": "Optimization/operation/picking.py::Picking._between",
+      "kind": "calls",
+      "src": "Optimization/operation/picking.py::Picking.load"
     },
     {
       "dst": "Optimization/operation/picking.py::Picking._check",
@@ -9952,6 +9977,11 @@
     },
     {
       "dst": "Optimization/operation/picking.py::Picking._aisle",
+      "kind": "calls",
+      "src": "Optimization/operation/picking.py::Picking.work"
+    },
+    {
+      "dst": "Optimization/operation/picking.py::Picking._between",
       "kind": "calls",
       "src": "Optimization/operation/picking.py::Picking.work"
     },
@@ -10051,12 +10081,27 @@
       "src": "Optimization/operation/places.py::Naive.place"
     },
     {
+      "dst": "Optimization/operation/places.py::Places.number",
+      "kind": "calls",
+      "src": "Optimization/operation/places.py::Places.load"
+    },
+    {
       "dst": "Optimization/simconfig/models/put.py::Stop",
       "kind": "calls",
       "src": "Optimization/operation/places.py::Places.load"
     },
     {
+      "dst": "Optimization/simconfig/models/put.py::between_events",
+      "kind": "calls",
+      "src": "Optimization/operation/places.py::Places.load"
+    },
+    {
       "dst": "Optimization/simconfig/models/put.py::cart_trip",
+      "kind": "calls",
+      "src": "Optimization/operation/places.py::Places.load"
+    },
+    {
+      "dst": "Optimization/simconfig/models/put.py::pallet_events",
       "kind": "calls",
       "src": "Optimization/operation/places.py::Places.load"
     },
@@ -10089,6 +10134,16 @@
       "dst": "Warehouse/placement/naive.py",
       "kind": "imports",
       "src": "Optimization/operation/putaway.py"
+    },
+    {
+      "dst": "Optimization/simconfig/models/put.py::between_events",
+      "kind": "calls",
+      "src": "Optimization/operation/putaway.py::PutAway._events"
+    },
+    {
+      "dst": "Optimization/simconfig/models/put.py::pallet_events",
+      "kind": "calls",
+      "src": "Optimization/operation/putaway.py::PutAway._events"
     },
     {
       "dst": "Optimization/simconfig/models/put.py::stops_of",
@@ -11061,6 +11116,11 @@
       "src": "Optimization/operation/stocking.py"
     },
     {
+      "dst": "Optimization/simconfig/models/put.py",
+      "kind": "imports",
+      "src": "Optimization/operation/stocking.py"
+    },
+    {
       "dst": "Optimization/simconfig/tasks.py",
       "kind": "imports",
       "src": "Optimization/operation/stocking.py"
@@ -11122,6 +11182,11 @@
     },
     {
       "dst": "Optimization/operation/stocking.py::_mean",
+      "kind": "calls",
+      "src": "Optimization/operation/stocking.py::Shelf.put"
+    },
+    {
+      "dst": "Optimization/simconfig/models/put.py::pallet_events",
       "kind": "calls",
       "src": "Optimization/operation/stocking.py::Shelf.put"
     },
@@ -17246,12 +17311,12 @@
       "src": "Optimization/simconfig/models/load.py::Prices.trip"
     },
     {
-      "dst": "Optimization/simconfig/models/load.py::Prices.reach",
+      "dst": "Optimization/simconfig/models/put.py::cart_trip",
       "kind": "calls",
       "src": "Optimization/simconfig/models/load.py::Prices.trip"
     },
     {
-      "dst": "Optimization/simconfig/models/put.py::cart_trip",
+      "dst": "Optimization/simconfig/models/put.py::pallet_events",
       "kind": "calls",
       "src": "Optimization/simconfig/models/load.py::Prices.trip"
     },
@@ -17754,6 +17819,16 @@
       "dst": "Warehouse/operations/putaway.py",
       "kind": "imports",
       "src": "Optimization/simconfig/tasks.py"
+    },
+    {
+      "dst": "Optimization/simconfig/tasks.py::Part",
+      "kind": "calls",
+      "src": "Optimization/simconfig/tasks.py::BETWEEN"
+    },
+    {
+      "dst": "Optimization/simconfig/tasks.py::Task",
+      "kind": "calls",
+      "src": "Optimization/simconfig/tasks.py::BETWEEN"
     },
     {
       "dst": "Optimization/simconfig/tasks.py::Part",
@@ -40783,6 +40858,14 @@
     },
     {
       "file": "Optimization/operation/picking.py",
+      "id": "Optimization/operation/picking.py::Picking._between",
+      "kind": "function",
+      "module": "Optimization/operation/picking.py",
+      "name": "_between",
+      "public": false
+    },
+    {
+      "file": "Optimization/operation/picking.py",
       "id": "Optimization/operation/picking.py::Picking._check",
       "kind": "function",
       "module": "Optimization/operation/picking.py",
@@ -40923,6 +41006,14 @@
       "kind": "function",
       "module": "Optimization/operation/places.py",
       "name": "load",
+      "public": true
+    },
+    {
+      "file": "Optimization/operation/places.py",
+      "id": "Optimization/operation/places.py::Places.number",
+      "kind": "function",
+      "module": "Optimization/operation/places.py",
+      "name": "number",
       "public": true
     },
     {
@@ -49615,10 +49706,26 @@
     },
     {
       "file": "Optimization/simconfig/models/put.py",
+      "id": "Optimization/simconfig/models/put.py::between_events",
+      "kind": "function",
+      "module": "Optimization/simconfig/models/put.py",
+      "name": "between_events",
+      "public": true
+    },
+    {
+      "file": "Optimization/simconfig/models/put.py",
       "id": "Optimization/simconfig/models/put.py::cart_trip",
       "kind": "function",
       "module": "Optimization/simconfig/models/put.py",
       "name": "cart_trip",
+      "public": true
+    },
+    {
+      "file": "Optimization/simconfig/models/put.py",
+      "id": "Optimization/simconfig/models/put.py::pallet_events",
+      "kind": "function",
+      "module": "Optimization/simconfig/models/put.py",
+      "name": "pallet_events",
       "public": true
     },
     {
@@ -50243,6 +50350,14 @@
       "kind": "const",
       "module": "Optimization/simconfig/tasks.py",
       "name": "AISLE_SPACING_FT",
+      "public": true
+    },
+    {
+      "file": "Optimization/simconfig/tasks.py",
+      "id": "Optimization/simconfig/tasks.py::BETWEEN",
+      "kind": "const",
+      "module": "Optimization/simconfig/tasks.py",
+      "name": "BETWEEN",
       "public": true
     },
     {

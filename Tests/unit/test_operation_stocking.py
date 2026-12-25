@@ -2,6 +2,7 @@
 stocked only in the store (`stock.py`, `small.py`).  Times worked by hand from the task equations."""
 from __future__ import annotations
 
+import dataclasses
 import math
 import random
 from collections import namedtuple
@@ -104,6 +105,9 @@ def test_a_pallet_and_a_two_way_aisle_by_hand():
     shelf = Shelf(S, [lot], {'pallet': Rack(4, 2400.0, (24.0, 120.0))})
     lift, up = 1.0, 5.0                                             # 2 and 10 ft at 2 ft/s
     assert shelf.put(lot) == pytest.approx((100 / 3 + (lift + up) / 2 + 30 + 1.5 * (2 + 10) / 2) / pack.quantity)
+    # One way, it is 100 ft on to the end, and down again.
+    lane = Shelf(dataclasses.replace(S, lane=2400.0), [lot], {'pallet': Rack(4, 2400.0, (24.0, 120.0))})
+    assert (lane.put(lot) - shelf.put(lot)) * pack.quantity == pytest.approx(100 / 3 + (lift + up) / 2)
     # Eight stops a day in four aisles, to the farthest of two on average, at random places.
     n = pack.quantity / 4
     share = (1 - math.exp(-n)) / n

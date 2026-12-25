@@ -4,7 +4,8 @@
 is all four for one channel:
 
     reach     the putter's seconds from where they stand to one bin          (`tasks.PUT`, `PUT_PALLET`)
-    trip      the putter's seconds for a whole load, digging and exits too   (`models.put.cart_trip`)
+    trip      the putter's seconds for a whole load, digging and exits too   (`models.put.cart_trip`, `pallet_events`); not the walk
+              between aisles, so a rule chooses the same bins whether that is charged or not
     digging   the putter's seconds to find a pack, for each cubic inch of other goods on the cart
     picking   the picker's seconds a pack causes until its bin is empty      (`models.pick.pack_picking`)
 
@@ -38,7 +39,7 @@ from __future__ import annotations
 from typing import Callable, Mapping, NamedTuple, Sequence
 
 from Optimization.simconfig.models.pick import FairShare, alone_chance, fair_share, pack_picking
-from Optimization.simconfig.models.put import cart_trip, stops_of
+from Optimization.simconfig.models.put import cart_trip, pallet_events, stops_of
 from Optimization.simconfig.tasks import PUT, PUT_PALLET, Values
 
 
@@ -148,9 +149,8 @@ class Prices:
         if any(self._pallet(p.unit) for p in puts):
             if len(puts) != 1:
                 raise ValueError('a pallet is a load by itself')
-            if self.values.lane:
-                raise ValueError('no pallet goes into a one-way aisle')
-            return self.reach(puts[0].unit, puts[0].bin, 0.0, 0.0)
+            b = puts[0].bin
+            return sum(self.values.seconds(task, **event) for task, event in pallet_events(b.x_phys, b.y_phys, self.values))
         return cart_trip(stops_of(puts), self.values).seconds
 
     def picking(self, unit, bin_, opening: str = 'alone') -> float:

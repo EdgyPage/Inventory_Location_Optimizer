@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import itertools
+import dataclasses
 import math
 import random
 from types import SimpleNamespace
@@ -303,3 +304,22 @@ def test_what_does_not_fit_is_returned_without_a_bin():
         _plan([], {}, prices, look=0)
     with pytest.raises(ValueError, match='by itself'):
         _store_prices().trip([SimpleNamespace(unit=_unit('s', 'pallet'), bin=_bin(1, 1, 1))] * 2)
+
+
+def test_a_pallets_trip_in_a_one_way_aisle_has_its_way_out():
+    lane = dataclasses.replace(STORE, lane=2400.0)
+    prices, unit, bin_ = Prices(lane, AisleBook({'s': Demand(1.0, 1.0)})), _unit('s', 'pallet'), _bin(1, 20, 3, (48, 48))
+    out = lane.seconds(tasks.WAY_OUT, walked=2400.0 - bin_.x_phys, lifted=bin_.y_phys)
+    assert prices.trip([Put(unit, bin_)]) == pytest.approx(prices.reach(unit, bin_, 0.0, 0.0) + out)
+
+
+def test_a_rule_is_not_told_of_the_walk_between_aisles():
+    """A busy aisle a long way along is worth going to, whether or not the walk there is charged."""
+    demand, where = {'s0': Demand(0.1, 1.0), 's1': Demand(0.1, 1.0), 'busy': Demand(9.0, 1.0)}, []
+    for share in (0.0, 1.0):
+        book = AisleBook(demand)
+        book.add('busy', 200, 8.0)
+        load = [_unit('s0', quantity=1), _unit('s1', size='b', quantity=5)]
+        bins = {'a': [_bin(1, 1, 1)], 'b': [_bin(1, 2, 1), _bin(200, 1, 1)]}
+        where.append([p.bin.location for p in _plan(load, bins, Prices(FF.but(between_aisles=share), book)).puts])
+    assert where[0] == where[1] and where[0][-1][0] == 200

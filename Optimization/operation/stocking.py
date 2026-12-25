@@ -21,9 +21,9 @@ THE TIMES ARE ESTIMATED BEFOREHAND, from the task equations and the building, ne
 lie evenly along the aisles and up the shelves; picks fall on aisles at random; goods come in lots of what was
 sold between two purchases; a cart holds goods of every bin size as they come, and nothing is dug for; a
 fulfillment order picked in the store is a visit of its own.
-Checked against three runs of the small site, not fitted to them.  In fulfillment, hours of picking with cart changes
-came 4 to 7% high and of putting 3 to 10% high.  In the store both came 8 to 20% low where it picks little, mostly
-because it also picks what runs out in fulfillment, and 3 to 16% high where it picks much.
+Checked against runs of the small site with every aisle one-way (500 items, 60 days, 3 seeds, 2026-12-24), not fitted to them.  In
+fulfillment, hours of picking with cart changes came 5 to 8% high and of putting 4 to 11% high.  In the store, where it picks little,
+both came 22 to 29% low, mostly because it also picks what runs out in fulfillment; where it picks for both, 4 to 9% high.
 """
 from __future__ import annotations
 
@@ -31,7 +31,8 @@ from collections import defaultdict
 from typing import Callable, Mapping, NamedTuple, Sequence
 
 from Optimization.simconfig.models.pick import fair_share, swap_inches
-from Optimization.simconfig.tasks import PICK, PUT, PUT_PALLET, SWAP, WAY_OUT, Values
+from Optimization.simconfig.models.put import pallet_events
+from Optimization.simconfig.tasks import PICK, PUT, SWAP, WAY_OUT, Values
 
 
 class Lot(NamedTuple):
@@ -124,7 +125,7 @@ class Shelf:
             rack = self.racks[kind]
             total += self._each['shelved'] + self._each['ready'] / (1.0 if pack.unit_category == 'pallet' else self._on_cart)
             if pack.unit_category == 'pallet':
-                total += _mean(v.seconds(PUT_PALLET, walked=rack.length / 2.0, lifted=y, y=y) for y in rack.heights)
+                total += _mean(sum(v.seconds(task, **event) for task, event in pallet_events(rack.length / 2.0, y, v)) for y in rack.heights)
                 continue
             stops = self._together.get(kind, 1.0)
             walked = rack.length / (stops + 1.0)

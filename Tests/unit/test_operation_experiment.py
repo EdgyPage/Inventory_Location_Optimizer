@@ -63,7 +63,7 @@ def test_a_description_survives_its_file():
     back = ex.Experiment.from_text(e.to_text())
     assert back == e and back.id == e.id and back.runs == e.runs and back.to_text() == e.to_text()
     assert back.values['store']['drop_s'] == 0.1 + 0.2 and back['lead_days'] == (1, 3)
-    assert back.values['fulfillment'].lane == 8 * 48.0 and back.values['store'].lane == 0.0
+    assert back.values['fulfillment'].lane == back.values['store'].lane == 8 * 48.0
     assert [(r.seed, r.strategy.bins) for r in e.runs] == [(3, 'least'), (3, 'naive'), (1, 'least'), (1, 'naive')]
 
 
@@ -144,7 +144,7 @@ def test_every_setting_and_time_is_in_the_id_except_the_warm_days():
     for how in ({'seeds': (2,)}, {'strategies': (Strategy(bins='least'),)}):
         seen.add(_experiment(**how).runs[0].id)
     way = base.values['store'].height
-    for edit in (lambda d: d['goods'].update(fingerprint='another'), lambda d: d['times']['store'].update(one_way=True),
+    for edit in (lambda d: d['goods'].update(fingerprint='another'), lambda d: d['times']['store'].update(one_way=False),
                  lambda d: d['times']['store'].update(hands='2 * (' + d['times']['store']['hands'] + ')'),
                  lambda d: d['times']['store'].update(height='2 * (' + way + ')')):
         seen.add(ex.Experiment.from_text(_edited(base, edit)).runs[0].id)
@@ -234,8 +234,9 @@ def test_the_usual_values_and_the_walk_to_change_a_cart():
         (10.0, 15.0, 'assumed'), (10.0, 8.0, 'assumed')]
     site, _script = small.build(CUT, Strategy(), {**small.DEFAULTS, **SMALL, 'aisle_bays': 50})
     assert site.packing.packers == 2 and {(c.put_away.putters, c.picking.pickers) for c in site.channels} == {(2, 3)}
-    # Half of ten aisles, 75 ft, and back up a 200 ft aisle; or 40 ft and round by the next lane, 400 + 1.6.
-    assert [c.picking.swap_inches for c in site.channels] == pytest.approx([12 * 275.0, 12 * 441.6])
+    assert all(v.lane == 2400.0 for v in values.values())
+    # Half of ten aisles, 75 or 40 ft, and round by the next lane: 400 ft and 15^2 / 75 or 8^2 / 40 more.
+    assert [c.picking.swap_inches for c in site.channels] == pytest.approx([12 * 478.0, 12 * 441.6])
 
 
 def test_what_does_not_decide_a_number_is_not_in_the_id():
@@ -414,4 +415,6 @@ def test_the_task_times_to_try_are_changes_an_experiment_takes():
             moved = {f'{c}.{n}': (values[c][n], usual[c][n]) for c in usual for n in usual[c].inputs if values[c][n] != usual[c][n]}
             assert set(moved) == set(change) and {k.split('.')[0] for k in change} == {'store', 'fulfillment'}, what
             assert all((new - old) * way > 0 for new, old in moved.values()), what
+    walk = small.WALK_BETWEEN_AISLES
+    assert set(walk) == {'store.between_aisles', 'fulfillment.between_aisles'} and all(v['between_aisles'] == 1.0 for v in _experiment(walk).values.values())
     assert all(low == pytest.approx(0.7 * usual[k.split('.')[0]]['cart']) for k, low in small.TIME_RANGES['cart filled to 70%'][0].items())

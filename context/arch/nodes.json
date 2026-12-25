@@ -10691,7 +10691,7 @@
     },
     "Optimization/operation/labour.py": {
       "decorators": [],
-      "doc": "labour.py -- the hours of every department on every day, from the inputs: the labour equation.\n\n    hours of day t  =  sum over tasks of  (times it is done on day t)  x  (seconds each)\n\n`units` says what is packed, put away and picked on each day, pack by pack; `places` says which bin the strategy's rule gives a pack.  The\nseconds are `simconfig.tasks`.  So for a day's stops in one aisle, nearest bay first and each bay from its end nearer to the platform,\n\n    walked, one way   =  the length of the aisle\n    walked, two ways  =  to the farthest stop\n    lifted            =  from the floor to the first stop, between stops, and down again on a one-way aisle\n\nCarts are changed as `models.pick.CART_CHANGES` says, a pick larger than the cart counting as one that fills it (where most picks are near the\nsize of the cart the count is too high, up to double), and what is\nhanded over is charged for each thing passed.  Unloading is not modelled and moves between channels are not covered.  Orders are drawn, the same for\none seed; nothing here is learnt from a run.",
+      "doc": "labour.py -- the hours of every department on every day, from the inputs: the labour equation.\n\n    hours of day t  =  sum over tasks of  (times it is done on day t)  x  (seconds each)\n\n`units` says what is packed, put away and picked on each day, pack by pack; `places` says which bin the strategy's rule gives a pack.  The\nseconds are `simconfig.tasks`.  So for a day's stops in one aisle, nearest bay first and each bay from its end nearer to the platform,\n\n    walked, one way   =  the length of the aisle, a pallet put away there too\n    walked, two ways  =  to the farthest stop\n    lifted            =  from the floor to the first stop, between stops, and down again on a one-way aisle\n\nand, if the walk between aisles is charged (`between_aisles`), from the first aisle of the day to the last.  Carts are changed as `models.pick.CART_CHANGES` says, a pick larger than the cart counting as one that fills it (where most picks are near the\nsize of the cart the count is too high, up to double), and what is\nhanded over is charged for each thing passed.  Unloading is not modelled and moves between channels are not covered.  Orders are drawn, the same for\none seed; nothing here is learnt from a run.",
       "kind": "module",
       "signature": null
     },
@@ -10936,7 +10936,7 @@
     },
     "Optimization/operation/picking.py": {
       "decorators": [],
-      "doc": "picking.py -- one channel's pickers.\n\nTakes `Take`s and works them aisle by aisle, one picker to an aisle, each aisle once a day.  IN WHAT\nORDER, of aisles and of picks within one, is the strategy's to say.  The picker free soonest takes the\nnext aisle, and all the day's picks are done however late that is.  An aisle is begun when all its picks\nare there.  One cart runs on from aisle to aisle and from day to day, whoever picks, and is changed at\nthe first pick that does not fit: so the number of pickers moves no hours of picking.\n\nA picker can also `load` a cart with goods bound for the other channel, once the day's orders are done.",
+      "doc": "picking.py -- one channel's pickers.\n\nTakes `Take`s and works them aisle by aisle, one picker to an aisle, each aisle once a day.  IN WHAT\nORDER, of aisles and of picks within one, is the strategy's to say.  The picker free soonest takes the\nnext aisle, and all the day's picks are done however late that is.  An aisle is begun when all its picks\nare there.  One cart runs on from aisle to aisle and from day to day, whoever picks, and is changed at\nthe first pick that does not fit: so the number of pickers moves no hours of picking.  Where the walk between aisles is charged\n(`models.put.between_events`) it is from each aisle to the next in the order given, as if one picker did them all.\n\nA picker can also `load` a cart with goods bound for the other channel, once the day's orders are done.",
       "kind": "module",
       "signature": null
     },
@@ -10965,6 +10965,13 @@
       "is_async": false,
       "kind": "function",
       "signature": "(self, picks: list, hours: Hours) -> float"
+    },
+    "Optimization/operation/picking.py::Picking._between": {
+      "decorators": [],
+      "doc": "The seconds of walking to each aisle from the one before it.",
+      "is_async": false,
+      "kind": "function",
+      "signature": "(self, aisles: list, hours: Hours, dept: str) -> list"
     },
     "Optimization/operation/picking.py::Picking._check": {
       "decorators": [],
@@ -11045,7 +11052,7 @@
       "doc": null,
       "is_async": false,
       "kind": "function",
-      "signature": "(self, prepared)"
+      "signature": "(self, prepared, need: Mapping)"
     },
     "Optimization/operation/places.py::Naive._quickest": {
       "decorators": [],
@@ -11079,7 +11086,7 @@
       "doc": null,
       "is_async": false,
       "kind": "function",
-      "signature": "(self, prepared)"
+      "signature": "(self, prepared, need: Mapping)"
     },
     "Optimization/operation/places.py::Places.load": {
       "decorators": [],
@@ -11087,6 +11094,13 @@
       "is_async": false,
       "kind": "function",
       "signature": "(self, channel: str, units: Sequence, bins: Sequence, trip: Sequence[int]) -> float"
+    },
+    "Optimization/operation/places.py::Places.number": {
+      "decorators": [],
+      "doc": "Where an aisle stands in its channel's row of them.",
+      "is_async": false,
+      "kind": "function",
+      "signature": "(self, channel: str, kind: tuple, aisle: int) -> int"
     },
     "Optimization/operation/places.py::Places.place": {
       "decorators": [],
@@ -11876,7 +11890,7 @@
     },
     "Optimization/operation/small.py::usual_values": {
       "decorators": [],
-      "doc": "`{channel: Values}`, the task times as designed.",
+      "doc": "`{channel: Values}`, the task times as designed.  Every aisle is one-way.",
       "is_async": false,
       "kind": "function",
       "signature": "(s: dict=DEFAULTS) -> dict"
@@ -12074,7 +12088,7 @@
     },
     "Optimization/operation/stocking.py": {
       "decorators": [],
-      "doc": "stocking.py -- which of the items both channels sell fulfillment keeps on its shelves.\n\nSOLD IN BOTH IS NOT STOCKED IN BOTH.  An item fulfillment does not stock has its fulfillment orders picked from\nthe store's shelves, which then hold as much as the two would have between them: leaving an item to the store\nmust not cost availability.\n\nTHE RULE.  An item belongs in fulfillment where one filled bin saves more picking than it costs to fill:\n\n    saved by a filled bin  =  units in it x (seconds to pick one in the store - in fulfillment)\n                              - (seconds to fill the bin - to put the same units away in the store)\n\nA pick has its walk, its part of opening the aisle, and its part of changing carts; a put its part of the cart's\ntrip; and either the handoffs that are priced.  Where fulfillment may hold fewer bins than all of these need (`space`), they go to the items that save\nthe most for each bin a day.\n\nIT FEEDS ON ITSELF.  Every item that leaves makes the walks in fulfillment dearer for the rest and those in the\nstore cheaper.  So it starts with every item, drops the worse half of those that do not pay, and works it out\nagain until all that are left do.  What was dropped does not come back.\n\nTHE TIMES ARE ESTIMATED BEFOREHAND, from the task equations and the building, never from a run.  ASSUMED: goods\nlie evenly along the aisles and up the shelves; picks fall on aisles at random; goods come in lots of what was\nsold between two purchases; a cart holds goods of every bin size as they come, and nothing is dug for; a\nfulfillment order picked in the store is a visit of its own.\nChecked against three runs of the small site, not fitted to them.  In fulfillment, hours of picking with cart changes\ncame 4 to 7% high and of putting 3 to 10% high.  In the store both came 8 to 20% low where it picks little, mostly\nbecause it also picks what runs out in fulfillment, and 3 to 16% high where it picks much.",
+      "doc": "stocking.py -- which of the items both channels sell fulfillment keeps on its shelves.\n\nSOLD IN BOTH IS NOT STOCKED IN BOTH.  An item fulfillment does not stock has its fulfillment orders picked from\nthe store's shelves, which then hold as much as the two would have between them: leaving an item to the store\nmust not cost availability.\n\nTHE RULE.  An item belongs in fulfillment where one filled bin saves more picking than it costs to fill:\n\n    saved by a filled bin  =  units in it x (seconds to pick one in the store - in fulfillment)\n                              - (seconds to fill the bin - to put the same units away in the store)\n\nA pick has its walk, its part of opening the aisle, and its part of changing carts; a put its part of the cart's\ntrip; and either the handoffs that are priced.  Where fulfillment may hold fewer bins than all of these need (`space`), they go to the items that save\nthe most for each bin a day.\n\nIT FEEDS ON ITSELF.  Every item that leaves makes the walks in fulfillment dearer for the rest and those in the\nstore cheaper.  So it starts with every item, drops the worse half of those that do not pay, and works it out\nagain until all that are left do.  What was dropped does not come back.\n\nTHE TIMES ARE ESTIMATED BEFOREHAND, from the task equations and the building, never from a run.  ASSUMED: goods\nlie evenly along the aisles and up the shelves; picks fall on aisles at random; goods come in lots of what was\nsold between two purchases; a cart holds goods of every bin size as they come, and nothing is dug for; a\nfulfillment order picked in the store is a visit of its own.\nChecked against runs of the small site with every aisle one-way (500 items, 60 days, 3 seeds, 2026-12-24), not fitted to them.  In\nfulfillment, hours of picking with cart changes came 5 to 8% high and of putting 4 to 11% high.  In the store, where it picks little,\nboth came 22 to 29% low, mostly because it also picks what runs out in fulfillment; where it picks for both, 4 to 9% high.",
       "kind": "module",
       "signature": null
     },
@@ -18337,7 +18351,7 @@
     },
     "Optimization/simconfig/models/load.py": {
       "decorators": [],
-      "doc": "load.py -- what the assignment functions need to price one load in seconds.\n\n`Warehouse/placement` may not import the task times, so its rules take four functions, and `Prices`\nis all four for one channel:\n\n    reach     the putter's seconds from where they stand to one bin          (`tasks.PUT`, `PUT_PALLET`)\n    trip      the putter's seconds for a whole load, digging and exits too   (`models.put.cart_trip`)\n    digging   the putter's seconds to find a pack, for each cubic inch of other goods on the cart\n    picking   the picker's seconds a pack causes until its bin is empty      (`models.pick.pack_picking`)\n\nTHE CHANCE THAT AN AISLE IS ALREADY OPEN.  A pick pays for opening an aisle only when nothing else\nopens it that day.  `AisleBook` holds what is on each aisle's shelves with each item's expected order\nlines a day.  On a day item s is ordered, item i gets `lift(s, i)` times its usual lines, so\nthe other lines expected in the aisle are\n\n    sum over the other items i there of  rate_i x lift(s, i)\n\nand the aisle is empty of them with chance exp(-that).  WHO PAYS for opening an aisle is a choice:\n\n    'alone'   the pack that nothing else would have opened it for: what this one pack adds today.  In\n              a busy aisle that is nobody, so a rule sees no reason to keep goods together.\n    'share'   every item picked in it that day, evenly (`models.pick.FairShare`), which adds up to the\n              aisles really opened.  A day's lines of one item are one visit and pay one share, so it is\n              the other ITEMS that are counted here, and the other lines only for 'alone'.\n\nGoods ordered together earn a shared aisle\nthrough the same sum: treating every line as independent (lift 1) gets the sign of that wrong\n(`models.pick`, S07).  On a two-way aisle the same sum over the items beyond a point gives the extra\nwalk past the farthest other stop.\n\nASSUMED: lines are otherwise independent (where whole days are busy or quiet they are not, and the shares then add\nup to less than the aisles opened); an item's lines count in every aisle that\nholds it, though a line often draws from one, which makes aisles look busier than they are; packs\nof the load being placed do not count for each other until they are in the book; and a visit pays the full height of its bin even when the picker is already up.",
+      "doc": "load.py -- what the assignment functions need to price one load in seconds.\n\n`Warehouse/placement` may not import the task times, so its rules take four functions, and `Prices`\nis all four for one channel:\n\n    reach     the putter's seconds from where they stand to one bin          (`tasks.PUT`, `PUT_PALLET`)\n    trip      the putter's seconds for a whole load, digging and exits too   (`models.put.cart_trip`, `pallet_events`); not the walk\n              between aisles, so a rule chooses the same bins whether that is charged or not\n    digging   the putter's seconds to find a pack, for each cubic inch of other goods on the cart\n    picking   the picker's seconds a pack causes until its bin is empty      (`models.pick.pack_picking`)\n\nTHE CHANCE THAT AN AISLE IS ALREADY OPEN.  A pick pays for opening an aisle only when nothing else\nopens it that day.  `AisleBook` holds what is on each aisle's shelves with each item's expected order\nlines a day.  On a day item s is ordered, item i gets `lift(s, i)` times its usual lines, so\nthe other lines expected in the aisle are\n\n    sum over the other items i there of  rate_i x lift(s, i)\n\nand the aisle is empty of them with chance exp(-that).  WHO PAYS for opening an aisle is a choice:\n\n    'alone'   the pack that nothing else would have opened it for: what this one pack adds today.  In\n              a busy aisle that is nobody, so a rule sees no reason to keep goods together.\n    'share'   every item picked in it that day, evenly (`models.pick.FairShare`), which adds up to the\n              aisles really opened.  A day's lines of one item are one visit and pay one share, so it is\n              the other ITEMS that are counted here, and the other lines only for 'alone'.\n\nGoods ordered together earn a shared aisle\nthrough the same sum: treating every line as independent (lift 1) gets the sign of that wrong\n(`models.pick`, S07).  On a two-way aisle the same sum over the items beyond a point gives the extra\nwalk past the farthest other stop.\n\nASSUMED: lines are otherwise independent (where whole days are busy or quiet they are not, and the shares then add\nup to less than the aisles opened); an item's lines count in every aisle that\nholds it, though a line often draws from one, which makes aisles look busier than they are; packs\nof the load being placed do not count for each other until they are in the book; and a visit pays the full height of its bin even when the picker is already up.",
       "kind": "module",
       "signature": null
     },
@@ -18644,7 +18658,7 @@
     },
     "Optimization/simconfig/models/put.py": {
       "decorators": [],
-      "doc": "put.py -- what one cart of small goods costs to put away, stop by stop.\n\nThe starting point every chosen location is measured against is the NAIVE PUT\n(`Warehouse/placement/naive.py`): goods go wherever is easiest, and the putter DIGS only for what\nfits the aisle at hand.  A chosen location can mean more digging and more walking, and has to earn\nthat back in picking.  This module\nprices either; which bin a load gets is an assignment function's decision and not made here.\n\nThe seconds are `tasks.PUT` and `tasks.WAY_OUT`.  What this adds is the TRIP: how far each stop is\nfrom the one before, and how much is still on the cart.  Travel restarts at the mouth of every\naisle; the walk to and between aisles is inside the stop time.  A one-way aisle is walked to its far\nend and the platform lowered; a two-way one charges nothing for walking back out.  Cart swaps are\npriced apart (`tasks.SWAP`), and a pallet is one `tasks.PUT_PALLET`.",
+      "doc": "put.py -- what one cart of small goods costs to put away, stop by stop.\n\nThe starting point every chosen location is measured against is the NAIVE PUT\n(`Warehouse/placement/naive.py`): goods go wherever is easiest, and the putter DIGS only for what\nfits the aisle at hand.  A chosen location can mean more digging and more walking, and has to earn\nthat back in picking.  This module\nprices either; which bin a load gets is an assignment function's decision and not made here.\n\nThe seconds are `tasks.PUT`, `PUT_PALLET`, `WAY_OUT` and `BETWEEN`.  What this adds is the TRIP: how far each stop is\nfrom the one before, and how much is still on the cart.  Travel restarts at the mouth of every\naisle; the walk to and between aisles is inside the stop time.  `between_aisles` charges it ON TOP\n(`between_events`) and leaves the stop as it is, so hours with it on err high.  A one-way aisle is walked to its far\nend and the platform lowered; a two-way one charges nothing for walking back out.  Cart swaps are\npriced apart (`tasks.SWAP`), and a pallet is one `tasks.PUT_PALLET` and the way out (`pallet_events`).",
       "kind": "module",
       "signature": null
     },
@@ -18660,12 +18674,26 @@
       "kind": "class",
       "signature": "(NamedTuple)"
     },
+    "Optimization/simconfig/models/put.py::between_events": {
+      "decorators": [],
+      "doc": "The walks from each of these aisles to the next, by number, `spacing_ft` for each aisle along; none while\n`between_aisles` is 0.  NOT COUNTED: the way to the first and from the last, and, where the next is entered from the other end\nor the same one again, the walk along an aisle to get there.",
+      "is_async": false,
+      "kind": "function",
+      "signature": "(aisles: Iterable[int], values: Values) -> list"
+    },
     "Optimization/simconfig/models/put.py::cart_trip": {
       "decorators": [],
       "doc": "What one cart costs (`trip_events`, added up).",
       "is_async": false,
       "kind": "function",
       "signature": "(stops: Iterable[Stop], values: Values) -> Trip"
+    },
+    "Optimization/simconfig/models/put.py::pallet_events": {
+      "decorators": [],
+      "doc": "One pallet to the bin at `(x, y)`, as `trip_events` gives a cart.",
+      "is_async": false,
+      "kind": "function",
+      "signature": "(x: float, y: float, values: Values) -> list"
     },
     "Optimization/simconfig/models/put.py::stops_of": {
       "decorators": [],
@@ -19196,7 +19224,7 @@
     },
     "Optimization/simconfig/tasks.py": {
       "decorators": [],
-      "doc": "tasks.py -- every warehouse task, composed from a few shared actions.\n\nAn ACTION is one thing a worker does, with one equation for its seconds.  A TASK says which actions\nit takes and how many times.  Nothing else states a time, so changing how long a walk takes changes it\nin every task that walks:\n\n    pick a line      walk + lift + M (stop + q label + q hands)\n    put a pack       the same, with a shorter stop and label, and digging for a buried item\n    put a pallet     walk + lift + one equipment move\n    way out          walk + lift, once per one-way aisle\n    pack an item     its own time, longer for awkward goods\n    swap a cart      walk + lift + drop + collect\n    hand over        its own seconds, 0 for now, for each thing one department passes to the next\n    unload           NOT MODELLED: asking for its time is refused, so it can never read as 0\n\n`M` is the height factor at the bin.  Actions and tasks are written in the equation text of\n`equation_text.py`; `Task.model` composes them into one of the kernel's `Model`s.\n\nVALUES are one channel's numbers.  Each `Input` carries its unit and where it came from.  Nothing is\nfilled in quietly: a missing input, an unknown one, and a time that is negative or not finite are all\nrefused.  `channel_values` takes the numbers from the channel's `PickConfig`, so a pick time is not\ntyped twice; the values only this module needs are declared once in `SHARED`.\n\nTRACE.  `Values.record` is one charge as plain data: the equations, every input with its source, the\nevent, and the seconds by action.  `replay` recomputes it from that data alone.\n\n`Hours` is the one place labour is added up: seconds a time, times how often, by department.  Worker\ncounts do not appear in it.\n\nNOT YET WIRED: the simulator still charges from its own cost functions.  The tests hold the pick and\nthe put-away here equal to those.  The times are DESIGNED, not measured, except where marked assumed.",
+      "doc": "tasks.py -- every warehouse task, composed from a few shared actions.\n\nAn ACTION is one thing a worker does, with one equation for its seconds.  A TASK says which actions\nit takes and how many times.  Nothing else states a time, so changing how long a walk takes changes it\nin every task that walks:\n\n    pick a line      walk + lift + M (stop + q label + q hands)\n    put a pack       the same, with a shorter stop and label, and digging for a buried item\n    put a pallet     walk + lift + one equipment move\n    way out          walk + lift, once per one-way aisle\n    between aisles   walk, none for now: the stop holds it\n    pack an item     its own time, longer for awkward goods\n    swap a cart      walk + lift + drop + collect\n    hand over        its own seconds, 0 for now, for each thing one department passes to the next\n    unload           NOT MODELLED: asking for its time is refused, so it can never read as 0\n\n`M` is the height factor at the bin.  Actions and tasks are written in the equation text of\n`equation_text.py`; `Task.model` composes them into one of the kernel's `Model`s.\n\nVALUES are one channel's numbers.  Each `Input` carries its unit and where it came from.  Nothing is\nfilled in quietly: a missing input, an unknown one, and a time that is negative or not finite are all\nrefused.  `channel_values` takes the numbers from the channel's `PickConfig`, so a pick time is not\ntyped twice; the values only this module needs are declared once in `SHARED`.\n\nTRACE.  `Values.record` is one charge as plain data: the equations, every input with its source, the\nevent, and the seconds by action.  `replay` recomputes it from that data alone.\n\n`Hours` is the one place labour is added up: seconds a time, times how often, by department.  Worker\ncounts do not appear in it.\n\nNOT YET WIRED: the simulator still charges from its own cost functions.  The tests hold the pick and\nthe put-away here equal to those.  The times are DESIGNED, not measured, except where marked assumed.",
       "kind": "module",
       "signature": null
     },
@@ -19206,6 +19234,13 @@
       "kind": "const",
       "signature": null,
       "value_preview": "{'store': 15.0, 'fulfillment': 8.0}"
+    },
+    "Optimization/simconfig/tasks.py::BETWEEN": {
+      "decorators": [],
+      "doc": null,
+      "kind": "const",
+      "signature": null,
+      "value_preview": "Task('between aisles', 'Walking from one aisle to the next.', (Part('walk'),))"
     },
     "Optimization/simconfig/tasks.py::Hours": {
       "decorators": [],
@@ -19316,7 +19351,7 @@
       "doc": null,
       "kind": "const",
       "signature": null,
-      "value_preview": "(PICK, PUT, PUT_PALLET, WAY_OUT, PACK, SWAP, UNLOAD, *HANDOFFS.values())"
+      "value_preview": "(PICK, PUT, PUT_PALLET, WAY_OUT, BETWEEN, PACK, SWAP, UNLOAD, *HANDOFFS.values())"
     },
     "Optimization/simconfig/tasks.py::Task": {
       "decorators": [

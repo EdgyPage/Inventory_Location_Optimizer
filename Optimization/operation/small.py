@@ -104,6 +104,7 @@ RANGES: dict = {
     'ful_lines': (0.35, 1.4),
     'coverage_days': (5.0, 20.0),
     'safety_days': (1.0, 4.0),
+    'aisle_bays': (25, 75),
 }
 
 
@@ -122,6 +123,9 @@ TIME_RANGES: dict = {
     'aisles to a cart exchange point': (_in_both(swap_group=4.0), _in_both(swap_group=40.0)),
     'cart filled to 70%': ({'store.cart': 87_500.0, 'fulfillment.cart': 17_500.0},),
 }
+#: Off as a rule: the walk from one aisle to the next.  It comes on top of the stops, which hold some of it already, so hours with it on err
+#: high.  To see whether charging it changes which rule wins.
+WALK_BETWEEN_AISLES: dict = _in_both(between_aisles=1.0)
 #: Every department a line of the summary can be about.
 DEPARTMENTS = ('packing', 'put-away', 'picking', 'cart swaps', 'moves', 'handoffs')
 #: The usual settings as plain values, with the seed every run also needs.
@@ -129,11 +133,10 @@ DEFAULTS = {**{name: i.value for name, i in USUAL.items()}, 'seed': 1}
 
 
 def usual_values(s: dict = DEFAULTS) -> dict:
-    """`{channel: Values}`, the task times as designed."""
-    cfg = PickConfig(**{k: v for k, v in store().items() if k != 'name'})
-    return {'store': channel_values(cfg, 'store'),
-            'fulfillment': channel_values(fulfillment_pick_config(), 'fulfillment',
-                                          lane=float(aisle_width_for(s['aisle_bays'])))}
+    """`{channel: Values}`, the task times as designed.  Every aisle is one-way."""
+    cfg = PickConfig(**{k: v for k, v in store().items() if k != 'name'}, one_way=True)
+    lane = float(aisle_width_for(s['aisle_bays']))
+    return {'store': channel_values(cfg, 'store', lane=lane), 'fulfillment': channel_values(fulfillment_pick_config(), 'fulfillment', lane=lane)}
 
 
 # ── the catalogue ────────────────────────────────────────────────────────────────────────────

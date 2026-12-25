@@ -315,6 +315,28 @@ def test_pickers_take_an_aisle_each():
     assert c.picking.work(late, tasks.Hours()).finish_s == pytest.approx(1110.5 + lifts)
 
 
+def _two_aisles_apart():
+    """A stop in aisle 1 and one in aisle 3, 16 ft on at 2 ft/s: 8 s of walking between them."""
+    c = _channel('fulfillment', [_tote(1)], {1: (0, 1)}, aisles=3, values=FF.but(between_aisles=1.0))
+    return c, [Take(c.orders[1], c.shelves.aisles[i].bins[0], 1) for i in (0, 2)]
+
+
+def test_the_walk_between_aisles_takes_the_picker_time():
+    c, takes = _two_aisles_apart()
+    hours, lifts = tasks.Hours(), 2 * takes[0].bin.y_phys / 48
+    got = c.picking.work(takes, hours)
+    assert got.finish_s == pytest.approx(2 * (110.5 + lifts) + 8) == pytest.approx(3600 * hours.by('dept')['picking'])
+    assert got.busiest_aisle_s == pytest.approx(110.5 + lifts + 8)
+
+
+def test_the_walk_between_aisles_of_a_move_is_the_moves():
+    c, takes = _two_aisles_apart()
+    hours = tasks.Hours()
+    end = c.picking.load(takes, 100.0, hours)
+    assert set(hours.by('dept')) == {'moves'} and end - 100.0 == pytest.approx(3600 * hours.by('dept')['moves'])
+    assert 3600 * hours.by('dept', 'task')['moves', 'between aisles'] == pytest.approx(8.0)
+
+
 def test_what_yesterday_left_goes_first_and_is_ready_at_once():
     # A 30 s day: the putter starts one put, of 34.67 s at bay 1 and 36 s at bay 2.
     c = _channel('store', [_cube(i) for i in range(1, 5)], {})

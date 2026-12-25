@@ -21,7 +21,8 @@
 is all four for one channel:
 
     reach     the putter&#x27;s seconds from where they stand to one bin          (`tasks.PUT`, `PUT_PALLET`)
-    trip      the putter&#x27;s seconds for a whole load, digging and exits too   (`models.put.cart_trip`)
+    trip      the putter&#x27;s seconds for a whole load, digging and exits too   (`models.put.cart_trip`, `pallet_events`); not the walk
+              between aisles, so a rule chooses the same bins whether that is charged or not
     digging   the putter&#x27;s seconds to find a pack, for each cubic inch of other goods on the cart
     picking   the picker&#x27;s seconds a pack causes until its bin is empty      (`models.pick.pack_picking`)
 

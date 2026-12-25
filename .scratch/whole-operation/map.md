@@ -177,12 +177,17 @@ Redrawn from the first destination, which was built to test that claim.
   most time saved for each bin a day; fulfillment's order lines are 1 to 2 units.
 - [Generate items sold in both channels](issues/25-generate-items-sold-in-both-channels.md): the store sells every item, fulfillment every
   one that fits its bins, each with a demand of its own in both; orders are drawn one by one, so a fast item can be in many a day.
+- [Give every input a value, a spread and a certainty](issues/21-give-every-input-its-variation.md): 16 things to vary, one at a
+  time, each with an assumed low, usual and high; for missed units least stock and the spread of units on a line matter most, for hours
+  demand and aisle length; every aisle is one-way; the crew is not varied, as a formula is to work out the split of staff.
 - [Write the assignment functions as equations](issues/24-write-the-assignment-functions-as-equations.md): tasks are composed
   from actions in code; the naive put and a lowest-total rule for putter and picker are built on them; none of the 18
   existing functions counts the putter's time.
 
 ## Not yet specified
 
+- **The split of staff between departments**, moving as the work does: a formula is to work it out from the work (user, 2026-12-24). Until then
+  a fixed crew stands in that holds nothing back at 500 items.
 - **What the store channel is for** beyond its own sales. It sells every item, and stores what fulfillment does not
   stock or runs out of; whether it is a second regime worth sweeping is for the experiments step.
 - **Later tooling** -- shards, nightly, fingerprinted fixtures, phased builds. Waits until the redesign is done,

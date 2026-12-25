@@ -1,7 +1,7 @@
 # Give every input a value, a spread and a certainty
 
 Type: grilling
-Status: claimed
+Status: resolved
 Blocked by: 03, 23
 
 ## Question
@@ -134,3 +134,54 @@ as they were, on 4 seeds, the small cart costs 15.2% and not 13.8%, slow walking
 | how full a cart gets | 70% | 100% | none |
 
 Left at their usual values: lifting, and setting and raising a pallet. Look at them again with rules that choose bins by those times. What fulfillment stocks still follows the times, and the report shows that apart from the time itself.
+
+## Fourth group: the building and the crew
+
+Measured 2026-12-24 as the third group was. Usual: 6.71 hours a day, 0.193% of units missed. The building is sized to the stock each time, in whole aisles.
+
+| setting | hours | units missed, points |
+|---|---|---|
+| aisles of 25 / 75 bays (usual 50) | -15.5% ± 0.2 / +14.4% ± 0.2 | none shown |
+| store aisles 5 levels high (usual 10) | -1.1% ± 0.3 | none shown: +0.016 on 8 seeds, +0.004 ± 0.007 on 12 new ones |
+| fulfillment aisles 96 in high (usual 72) | -0.1% ± 0.1 | none shown |
+| spare bins 1.05 / 1.6 (usual 1.25) | 0 / -0.1% ± 0.1 | none shown |
+| 1 worker for each job, 7.5-hour day | 0.0% ± 0.1 | none shown |
+| 1 putter in each channel, 3-hour day: 56% busy in fulfillment | +0.1% ± 0.1 | none shown |
+| 2.25-hour day: 74% | +0.2% ± 0.1 | none shown |
+| 1.75-hour day: 95% | +1.2% ± 0.3 | +0.042 ± 0.025, and +0.041 ± 0.024 on 12 new seeds |
+
+Checked by another on 4 seeds and 5 settings (both aisle lengths, 5 levels, the two shortest days): the full site gives the same change in hours to within 0.003 hours a day.
+
+- **Aisle length is a walking cost.** Fulfillment aisles are one-way, so every entry walks the whole aisle, and a cart change there walks two. Holding the stocked items as they were changes the effect little. It is about the same at 2,000 items.
+- **Walking from one aisle to the next is not charged** (`models/put.py` counts it inside the stop time), so more and shorter aisles look better than they are: very roughly 0.27 of the 1.03 hours saved at 25 bays, by hand and not by a run.
+- **The number of pickers can change nothing** while goods are not moved between channels, and the number of packers almost never does.
+
+**Agreed with the user, 2026-12-24.** User: "Q1: store aisle should also be one way. Q3: the dynamic assignment of all the staffing splits is what will be calculated when we can create a formula. All else as you said."
+
+- **Every aisle is one-way, the store's too.** A pallet put away walks its whole aisle, as a cart does.
+- **Aisle length:** 25 / **50** / 75 bays. In `small.RANGES`.
+- **Heights and spare bins** stay at their usual values. Look at the heights again with rules that choose bins by them.
+- **The crew is not an input to vary.** How staff are split between departments, moving as the work does, is to be worked out by a formula from the work. Until then today's crew stands in, which holds nothing back at this site, and the
+  test with putters 95% busy is dropped.
+- **The walk between aisles** stays inside the stop time. It can be charged apart (`between_aisles`, `small.WALK_BETWEEN_AISLES`), from one aisle's number to the next. The rules for bins are not told of it, so the same moves are priced. To be tried
+  in the experiments, to see whether it changes which rule wins. It is charged on top of the stop, which is not made shorter, so hours with it on err high. Not counted: walking along an aisle to reach the right end of the next.
+
+**What one-way store aisles change**, naive put, 500 items, days 31 to 130, 8 seeds against the same seeds:
+
+| setting | hours a day | against usual |
+|---|---|---|
+| **usual, all aisles one-way** | 6.92 | |
+| store two-way, as before | 6.71 | -2.9% ± 0.2 |
+| walk between aisles charged | 7.01 | +1.3% ± 0.0 |
+| 25 bays | 5.80 | -16.2% ± 0.2 |
+| 75 bays | 8.08 | +16.8% ± 0.2 |
+| 25 bays, walk charged | 5.96 | -14.9% against the usual length with the walk charged |
+| 75 bays, walk charged | 8.13 | +16.1% against the same |
+
+No change in units missed is shown. The labour equation and the full site, on 3 seeds with and without the walk, agree to within 0.22% on total hours and exactly on units missed; the store's own parts to within 1.2%. **The tables of the four groups
+above were measured with two-way store aisles** and were not run again; the ranges do not rest on their exact values.
+
+## Resolution
+
+The inputs that matter have a usual value, a low and a high, in `small.RANGES` and `small.TIME_RANGES`, every one of them assumed. The rest keep their usual values. Chance (which items are ordered, how many, and when trailers come) is drawn in every
+run and reported as an interval; how sure we are of an input is shown apart, by its low and high, one input at a time.

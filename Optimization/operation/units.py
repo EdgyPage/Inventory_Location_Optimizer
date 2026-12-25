@@ -273,7 +273,7 @@ def limits(prepared, strategy: Strategy, s: dict, need: dict | None = None) -> L
     """The bins of the building `small.build` would build, its putters, and the strategy's rule for bins."""
     plan, need = prepared.plan, need or bins_needed(prepared, s)
     return Limits({name: {k: [len(plan.aisle(k)[0])] * plan.rack(k, n).aisles for k, n in kinds.items()} for name, kinds in need.items()},
-                  s['putters'], partial(Naive, prepared) if strategy.bins == 'naive' else partial(Asked, prepared, need, strategy, s))
+                  s['putters'], partial(Naive, prepared, need) if strategy.bins == 'naive' else partial(Asked, prepared, need, strategy, s))
 
 
 def run(cut: dict, strategy: Strategy, s: dict, values: dict | None = None, limited: bool = False, packs: bool = False) -> dict:

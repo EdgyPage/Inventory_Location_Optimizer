@@ -29,7 +29,7 @@ VALUES = small.usual_values()
 
 def _places(s=BUSY, cut=CUT, values=None):
     p = small.prepare(cut, s, values)
-    return Naive(p), p
+    return Naive(p, units.bins_needed(p, s)), p
 
 
 def test_a_load_goes_where_the_naive_put_takes_it():
@@ -83,7 +83,7 @@ def test_a_pallet_and_a_cart_by_hand():
     assert took == pytest.approx(put(2, 10.0, 48.0, 48.0, size[0] + size[1], 1) + put(0, 10.0, 24.0, 24.0, size[1], 0) + out(20.0, 24.0)
                                  + put(1, 70.0, 48.0, 48.0, 0.0, 0) + out(70.0, 48.0))
     assert places.load('store', (pack(orders[0], 'pallet'),), [(('p',), 1, 1)], (0,)) == pytest.approx(
-        p.times['store'].seconds(PUT_PALLET, walked=300.0, lifted=90.0, y=90.0))
+        p.times['store'].seconds(PUT_PALLET, walked=300.0, lifted=90.0, y=90.0) + p.times['store'].seconds(WAY_OUT, walked=p.times['store'].lane - 300.0, lifted=90.0))
 
 
 def test_a_runs_own_picks_are_priced_as_the_run_was():
@@ -290,7 +290,7 @@ def test_it_is_the_full_sites_put_away_when_a_load_takes_as_long_in_both(monkeyp
     whole = small.run(CUT, Strategy(), s)['days']
     monkeypatch.undo()
     p = small.prepare(CUT, s)
-    places = Fixed(p)
+    places = Fixed(p, units.bins_needed(p, s))
     places.seconds = seconds
     site = units.Units(p, Strategy(), s, units.limits(p, Strategy(), s)._replace(places=lambda: places))
     mine = [site.run_day(d) for d in p.script]
@@ -313,7 +313,7 @@ def test_enough_putters_and_bins_hold_nothing_back():
 def test_a_crew_puts_away_what_it_can_begin_before_the_day_ends():
     """Loads of 100 seconds and one putter in a day of 250: three are begun, the third ends late, and the rest wait."""
     s = {**BUSY, 'days': 3, 'packers': 60, 'day_hours': 250 / 3600}
-    site, p = _limited(s, putters=1, places=lambda: Fixed(small.prepare(CUT, s)))
+    site, p = _limited(s, putters=1, places=lambda: Fixed(small.prepare(CUT, s), units.bins_needed(small.prepare(CUT, s), s)))
     from Optimization.operation.handoffs import Load
     from Optimization.operation.packing import packs_of
     orders = list(p.items['store'].values())[:6]
@@ -451,3 +451,36 @@ def test_the_seconds_of_a_load_are_what_the_naive_put_takes(monkeypatch):
     assert sums['fulfillment', False][2] > 0
     for key, (took, says, _dug) in sums.items():
         assert says == pytest.approx(took, rel=1e-9), key
+
+
+# ── which way the aisles run, and the walk from one to the next ──────────────────────────────
+
+def _two_way(values):
+    return {**values, 'store': dataclasses.replace(values['store'], lane=0.0)}
+
+
+def _walked(values):
+    return {n: v.but(between_aisles=1.0) for n, v in values.items()}
+
+
+@pytest.mark.parametrize('rule, change, how', [('share', _walked, {}), ('share', _walked, {'putters': 1, 'day_hours': 0.4}), ('share', _two_way, {}),
+                                               ('share', lambda v: _walked(_two_way(v)), {}), ('least', _walked, {'opening': 'own', 'days': 8})])
+def test_the_walk_between_aisles_and_two_way_aisles_are_priced_as_the_full_site_does(rule, change, how):
+    s, st, values = {**BUSY, 'days': 14, **how}, Strategy(bins=rule), change(VALUES)
+    for a, b in zip(labour(CUT, st, s, values), small.run(CUT, st, s, values)['days']):
+        want = _sums([b])
+        assert a['missed'] == b['missed'] and a['aisles'] == b['aisles_picked']
+        for key in {*a['hours'], *want}:
+            if key[0] != 'cart swaps':
+                assert a['hours'].get(key, 0.0) == pytest.approx(want[key], abs=1e-12), key
+
+
+def test_charging_the_walk_between_aisles_moves_nothing_but_the_hours():
+    """The same goods in the same bins, so what is added is that walk alone, and the number of pickers does not change it."""
+    s, st = {**BUSY, 'days': 14, 'putters': 60}, Strategy(bins='share')
+    off, on, one = (small.run(CUT, st, {**s, 'pickers': n}, v)['days'] for v, n in ((VALUES, 3), (_walked(VALUES), 3), (_walked(VALUES), 1)))
+    counts = ('missed', 'picked', 'aisles_picked', 'can_pick', 'loads_put')
+    assert [[d[k] for k in counts] for d in off] == [[d[k] for k in counts] for d in on]
+    more = {k: _sums(on)[k] - _sums(off)[k] for k in _sums(on)}
+    assert {k for k, h in more.items() if h > 1e-9} == {(dept, c) for dept in ('put-away', 'picking') for c in ('store', 'fulfillment')}
+    assert all(h > -1e-9 for h in more.values()) and _sums(one) == pytest.approx(_sums(on))

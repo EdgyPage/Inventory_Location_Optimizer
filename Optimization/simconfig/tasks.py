@@ -8,6 +8,7 @@ in every task that walks:
     put a pack       the same, with a shorter stop and label, and digging for a buried item
     put a pallet     walk + lift + one equipment move
     way out          walk + lift, once per one-way aisle
+    between aisles   walk, none for now: the stop holds it
     pack an item     its own time, longer for awkward goods
     swap a cart      walk + lift + drop + collect
     hand over        its own seconds, 0 for now, for each thing one department passes to the next
@@ -129,6 +130,8 @@ PUT_PALLET = Task('put pallet', 'One pallet put away in a single move, whatever 
 
 WAY_OUT = Task('way out', 'Leaving a one-way aisle by its far end.', (Part('walk'), Part('lift')))
 
+BETWEEN = Task('between aisles', 'Walking from one aisle to the next.', (Part('walk'),))
+
 PACK = Task('pack', 'One item packed at the dock.', (Part('pack', '1 + awkward_extra * awkward'),),
             where='''
 long = cases(cases(1 if max(a, b, c) / min(a, b, c) >= long_ratio, else 0) if max(a, b, c) >= long_side, else 0)
@@ -148,7 +151,7 @@ HANDOFFS: dict = {name: Task(f'hand over {name}', doc, (Part('handoff', f'{name}
     ('shelved', 'A pack in its bin, from put-away to stock.'),
     ('picked', 'What a picker took from a bin, from stock to picking.'))}
 
-TASKS = (PICK, PUT, PUT_PALLET, WAY_OUT, PACK, SWAP, UNLOAD, *HANDOFFS.values())
+TASKS = (PICK, PUT, PUT_PALLET, WAY_OUT, BETWEEN, PACK, SWAP, UNLOAD, *HANDOFFS.values())
 
 
 # ── values ───────────────────────────────────────────────────────────────────────────────────
@@ -184,6 +187,7 @@ SHARED: dict = {
     'drop_s':        Input(30.0, 's', 'assumed', 'no published time found'),
     'collect_s':     Input(45.0, 's', 'assumed', 'no published time found'),
     'swap_group':    Input(10.0, 'aisles', 'assumed', 'aisles that share one cart exchange point'),
+    'between_aisles': _designed(0.0, 'x', 'of the distance between aisles charged on top of the stop, which holds some of that walk already; 0 is none'),
     **{f'{h}_s': _designed(0.0, 's', 'handoff, not modelled yet') for h in HANDOFFS},
     **{f'{h}_delay_s': _designed(0.0, 's', 'time the goods take to pass, not modelled yet') for h in HANDOFFS},
     **{f'pace_{a}': _designed(1.0, 'x', 'worker pace; above 1 is slower') for a in ACTIONS},
@@ -287,7 +291,7 @@ def replay(record: dict) -> float:
     return got['seconds']
 
 
-#: Feet between neighbouring aisles, for the walk to the cart exchange point.  Assumed.
+#: Feet between neighbouring aisles, for the walk to the cart exchange point and, if charged, from aisle to aisle.  Assumed.
 AISLE_SPACING_FT = {'store': 15.0, 'fulfillment': 8.0}
 
 

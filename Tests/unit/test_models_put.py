@@ -3,12 +3,14 @@ what is still on the cart, and the way out of a one-way aisle.  The seconds them
 `test_tasks.py`.  The numbers in the comments are the working."""
 from __future__ import annotations
 
+import dataclasses
+
 import pytest
 
 from Optimization.config.channels import fulfillment_pick_config
 from Optimization.simconfig import tasks
 from Optimization.simconfig.configs.store import store
-from Optimization.simconfig.models.put import Stop, cart_trip
+from Optimization.simconfig.models.put import Stop, between_events, cart_trip, pallet_events
 from Warehouse.picking.Pick import PickConfig
 
 CART, FT = 25_000, 12.0
@@ -70,3 +72,22 @@ def test_impossible_trips_are_refused():
     with pytest.raises(ValueError, match='no bin at'):
         cart_trip([_pack(1, 201)], FF)
     assert cart_trip([], FF) == (0.0, 0.0, 0.0, 0)
+
+
+def test_a_pallet_walks_a_one_way_aisle_to_its_end():
+    # 60 ft in and 140 ft on at 3 ft/s, 20 ft up and down at 2 ft/s, and 30 s with 1.5 s a foot at the bin.
+    lane = dataclasses.replace(STORE, lane=200 * FT)
+    took = lambda values: sum(values.seconds(task, **event) for task, event in pallet_events(60 * FT, 20 * FT, values))
+    assert took(lane) == pytest.approx(200 / 3 + 40 / 2 + 60.0) and took(STORE) == pytest.approx(60 / 3 + 20 / 2 + 60.0)
+    with pytest.raises(ValueError, match='no bin at'):
+        pallet_events(201 * FT, 0.0, lane)
+
+
+def test_the_walk_between_aisles_is_charged_only_when_asked_for():
+    # From aisle 2 to 5 and back to 4: four aisles of 8 ft at 2 ft/s.  Staying in one is no walk.
+    aisles = (2, 2, 5, 4, 4)
+    assert between_events(aisles, FF) == [] and between_events((), FF.but(between_aisles=1.0)) == []
+    for share in (1.0, 0.5):
+        values = FF.but(between_aisles=share)
+        events = between_events(aisles, values)
+        assert len(events) == 2 and sum(values.seconds(task, **event) for task, event in events) == pytest.approx(16.0 * share)

@@ -13,8 +13,8 @@ from typing import Callable, Mapping, NamedTuple, Sequence
 
 from Optimization.operation.clock import Crew
 from Optimization.operation.handoffs import Load, Shelved
-from Optimization.simconfig.models.put import stops_of, trip_events
-from Optimization.simconfig.tasks import PUT_PALLET, Hours, Values
+from Optimization.simconfig.models.put import between_events, pallet_events, stops_of, trip_events
+from Optimization.simconfig.tasks import Hours, Values
 from Warehouse.placement.naive import dug
 
 
@@ -89,8 +89,8 @@ class PutAway:
     def _events(self, puts: list) -> list:
         if puts[0].unit.unit_category == 'pallet':
             b = puts[0].bin
-            return [(PUT_PALLET, dict(walked=b.x_phys, lifted=b.y_phys, y=b.y_phys))]
-        return trip_events(stops_of(puts), self.values)
+            return pallet_events(b.x_phys, b.y_phys, self.values)
+        return trip_events(stops_of(puts), self.values) + between_events((p.bin.location[0] for p in puts), self.values)
 
     def units(self) -> dict:
         """`{sku: units}` with no bin held.  Goods with one are counted by the shelves."""

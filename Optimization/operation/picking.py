@@ -4,7 +4,8 @@ Takes `Take`s and works them aisle by aisle, one picker to an aisle, each aisle 
 ORDER, of aisles and of picks within one, is the strategy's to say.  The picker free soonest takes the
 next aisle, and all the day's picks are done however late that is.  An aisle is begun when all its picks
 are there.  One cart runs on from aisle to aisle and from day to day, whoever picks, and is changed at
-the first pick that does not fit: so the number of pickers moves no hours of picking.
+the first pick that does not fit: so the number of pickers moves no hours of picking.  Where the walk between aisles is charged
+(`models.put.between_events`) it is from each aisle to the next in the order given, as if one picker did them all.
 
 A picker can also `load` a cart with goods bound for the other channel, once the day's orders are done.
 """
@@ -15,6 +16,7 @@ from typing import Callable, NamedTuple, Sequence
 from Optimization.operation.clock import Crew
 from Optimization.operation.handoffs import Take
 from Optimization.simconfig.models.pick import swap_inches
+from Optimization.simconfig.models.put import between_events
 from Optimization.simconfig.tasks import PICK, SWAP, WAY_OUT, Hours, Values
 from Warehouse.kernel.cost_model import cart_step
 
@@ -40,8 +42,8 @@ class Picking:
         aisles = [list(picks) for picks in self.plan(list(takes), self.values)]
         self._check(aisles, takes)
         crew, busiest = Crew(self.pickers), 0.0
-        for picks in aisles:
-            seconds = self._aisle(picks, hours)
+        for picks, walk in zip(aisles, self._between(aisles, hours, 'picking')):
+            seconds = walk + self._aisle(picks, hours)
             crew.book(crew.start(max(t.at for t in picks)), seconds)
             busiest = max(busiest, seconds)
         return Picked(len(aisles), busiest, crew.finish)
@@ -51,9 +53,9 @@ class Picking:
         for an empty one: a cart swap where they stop.  All on the line `moves`.  Returns when it is done."""
         aisles, y = [list(picks) for picks in self.plan(list(takes), self.values)], 0.0
         self._check(aisles, takes)
-        for picks in aisles:
+        for picks, walk in zip(aisles, self._between(aisles, hours, 'moves')):
             seconds, y = self._walk(picks, hours, 'moves')
-            start += seconds
+            start += walk + seconds
         return start + hours.charge('moves', self.values, SWAP, walked=self.swap_inches, lifted=2.0 * y)
 
     def _check(self, aisles: list, takes: Sequence) -> None:
@@ -67,6 +69,12 @@ class Picking:
         if self.values.lane and any(b.bin.x_phys < a.bin.x_phys for picks in aisles
                                     for a, b in zip(picks, picks[1:])):
             raise ValueError(f'{name}: the pick plan turns back in a one-way aisle')
+
+    def _between(self, aisles: list, hours: Hours, dept: str) -> list:
+        """The seconds of walking to each aisle from the one before it."""
+        numbers = [picks[0].bin.location[0] for picks in aisles]
+        return [0.0] * bool(aisles) + [sum(hours.charge(dept, self.values, task, **event) for task, event in between_events(pair, self.values))
+                                       for pair in zip(numbers, numbers[1:])]
 
     def _aisle(self, picks: list, hours: Hours) -> float:
         return self._walk(picks, hours, 'picking', self._swap)[0]

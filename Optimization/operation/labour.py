@@ -5,11 +5,11 @@
 `units` says what is packed, put away and picked on each day, pack by pack; `places` says which bin the strategy's rule gives a pack.  The
 seconds are `simconfig.tasks`.  So for a day's stops in one aisle, nearest bay first and each bay from its end nearer to the platform,
 
-    walked, one way   =  the length of the aisle
+    walked, one way   =  the length of the aisle, a pallet put away there too
     walked, two ways  =  to the farthest stop
     lifted            =  from the floor to the first stop, between stops, and down again on a one-way aisle
 
-Carts are changed as `models.pick.CART_CHANGES` says, a pick larger than the cart counting as one that fills it (where most picks are near the
+and, if the walk between aisles is charged (`between_aisles`), from the first aisle of the day to the last.  Carts are changed as `models.pick.CART_CHANGES` says, a pick larger than the cart counting as one that fills it (where most picks are near the
 size of the cart the count is too high, up to double), and what is
 handed over is charged for each thing passed.  Unloading is not modelled and moves between channels are not covered.  Orders are drawn, the same for
 one seed; nothing here is learnt from a run.
@@ -23,6 +23,7 @@ from Optimization.operation import units
 from Optimization.operation.small import prepare
 from Optimization.operation.strategy import Strategy
 from Optimization.simconfig.models.pick import cart_changes, swap_inches
+from Optimization.simconfig.models.put import between_events
 from Optimization.simconfig.tasks import HANDOFFS, PICK, SWAP, WAY_OUT, Hours, Values
 
 
@@ -69,6 +70,8 @@ def labour(cut: dict, strategy: Strategy, s: dict, values: dict | None = None) -
             stops = [((kind, aisle), *p.plan.aisle(kind)[0][n], sku, units_) for (kind, aisle, n), sku, units_ in shelf.stops]
             length = p.plan.aisle(stops[0][0][0])[1] if stops else 0.0
             pick, swap, opened[name] = picking_seconds(p.times[name], p.items[name], stops, length)
+            row = sorted({site.places.number(name, kind, aisle) for (kind, aisle), *_ in stops})
+            pick += sum(p.times[name].seconds(task, **event) for task, event in between_events(row, p.times[name]))
             hours['picking', name], hours['cart swaps', name] = pick / 3600.0, swap / 3600.0
             passed.charge('handoffs', p.times[name], HANDOFFS['picked'], times=len(shelf.stops))
         for (dept, name), h in passed.by('dept', 'channel').items():

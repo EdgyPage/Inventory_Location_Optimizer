@@ -6,17 +6,18 @@ fits the aisle at hand.  A chosen location can mean more digging and more walkin
 that back in picking.  This module
 prices either; which bin a load gets is an assignment function's decision and not made here.
 
-The seconds are `tasks.PUT` and `tasks.WAY_OUT`.  What this adds is the TRIP: how far each stop is
+The seconds are `tasks.PUT`, `PUT_PALLET`, `WAY_OUT` and `BETWEEN`.  What this adds is the TRIP: how far each stop is
 from the one before, and how much is still on the cart.  Travel restarts at the mouth of every
-aisle; the walk to and between aisles is inside the stop time.  A one-way aisle is walked to its far
+aisle; the walk to and between aisles is inside the stop time.  `between_aisles` charges it ON TOP
+(`between_events`) and leaves the stop as it is, so hours with it on err high.  A one-way aisle is walked to its far
 end and the platform lowered; a two-way one charges nothing for walking back out.  Cart swaps are
-priced apart (`tasks.SWAP`), and a pallet is one `tasks.PUT_PALLET`.
+priced apart (`tasks.SWAP`), and a pallet is one `tasks.PUT_PALLET` and the way out (`pallet_events`).
 """
 from __future__ import annotations
 
 from typing import Iterable, NamedTuple
 
-from Optimization.simconfig.tasks import PUT, WAY_OUT, Values
+from Optimization.simconfig.tasks import BETWEEN, PUT, PUT_PALLET, WAY_OUT, Values
 
 
 class Stop(NamedTuple):
@@ -80,6 +81,24 @@ def trip_events(stops: Iterable[Stop], values: Values) -> list:
         x, y = s.x, s.y
     way_out()
     return events
+
+
+def pallet_events(x: float, y: float, values: Values) -> list:
+    """One pallet to the bin at `(x, y)`, as `trip_events` gives a cart."""
+    if values.lane and x > values.lane:
+        raise ValueError(f'the aisle is {values.lane:g} in long; there is no bin at {x:g}')
+    return [(PUT_PALLET, dict(walked=x, lifted=y, y=y)), *([(WAY_OUT, dict(walked=values.lane - x, lifted=y))] if values.lane else [])]
+
+
+def between_events(aisles: Iterable[int], values: Values) -> list:
+    """The walks from each of these aisles to the next, by number, `spacing_ft` for each aisle along; none while
+    `between_aisles` is 0.  NOT COUNTED: the way to the first and from the last, and, where the next is entered from the other end
+    or the same one again, the walk along an aisle to get there."""
+    along = values['between_aisles'] * values['spacing_ft'] * 12.0
+    if not along:
+        return []
+    aisles = list(aisles)
+    return [(BETWEEN, dict(walked=abs(b - a) * along)) for a, b in zip(aisles, aisles[1:]) if a != b]
 
 
 def cart_trip(stops: Iterable[Stop], values: Values) -> Trip:

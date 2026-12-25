@@ -1836,6 +1836,8 @@ files:
       - {name: "Trip", file: "Optimization/simconfig/models/put.py", kind: "class"}
       - {name: "stops_of", file: "Optimization/simconfig/models/put.py", kind: "function"}
       - {name: "trip_events", file: "Optimization/simconfig/models/put.py", kind: "function"}
+      - {name: "pallet_events", file: "Optimization/simconfig/models/put.py", kind: "function"}
+      - {name: "between_events", file: "Optimization/simconfig/models/put.py", kind: "function"}
       - {name: "cart_trip", file: "Optimization/simconfig/models/put.py", kind: "function"}
     notes: ""
   "Optimization/simconfig/models/reorders.py":
@@ -1921,6 +1923,7 @@ files:
       - {name: "PUT", file: "Optimization/simconfig/tasks.py", kind: "const"}
       - {name: "PUT_PALLET", file: "Optimization/simconfig/tasks.py", kind: "const"}
       - {name: "WAY_OUT", file: "Optimization/simconfig/tasks.py", kind: "const"}
+      - {name: "BETWEEN", file: "Optimization/simconfig/tasks.py", kind: "const"}
       - {name: "PACK", file: "Optimization/simconfig/tasks.py", kind: "const"}
       - {name: "SWAP", file: "Optimization/simconfig/tasks.py", kind: "const"}
       - {name: "UNLOAD", file: "Optimization/simconfig/tasks.py", kind: "const"}
@@ -5778,6 +5781,8 @@ files:
       - {name: "test_a_new_aisle_is_found_however_many_are_already_on_the_trip", file: "Tests/unit/test_least_labour.py", kind: "function"}
       - {name: "test_the_extra_walk_past_other_stops_reaches_the_price", file: "Tests/unit/test_least_labour.py", kind: "function"}
       - {name: "test_what_does_not_fit_is_returned_without_a_bin", file: "Tests/unit/test_least_labour.py", kind: "function"}
+      - {name: "test_a_pallets_trip_in_a_one_way_aisle_has_its_way_out", file: "Tests/unit/test_least_labour.py", kind: "function"}
+      - {name: "test_a_rule_is_not_told_of_the_walk_between_aisles", file: "Tests/unit/test_least_labour.py", kind: "function"}
     notes: ""
   "Tests/unit/test_line_distribution.py":
     purpose: "the line law is STAMPED on the SKU, and every reader reads it."
@@ -5940,6 +5945,8 @@ files:
       - {name: "test_digging_on_a_high_shelf_is_slowed_like_the_rest_of_the_stop", file: "Tests/unit/test_models_put.py", kind: "function"}
       - {name: "test_going_back_in_a_one_way_aisle_means_walking_it_twice", file: "Tests/unit/test_models_put.py", kind: "function"}
       - {name: "test_impossible_trips_are_refused", file: "Tests/unit/test_models_put.py", kind: "function"}
+      - {name: "test_a_pallet_walks_a_one_way_aisle_to_its_end", file: "Tests/unit/test_models_put.py", kind: "function"}
+      - {name: "test_the_walk_between_aisles_is_charged_only_when_asked_for", file: "Tests/unit/test_models_put.py", kind: "function"}
     notes: ""
   "Tests/unit/test_naive_put.py":
     purpose: "The naive put on a tiny section: nearest bin first, off the top against finishing an aisle, one-way aisles never walked backwards, and the trip priced end to end."
@@ -6003,6 +6010,8 @@ files:
       - {name: "test_an_idle_dock_saves_nothing_and_a_pallet_half_off_is_finished", file: "Tests/unit/test_operation_day.py", kind: "function"}
       - {name: "test_a_cart_leaves_when_it_is_full_and_not_when_the_lot_is_done", file: "Tests/unit/test_operation_day.py", kind: "function"}
       - {name: "test_pickers_take_an_aisle_each", file: "Tests/unit/test_operation_day.py", kind: "function"}
+      - {name: "test_the_walk_between_aisles_takes_the_picker_time", file: "Tests/unit/test_operation_day.py", kind: "function"}
+      - {name: "test_the_walk_between_aisles_of_a_move_is_the_moves", file: "Tests/unit/test_operation_day.py", kind: "function"}
       - {name: "test_what_yesterday_left_goes_first_and_is_ready_at_once", file: "Tests/unit/test_operation_day.py", kind: "function"}
       - {name: "test_the_site_opens_every_department_each_morning", file: "Tests/unit/test_operation_day.py", kind: "function"}
       - {name: "test_goods_that_had_no_bin_are_ready_at_once_when_they_get_one", file: "Tests/unit/test_operation_day.py", kind: "function"}
@@ -6092,6 +6101,8 @@ files:
       - {name: "test_which_of_two_equal_packs_goes_first", file: "Tests/unit/test_operation_labour.py", kind: "function"}
       - {name: "test_a_building_too_small_for_its_opening_stock_is_refused", file: "Tests/unit/test_operation_labour.py", kind: "function"}
       - {name: "test_the_seconds_of_a_load_are_what_the_naive_put_takes", file: "Tests/unit/test_operation_labour.py", kind: "function"}
+      - {name: "test_the_walk_between_aisles_and_two_way_aisles_are_priced_as_the_full_site_does", file: "Tests/unit/test_operation_labour.py", kind: "function"}
+      - {name: "test_charging_the_walk_between_aisles_moves_nothing_but_the_hours", file: "Tests/unit/test_operation_labour.py", kind: "function"}
     notes: ""
   "Tests/unit/test_operation_results.py":
     purpose: "Saved results: each file stands alone and is never silently wrong, every hour follows from its equations, and the commands that write, run, report, trace and verify."
