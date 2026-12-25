@@ -1,10 +1,13 @@
-# Experiment 1: is it worth choosing a bin?
+# Experiment 1: what choosing a bin is worth once put-away is paid for
 
 For [Compare the rules for bins with the naive put](../issues/28-compare-rules-for-bins.md). **The plan was written on 2026-12-24 before any of these runs.**
 
 ## Plan
 
-**Question:** do the two rules that weigh the putter's seconds against the picking a pack will cause miss fewer units, or take fewer hours, than the naive put?
+**Question:** how many hours do the two rules that weigh the putter's seconds against the picking a pack will cause save over the naive put, all departments counted, where do they come from, and does it cost missed units?
+
+**Known already:** the rules for bins matter. Earlier experiments found it on picking time alone, against bins taken at random (first in, first out): about 1% of picking in the store, more in fulfillment once most stock was placed by the rule. They did not charge
+the putter's extra time, and the naive put here is a better starting point than random bins. So those sizes do not carry over.
 
 | rule | how it picks a bin |
 |---|---|

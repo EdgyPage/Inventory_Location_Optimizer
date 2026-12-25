@@ -2,6 +2,8 @@
 
 Label: wayfinder:map
 
+**ENDED by the user, 2026-12-24.** Work no ticket from here; a new map takes its place. What to carry over: [the handoff](HANDOFF.md).
+
 ## Destination
 
 **A working, verified what-if report on the whole operation**: move any input and see the
@@ -16,7 +18,8 @@ the experiements to run, measure in reports". In order:
 1. **Principles:** one page, agreed.
 2. **Refactor and build:** one working path in this repo (packed, bin chosen, put away, picked, hours added up), with
    the naive put and one assignment function, starting from
-   [the first slice](issues/08-prototype-the-thin-slice.md).
+   [the first slice](issues/08-prototype-the-thin-slice.md). **Now, and before any experiment:**
+   [the expected labour cost of a bin, across departments that work at once](issues/29-model-the-labour-cost-of-a-bin.md).
 3. **Experiments:** the other assignment functions against the naive put, pallets and small goods apart, starting from
    [the rules for bins](issues/28-compare-rules-for-bins.md).
 4. **Reports:** hours by department, missed units, and where choosing a bin paid.
@@ -188,7 +191,8 @@ Redrawn from the first destination, which was built to test that claim.
 ## Not yet specified
 
 - **The split of staff between departments**, moving as the work does: a formula is to work it out from the work (user, 2026-12-24). Until then
-  a fixed crew stands in that holds nothing back at 500 items.
+  a fixed crew stands in that holds nothing back at 500 items. It starts from the last part of
+  [the labour cost of a bin](issues/29-model-the-labour-cost-of-a-bin.md).
 - **What the store channel is for** beyond its own sales. It sells every item, and stores what fulfillment does not
   stock or runs out of; whether it is a second regime worth sweeping is for the experiments step.
 - **Later tooling** -- shards, nightly, fingerprinted fixtures, phased builds. Waits until the redesign is done,
