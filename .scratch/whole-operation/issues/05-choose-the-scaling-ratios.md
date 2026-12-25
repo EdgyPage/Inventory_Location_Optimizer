@@ -49,7 +49,7 @@ follow.
 | planned availability | 99% of units filled first time |
 | ordinary dock load: unloading work arriving over what the dock can pass | 0.75* |
 | channel mix: share of items both channels can sell, and how demand divides | 57% by size; each channel keeps its present total |
-| order-to-shelf delay | today's, 1.77 days planned |
+| order-to-shelf delay | today's, 1.77 days planned (**retired 2026-12-24:** 2.33, transit of 1, 1 or 2 days and one to the shelf) |
 
 **Three warehouses**, as multiples of each channel's present total demand: today's (1x fulfillment, 1x
 store), slow commercial (3.3x, 4x), parts site (7x, 8x). The store stays slower than real sites because one

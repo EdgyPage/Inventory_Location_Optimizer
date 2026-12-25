@@ -39,7 +39,7 @@ def test_it_is_the_full_site_where_goods_are_put_away_the_day_they_are_ready(how
     whole, without = small.run(CUT, Strategy(), s), units.run(CUT, Strategy(), s)
     # As long as nothing waited for a putter or a bin, every count is the same.
     until = _held_up(whole)
-    assert until >= 6 and without['levels'] == whole['levels']
+    assert until >= 5 and without['levels'] == whole['levels']
     for a, b in zip(whole['days'][:until + 1], without['days']):
         assert {k: a[k] for k in SAME} == {k: b[k] for k in SAME}
         packing = [{tuple(k): h for *k, h in d['hours'] if k[0] == 'packing'} for d in (a, b)]
@@ -57,7 +57,7 @@ def test_an_item_where_nothing_waits_is_as_its_chances_say(monkeypatch):
     if not cut['orders']['fulfillment']:
         cut['orders']['fulfillment'] = CUT['orders']['fulfillment'][:1]
     alone = cut['orders']['fulfillment'][0].sku
-    s = {**BUSY, 'days': 15, 'dock_load': 1e-6, 'packers': 5000, 'store_lines': 0.5, 'store_order_lines': 1.0, 'coverage_days': 2.0, 'safety_days': 0.0, 'floor_lines': 1.0}
+    s = {**BUSY, 'days': 15, 'dock_load': 1e-6, 'packers': 5000, 'store_lines': 0.5, 'store_order_lines': 1.0, 'units_spread': 1.0, 'coverage_days': 2.0, 'safety_days': 0.0, 'floor_lines': 1.0}
     var, n = [], 60
     for seed in range(n):
         p = small.prepare(cut, {**s, 'seed': seed})

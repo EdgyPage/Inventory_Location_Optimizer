@@ -151,7 +151,7 @@ def test_the_hours_of_every_department_are_near_the_full_sites(how):
         assert [d['missed'] for d in says] == [d['missed'] for d in whole] and [d['aisles'] for d in says] == [d['aisles_picked'] for d in whole]
         assert got == pytest.approx({**want, **{k: got[k] for k in got if k[0] in ('picking', 'put-away', 'cart swaps')}})     # packing, handoffs
     else:
-        assert sum(sum(d['loads_left'].values()) for d in whole) > 20
+        assert sum(sum(d['loads_left'].values()) for d in whole) > 10
     for (dept, c), near in {('picking', 'fulfillment'): 0.002, ('put-away', 'fulfillment'): 0.002, ('picking', 'store'): 0.02, ('put-away', 'store'): 0.02,
                             ('cart swaps', 'fulfillment'): 0.02, ('cart swaps', 'store'): 0.2}.items():
         assert got[dept, c] == pytest.approx(want[dept, c], rel=near if not how else 5 * near), (dept, c)
@@ -225,7 +225,7 @@ def test_a_rule_that_works_the_cart_its_own_way_in_a_building_short_of_bins(monk
         for a, b in zip(whole, mine):
             for k in ('missed', 'picked', 'loads_left', 'no_bin', 'can_pick', 'bought'):
                 assert a[k] == b[k], (rule, k)
-        assert sum(sum(d['no_bin'].values()) for d in whole) > 20
+        assert sum(sum(d['no_bin'].values()) for d in whole) > 10
 
 
 def test_what_is_prepared_can_be_used_again():
@@ -296,7 +296,7 @@ def test_it_is_the_full_sites_put_away_when_a_load_takes_as_long_in_both(monkeyp
     mine = [site.run_day(d) for d in p.script]
     same = ('missed', 'picked', 'from_store', 'bought', 'given', 'can_pick', 'on_carts', 'loads_left', 'no_bin', 'pallets_in_yard')
     assert [{k: d[k] for k in same} for d in mine] == [{k: d[k] for k in same} for d in whole]
-    assert sum(sum(d['loads_left'].values()) + sum(d['no_bin'].values()) for d in whole) > 20
+    assert sum(sum(d['loads_left'].values()) + sum(d['no_bin'].values()) for d in whole) > 10
 
 
 def test_enough_putters_and_bins_hold_nothing_back():

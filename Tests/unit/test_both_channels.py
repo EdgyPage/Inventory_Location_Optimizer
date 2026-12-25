@@ -426,16 +426,16 @@ def test_the_warehouse_uses_both_kinds_of_variation(monkeypatch):
     days, links = Customers.days, Customers.day_lift
     monkeypatch.setattr(Customers, 'days', lambda self, seed, n, **k: told.append((k['swing'], self.spread)) or days(self, seed, n, **k))
     monkeypatch.setattr(Customers, 'day_lift', lambda self, a, b, swing: told.append((swing, self.spread)) or links(self, a, b, swing))
-    for how in ({}, {'day_swing': 0.5}, {'units_spread': 5.0}):
+    for how in ({'units_spread': 1.0}, {'units_spread': 1.0, 'day_swing': 0.5}, {'units_spread': 5.0}):
         told.clear()
         site, script = small.build(cut, Strategy(), {**s, **how})
         # Both channels, the earlier days as well as those run, and the links a rule is told.
-        assert told == [(how.get('day_swing', 0.0), how.get('units_spread', 1.0))] * 6
+        assert told == [(how.get('day_swing', 0.0), how['units_spread'])] * 6
         plans.append(([c.stock.levels for c in site.channels], site.receiving.dock_pallets, site.stocking, [{c: x.lines for c, x in d.items()} for d in script]))
         assert (sum(sum(d['store'].units.values()) for d in script) > 0)
         n = [(sum(d['fulfillment'].lines.values()), sum(d['fulfillment'].units.values())) for d in script]
         lines, units = (sum(x) / 400 for x in zip(*n))
-        seen[tuple(how)] = lines, sum((x - lines) ** 2 for x, _ in n) / 400, units, {c.name: dict(c.stock.levels) for c in site.channels}
+        seen[tuple(how.items())] = lines, sum((x - lines) ** 2 for x, _ in n) / 400, units, {c.name: dict(c.stock.levels) for c in site.channels}
     usual, swing, spread = seen.values()
     assert usual[1] == pytest.approx(usual[0], rel=0.25) and swing[1] > 4 * usual[1] and spread[1] < 2 * usual[1]
     assert spread[2] == pytest.approx(usual[2], rel=0.15)

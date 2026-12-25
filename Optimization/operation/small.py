@@ -78,7 +78,7 @@ USUAL: dict = {
               aisle_levels=(10, 'levels', 'height of a store aisle, in full-height pallets')),
     **_inputs('assumed',
               day_swing=(0.0, 'x', "spread of a day's average lines, for busy and quiet days; 0 is chance alone"),
-              units_spread=(1.0, 'x', "variance of the units on a line over the catalogue's, before a line is made at least 1 unit; the average stays"),
+              units_spread=(2.0, 'x', "variance of the units on a line over the catalogue's, before a line is made at least 1 unit; the average stays"),
               safety_days=(2.0, 'days', 'of usual demand held against a late trailer'),
               floor_lines=(2.0, 'lines', 'least an item is stocked for'),
               headroom=(1.25, 'x', 'bins built over the most of each kind in use at once in the earlier days, which begin full'),
@@ -93,6 +93,17 @@ USUAL: dict = {
               unseen_orders=(0.5, 'orders', 'what an item never ordered in the earlier days counts as'),
               part_pallet=(0.5, 'pallets/day', "added to a day's goods when the dock is sized, for the last pallet"),
               ful_aisle_in=(72, 'in', 'height of a fulfillment aisle')),
+}
+#: `{input: (low, high)}` to try beside the usual value, as agreed with the user (`.scratch/whole-operation/issues/21-...`).  Assumed, all of them.
+RANGES: dict = {
+    'floor_lines': (1.5, 3.0),
+    'units_spread': (1.0, 5.0),
+    'lead_days': ((1,), (1, 2, 4)),
+    'dock_load': (0.6, 0.95),
+    'store_lines': (0.006, 0.024),
+    'ful_lines': (0.35, 1.4),
+    'coverage_days': (5.0, 20.0),
+    'safety_days': (1.0, 4.0),
 }
 #: Every department a line of the summary can be about.
 DEPARTMENTS = ('packing', 'put-away', 'picking', 'cart swaps', 'moves', 'handoffs')

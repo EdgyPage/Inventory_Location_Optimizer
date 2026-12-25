@@ -223,7 +223,7 @@ def test_the_usual_values_and_the_walk_to_change_a_cart():
     s = {n: i.value for n, i in small.USUAL.items()}
     assert s == dict(
         items=500, store_lines=0.012, ful_lines=0.7, store_order_lines=6.0, ful_order_lines=2.0, days=40, warm=10, history_days=400, shared='fits', stocks='worth', ful_space=1.0,
-        opening='naive', store_keeps='level', coverage_days=10.0, aisle_bays=50, aisle_levels=10, day_swing=0.0, units_spread=1.0, safety_days=2.0,
+        opening='naive', store_keeps='level', coverage_days=10.0, aisle_bays=50, aisle_levels=10, day_swing=0.0, units_spread=2.0, safety_days=2.0,
         floor_lines=2.0, headroom=1.25, day_hours=10.0, packers=2, putters=2, pickers=3, dock_load=0.75,
         lead_days=(1, 1, 2), shelf_days=1.0, unseen_orders=0.5, part_pallet=0.5, ful_aisle_in=72)
     assert {n for n, i in small.USUAL.items() if i.source == 'assumed'} == {
@@ -393,3 +393,13 @@ def test_a_change_says_it_was_declared_and_must_name_an_input():
     for bad in ({'speed': 1}, {'store.speed': 1}, {'moon.drop_s': 1}, {'store.drop_s': 'slow'}):
         with pytest.raises(ValueError):
             _experiment(bad)
+
+
+def test_the_ranges_to_try_are_values_an_experiment_takes():
+    """On both sides of the usual one, each accepted and kept as it is."""
+    size = lambda v: sum(v) / len(v) if isinstance(v, tuple) else v
+    for name, (low, high) in small.RANGES.items():
+        usual = small.USUAL[name]
+        assert size(low) < size(usual.value) < size(high), name
+        for value in (low, high):
+            assert ex.setting(name, usual.changed(value)).value == value

@@ -6060,6 +6060,7 @@ files:
       - {name: "test_a_file_that_is_not_complete_is_refused", file: "Tests/unit/test_operation_experiment.py", kind: "function"}
       - {name: "test_a_usual_value_that_changes_later_leaves_an_old_file_alone", file: "Tests/unit/test_operation_experiment.py", kind: "function"}
       - {name: "test_a_change_says_it_was_declared_and_must_name_an_input", file: "Tests/unit/test_operation_experiment.py", kind: "function"}
+      - {name: "test_the_ranges_to_try_are_values_an_experiment_takes", file: "Tests/unit/test_operation_experiment.py", kind: "function"}
     notes: ""
   "Tests/unit/test_operation_labour.py":
     purpose: "The labour equation, the naive put's places and put-away held back by putters and bins, each against the full site."
